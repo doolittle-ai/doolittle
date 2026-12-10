@@ -47,7 +47,7 @@
     "abitype": "1.2.4",
     "isows": "1.0.7",
     "ox": "1.8.1",
-    "ws": "8.21.3",
+    "ws": "8.23.0",
     "rollup": "^4.65.0",
     "tailwindcss": "^4.3.1",
     "@tailwindcss/postcss": "^4.3.1",
