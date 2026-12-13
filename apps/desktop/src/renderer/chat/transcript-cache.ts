@@ -176,7 +176,8 @@ function writeTranscriptCache(
     };
     for (const [sessionId, sessionMessages] of entries) {
       // Older caches built the snapshot in a plain object and omitted this key.
-      if (sessionId === "__proto__") continue;
+      // Empty conversations belong to the composer until the first message.
+      if (sessionId === "__proto__" || sessionMessages.length === 0) continue;
       const cached = state?.encoded.get(sessionId);
       const reuse = cached?.messages === sessionMessages;
       // A compact entry only exists when the full protected transcript could
@@ -305,10 +306,14 @@ export function loadStoredChatMessages(
       return {};
     }
     const result = Object.fromEntries(
-      Object.entries(parsed).map(([sessionId, messages]) => [
-        sessionId,
-        Array.isArray(messages) ? messages.filter(isStoredDisplayMessage) : [],
-      ]),
+      Object.entries(parsed)
+        .map(([sessionId, messages]) => [
+          sessionId,
+          Array.isArray(messages)
+            ? messages.filter(isStoredDisplayMessage)
+            : [],
+        ])
+        .filter(([, messages]) => messages.length > 0),
     ) as ConversationStore;
     try {
       const stream = storage.getItem(STREAM_STORAGE_KEY);
