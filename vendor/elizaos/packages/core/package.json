@@ -149,6 +149,6 @@
     "bun": "1.4.2",
     "node": "26.5.0",
     "nub": "0.9.7",
-    "toolLockSha256": "c637bec3934c7a44e04ea5dfbca7ef167049a88a4387e9defef0bc67dc5ca221"
+    "toolLockSha256": "8d544c0e23b61a1c5a7316eb2ba548dafa519027db6a84bc9cf4e59986a02bfc"
   }
 }
