@@ -466,7 +466,7 @@ export class BotAutomationBroker {
           "The automation worker is unavailable. Its fire identity will not be replayed.",
         );
       const response = await this.runtimeFetch(
-        `${state.url}/chat/runs/${encodeURIComponent(fire.runId)}`,
+        `${state.url}/chat/runs/${encodeURIComponent(fire.runId)}?view=status`,
         { signal: AbortSignal.timeout(5_000) },
       );
       if (response.status === 404)

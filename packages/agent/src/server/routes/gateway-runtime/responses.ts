@@ -39,8 +39,8 @@ function describeGatewayHealthCounts(readiness: unknown): {
 }
 
 export async function buildGatewayHealthResponse(context: AppContext) {
-  const readiness = await context.gateway.health();
   const history = await context.gateway.history(25);
+  const readiness = history.readiness;
   const ownership =
     context.services.nativeOwnership.controlPlane() ??
     getNativeOwnershipControlPlane(

@@ -152,7 +152,7 @@ export class BotConsultationBroker {
     signal?: AbortSignal,
   ): Promise<void> {
     const response = await this.runtimeFetch(
-      `${url}/chat/runs/${encodeURIComponent(origin.runId)}`,
+      `${url}/chat/runs/${encodeURIComponent(origin.runId)}?view=status`,
       {
         signal: AbortSignal.any([
           signal ?? new AbortController().signal,
@@ -449,7 +449,7 @@ export class BotConsultationBroker {
     const deadline = Date.parse(record.deadline);
     while (Date.now() < deadline && !signal?.aborted) {
       const response = await this.runtimeFetch(
-        `${url}/chat/runs/${encodeURIComponent(record.targetRunId)}`,
+        `${url}/chat/runs/${encodeURIComponent(record.targetRunId)}?view=status`,
         {
           signal: AbortSignal.any([
             signal ?? new AbortController().signal,

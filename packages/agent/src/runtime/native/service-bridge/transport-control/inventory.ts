@@ -13,12 +13,12 @@ export function getEffectiveTransportInventory(
   runtime: RuntimeLike,
   config: EnvConfig,
   gatewayConfig?: GatewayConfig,
-): EffectiveTransportInventoryEntry[] {
-  const messagingBridge = getEffectiveMessagingTransportInventory(
+  messagingBridge = getEffectiveMessagingTransportInventory(
     runtime,
     config,
     gatewayConfig,
-  );
+  ),
+): EffectiveTransportInventoryEntry[] {
   const messagingMap = new Map<
     EffectiveTransportInventoryEntry["platform"],
     EffectiveMessagingTransportEntry

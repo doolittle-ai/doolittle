@@ -38,6 +38,14 @@ interface Submission {
   rejection?: string;
 }
 
+interface CanonicalCursor {
+  cursor: number;
+  sequence: number;
+  textStarted?: boolean;
+  /** An expired replay window means later deltas are only a suffix. */
+  replayGap?: boolean;
+}
+
 interface PersistedState {
   version: 1;
   sequence: number;
@@ -50,10 +58,7 @@ interface PersistedState {
   drafts: Record<string, string>;
   selected?: UiTarget;
   submissions: Submission[];
-  canonicalCursors?: Record<
-    string,
-    { cursor: number; sequence: number; textStarted?: boolean }
-  >;
+  canonicalCursors?: Record<string, CanonicalCursor>;
 }
 
 export type UiHostEventInput = UiHostEvent extends infer Event
@@ -269,6 +274,8 @@ function readState(path: string): PersistedState {
               !Number.isSafeInteger(item.sequence) ||
               item.sequence < 0 ||
               item.sequence > Number(value.sequence) ||
+              (item.replayGap !== undefined &&
+                typeof item.replayGap !== "boolean") ||
               (item.textStarted !== undefined &&
                 typeof item.textStarted !== "boolean"),
           )))
@@ -668,11 +675,7 @@ export class UiExtensionHost implements UiHostV1 {
     this.publishBatch([event]);
   }
 
-  canonicalCursor(sourceKey: string): {
-    cursor: number;
-    sequence: number;
-    textStarted?: boolean;
-  } {
+  canonicalCursor(sourceKey: string): CanonicalCursor {
     if (!SHA.test(sourceKey))
       throw new Error("Invalid canonical event identity.");
     return (
@@ -685,16 +688,17 @@ export class UiExtensionHost implements UiHostV1 {
     sourceKey: string,
     cursor: number,
     events: UiHostEventInput[],
+    replayGap = false,
   ): void {
     if (!SHA.test(sourceKey) || !Number.isSafeInteger(cursor) || cursor < 1)
       throw new Error("Invalid canonical event identity.");
     if (cursor <= this.canonicalCursor(sourceKey).cursor) return;
-    this.publishBatch(events, { sourceKey, cursor });
+    this.publishBatch(events, { sourceKey, cursor, replayGap });
   }
 
   private publishBatch(
     events: UiHostEventInput[],
-    source?: { sourceKey: string; cursor: number },
+    source?: { sourceKey: string; cursor: number; replayGap: boolean },
   ): void {
     if (
       events.length > 64 ||
@@ -712,6 +716,9 @@ export class UiExtensionHost implements UiHostV1 {
       cursors[source.sourceKey] = {
         cursor: source.cursor,
         sequence,
+        ...(source.replayGap || cursors[source.sourceKey]?.replayGap
+          ? { replayGap: true }
+          : {}),
         ...(cursors[source.sourceKey]?.textStarted ||
         events.some((event) => event.type === "message.delta")
           ? { textStarted: true }

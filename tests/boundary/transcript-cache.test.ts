@@ -122,3 +122,204 @@ it("keeps the normal cache budget when a compact conversation becomes inactive",
   writer.flush();
   expect(loadStoredChatMessages(storage)).toEqual({ next });
 });
+
+function browserCache(quota?: number) {
+  const values = new Map<string, string>();
+  return {
+    values,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: vi.fn((key: string, serialized: string) => {
+      if (quota !== undefined) {
+        let size = serialized.length;
+        for (const [id, value] of values) if (id !== key) size += value.length;
+        if (size > quota)
+          throw new DOMException("Storage full", "QuotaExceededError");
+      }
+      values.set(key, serialized);
+    }),
+    removeItem: vi.fn((key: string) => {
+      values.delete(key);
+    }),
+  };
+}
+
+it("reclaims checkpoint space to finish a reply and rolls back if the final snapshot still cannot fit", () => {
+  const storage = browserCache(1_000);
+  const report = vi.fn();
+  const writer = createTranscriptCacheWriter(storage, report);
+  const save = (content: string, pending: boolean) => {
+    writer.schedule(
+      { live: [{ ...message("assistant:run", content), pending }] },
+      "live",
+    );
+    writer.flush();
+  };
+  const text = "a".repeat(450);
+  save("", true);
+  save(text, true);
+  expect(storage.values.size).toBe(2);
+  const prior = new Map(storage.values);
+  save("b".repeat(1_000), false);
+  expect(storage.values).toEqual(prior);
+  expect(loadStoredChatMessages(storage).live[0]).toMatchObject({
+    content: text,
+    pending: true,
+  });
+  save(text, false);
+  expect(storage.values.size).toBe(1);
+  expect(loadStoredChatMessages(storage).live[0]).toMatchObject({
+    content: text,
+    pending: false,
+  });
+  expect(report.mock.calls).toEqual([[true], [true], [false], [true]]);
+});
+
+it("checkpoints only the changing reply, then commits a complete final transcript", () => {
+  const storage = browserCache();
+  const writer = createTranscriptCacheWriter(storage, () => undefined);
+  const history = Array.from({ length: 120 }, (_, i) =>
+    message(`older-${i}`, "x".repeat(16_000)),
+  );
+  const other = [message("other", "Unchanged")];
+  const live = { ...message("assistant:run", ""), runId: "run", pending: true };
+  const save = (reply: DisplayMessage) => {
+    writer.schedule({ other, live: [...history, reply] }, "live");
+    writer.flush();
+  };
+  save(live);
+  storage.setItem.mockClear();
+  for (let i = 1; i <= 20; i++) {
+    const current = { ...live, content: 'line "\\🧪"\n'.repeat(i) };
+    save(current);
+    expect(loadStoredChatMessages(storage).live.at(-1)).toEqual(current);
+  }
+  const written = storage.setItem.mock.calls.reduce(
+    (sum, [, value]) => sum + value.length,
+    0,
+  );
+  expect(written).toBeLessThan(10_000);
+  const final = { ...live, content: "Finished", pending: false };
+  save(final);
+  expect(storage.values.size).toBe(1);
+  expect(loadStoredChatMessages(storage)).toEqual({
+    other,
+    live: [...history, final],
+  });
+});
+
+it("invalidates stream checkpoints on history, selection, run, or other session changes", () => {
+  const storage = browserCache();
+  const writer = createTranscriptCacheWriter(storage, () => undefined);
+  let earlier = message("earlier", "First");
+  let other = [message("other", "Untouched")];
+  let live = { ...message("assistant:run", ""), runId: "run", pending: true };
+  const save = (sessionId = "live") => {
+    writer.schedule({ other, live: [earlier, live] }, sessionId);
+    writer.flush();
+    expect(loadStoredChatMessages(storage)).toEqual({
+      other,
+      live: [earlier, live],
+    });
+  };
+  save();
+  live = { ...live, content: "Turn one" };
+  save();
+  earlier = message("earlier", "Corrected");
+  save();
+  other = [message("other", "Changed")];
+  save();
+  live = { ...live, content: "Turn one!", runId: "another" };
+  save();
+  live = { ...live, content: "Turn one!!" };
+  save("other");
+  expect(storage.values.size).toBe(1);
+});
+
+it("recovers after quota failures and ignores corrupt, stale or interrupted checkpoints", () => {
+  const storage = browserCache();
+  const report = vi.fn();
+  const writer = createTranscriptCacheWriter(storage, report);
+  const live = {
+    ...message("assistant:run", "A"),
+    runId: "run",
+    pending: true,
+  };
+  const save = (reply: DisplayMessage) => {
+    writer.schedule({ live: [reply] }, "live");
+    writer.flush();
+  };
+  const fail = () => {
+    throw new Error("quota unavailable");
+  };
+  save(live);
+  const part = { ...live, content: "AB" };
+  storage.setItem.mockImplementationOnce(fail);
+  save(part);
+  expect(storage.values.size).toBe(1);
+  expect(loadStoredChatMessages(storage).live).toEqual([part]);
+  const next = { ...live, content: "ABC" };
+  save(next);
+  const [key, stream] = storage.setItem.mock.calls[3];
+  storage.values.delete(key);
+  expect(loadStoredChatMessages(storage).live).toEqual([part]);
+  storage.values.set(key, "{");
+  expect(loadStoredChatMessages(storage).live).toEqual([part]);
+  storage.values.set(key, stream);
+  const final = { ...live, content: "A", pending: false };
+  storage.setItem.mockImplementationOnce(fail);
+  storage.removeItem.mockClear();
+  save(final);
+  expect(storage.removeItem).not.toHaveBeenCalled();
+  expect(loadStoredChatMessages(storage).live).toEqual([next]);
+  save(final);
+  storage.values.set(key, stream);
+  expect(loadStoredChatMessages(storage).live).toEqual([final]);
+  const replay = { ...live, content: "", replayGap: true } as const;
+  save(replay);
+  storage.values.set(key, stream);
+  expect(loadStoredChatMessages(storage).live).toEqual([replay]);
+  save({ ...live, runId: "another" });
+  storage.values.set(key, stream);
+  expect(loadStoredChatMessages(storage).live).toEqual([
+    { ...live, runId: "another" },
+  ]);
+  expect(report.mock.calls).toEqual([
+    [true],
+    [true],
+    [true],
+    [false],
+    [true],
+    [true],
+    [true],
+  ]);
+});
+
+it("keeps the same aggregate character and truncation limits while streaming", () => {
+  const storage = browserCache();
+  const writer = createTranscriptCacheWriter(storage, () => undefined);
+  const history = Array.from({ length: 29 }, (_, i) =>
+    message(`large-${i}`, "x".repeat(120_000)),
+  );
+  const save = (length: number) => {
+    const reply = {
+      ...message("assistant:run", "y".repeat(length)),
+      pending: true,
+    };
+    writer.schedule({ live: [...history, reply] }, "live");
+    writer.flush();
+    const chars = [...storage.values.values()].reduce(
+      (sum, entry) => sum + entry.length,
+      0,
+    );
+    expect(chars).toBeLessThanOrEqual(3_500_000);
+    return loadStoredChatMessages(storage).live;
+  };
+  expect(save(0)[0].content).toHaveLength(120_000);
+  expect(save(1_000).at(-1)?.content).toHaveLength(1_000);
+  expect(save(25_000)[0].content).toContain(
+    "[Local transcript cache truncated]",
+  );
+  expect(save(40_000).at(-1)?.content).toBe(
+    `${"y".repeat(32_000)}\n\n[Local transcript cache truncated]`,
+  );
+});

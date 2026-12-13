@@ -95,3 +95,27 @@ it("discloses truncation to ACP readers, including requested lines beyond the bo
     await host.dispose();
   }
 });
+
+it.each([
+  { content: "", offset: 1, limit: 1 },
+  { content: "café\r\n\n世界🐈\r\n", offset: 2, limit: 3 },
+  { content: "\uFEFFone\r\ntwo\rthree\nend\r", offset: 1, limit: 2 },
+  { content: "\n\n\n", offset: 5, limit: 1 },
+  { content: "\r\nend\r", offset: 2, limit: 1 },
+])(
+  "counts the whole prefix but returns just the requested lines of $content",
+  ({ content, offset, limit }) => {
+    writeFileSync(join(root, "text.txt"), content);
+    const all = content.split(/\r?\n/u);
+    const expected = all
+      .slice(offset - 1, offset - 1 + limit)
+      .map((text, i) => ({ text, number: offset + i }));
+    expect(workspace.readLines("text.txt", { offset, limit })).toEqual({
+      path: join(root, "text.txt"),
+      offset,
+      end: offset - 1 + expected.length,
+      total: all.length,
+      lines: expected,
+    });
+  },
+);

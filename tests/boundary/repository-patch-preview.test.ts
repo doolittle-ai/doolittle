@@ -146,3 +146,35 @@ it("lets a patch with Git warnings finish and preserves the trailing CRLF limit"
     truncated: true,
   });
 });
+
+it("bounds a burst of large previews without losing recent hits or serving stale results", async () => {
+  let generation = 0;
+  const runner = vi.fn<RepositoryProcessRunner>(async () => ({
+    stdout: `${++generation} ${"x".repeat(previewLimit)}`,
+    stderr: "",
+    exitCode: 0,
+    durationMs: 0,
+    sandbox: "none",
+  }));
+  const repository = new RepositoryService(workspace, runner);
+  const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+  try {
+    for (let i = 0; i < 16; i++) await repository.patch(`file-${i}.ts`);
+    expect((await repository.patch("file-15.ts")).patch.startsWith("16 ")).toBe(
+      true,
+    );
+    expect((await repository.patch("file-0.ts")).patch.startsWith("17 ")).toBe(
+      true,
+    );
+    now.mockReturnValue(4000);
+    expect((await repository.patch("file-15.ts")).patch.startsWith("18 ")).toBe(
+      true,
+    );
+    repository.invalidateWorkspace();
+    expect((await repository.patch("file-15.ts")).patch.startsWith("19 ")).toBe(
+      true,
+    );
+  } finally {
+    now.mockRestore();
+  }
+});

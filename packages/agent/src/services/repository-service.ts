@@ -41,6 +41,7 @@ import {
   resolveWorkspacePath,
 } from "./workspace-service/path";
 import { workspaceRelativePath } from "./workspace-service/path-format";
+import { copyWorkspaceExcerpt } from "./workspace-service/text";
 
 export type {
   CreateRepositoryWorktreeInput,
@@ -51,6 +52,9 @@ export type {
 } from "./repository/models";
 
 const MAX_PATCH_CHARACTERS = 240_000;
+const COMMAND_CACHE_TTL_MS = 3_000;
+const MAX_CACHED_COMMANDS = 64;
+const MAX_CACHED_CHARACTERS = 2_000_000;
 
 function hasValidGitMarker(directory: string): boolean {
   const marker = join(directory, ".git");
@@ -78,6 +82,7 @@ export class RepositoryService {
   >();
   private readonly inflight = new Map<string, Promise<string>>();
   private commandCacheGeneration = 0;
+  private cachedCharacters = 0;
 
   constructor(
     private readonly workspaceDirectory: WorkspaceDirectorySource,
@@ -410,7 +415,7 @@ export class RepositoryService {
     const cacheGeneration = this.commandCacheGeneration;
     const cached = this.commandCache.get(scopedCacheKey);
     const now = Date.now();
-    if (cached && now - cached.capturedAt < 3_000) {
+    if (cached && now - cached.capturedAt < COMMAND_CACHE_TTL_MS) {
       return cached.value;
     }
 
@@ -438,16 +443,21 @@ export class RepositoryService {
         );
       }
 
-      const text = stdout.replace(/\r?\n$/u, "");
+      // A successful regexp replacement also retains stdout in RegExp.input.
+      const text = stdout.endsWith("\r\n")
+        ? stdout.slice(0, -2)
+        : stdout.endsWith("\n")
+          ? stdout.slice(0, -1)
+          : stdout;
+      // On backends without early cancellation, a sliced preview could
+      // retain megabytes of discarded stdout. Keep only the UTF-16 prefix
+      // and the extra code unit needed to report truncation accurately.
       const value =
-        (maxPatchCharacters === undefined
-          ? text
-          : text.slice(0, maxPatchCharacters + 1)) || emptyValue;
+        maxPatchCharacters !== undefined && text.length > maxPatchCharacters + 1
+          ? copyWorkspaceExcerpt(text.slice(0, maxPatchCharacters + 1))
+          : text || emptyValue;
       if (this.commandCacheGeneration === cacheGeneration) {
-        this.commandCache.set(scopedCacheKey, {
-          capturedAt: Date.now(),
-          value,
-        });
+        this.cacheCommand(scopedCacheKey, value);
       }
       return value;
     })();
@@ -460,9 +470,36 @@ export class RepositoryService {
     }
   }
 
+  private cacheCommand(key: string, value: string): void {
+    const previous = this.commandCache.get(key);
+    if (previous) {
+      this.cachedCharacters -= key.length + previous.value.length;
+      this.commandCache.delete(key);
+    }
+    const size = key.length + value.length;
+    if (size > MAX_CACHED_CHARACTERS) return;
+
+    // Insertion order is capture order. Drop expired entries and bound
+    // bursts of distinct file previews even inside one freshness window.
+    const capturedAt = Date.now();
+    for (const [oldKey, entry] of this.commandCache) {
+      if (
+        capturedAt - entry.capturedAt < COMMAND_CACHE_TTL_MS &&
+        this.commandCache.size < MAX_CACHED_COMMANDS &&
+        this.cachedCharacters + size <= MAX_CACHED_CHARACTERS
+      )
+        break;
+      this.commandCache.delete(oldKey);
+      this.cachedCharacters -= oldKey.length + entry.value.length;
+    }
+    this.commandCache.set(key, { capturedAt, value });
+    this.cachedCharacters += size;
+  }
+
   private invalidateCommandCache(): void {
     this.commandCacheGeneration += 1;
     this.commandCache.clear();
+    this.cachedCharacters = 0;
   }
 
   private async runGitOptional(

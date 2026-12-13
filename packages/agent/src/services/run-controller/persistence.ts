@@ -3,6 +3,13 @@ import { join } from "node:path";
 import { NodeSessionDatabase } from "../session/database";
 import type { RunReceiptEnvelope, TaskRunEvent } from "./types";
 
+// Older writers leave the two projection columns null. Use the original
+// JSON in that case, without rewriting existing payloads during upgrade.
+// SQLite's JSON parser has a lower nesting limit than JS. Leave unusual
+// legacy payloads in the candidate set for parsing and filtering in JS.
+const ACTIVITY_PREDICATE = `COALESCE(is_activity, CASE WHEN json_valid(payload)
+    THEN json_extract(payload, '$.type') = 'agent.run' ELSE 1 END)`;
+
 interface PersistedJournal {
   lastId: number;
   events: TaskRunEvent[];
@@ -10,12 +17,13 @@ interface PersistedJournal {
 
 interface PersistedRuns {
   receipts: RunReceiptEnvelope[];
-  journals: Map<string, PersistedJournal>;
+  // Null marks a sealed journal. Only interrupted runs need recovery.
+  journals: Map<string, PersistedJournal | null>;
 }
 
 export interface JournalChange {
   lastId: number;
-  appended: TaskRunEvent[];
+  appended: Array<{ event: TaskRunEvent; payload: string }>;
   trimmed: number;
   replace?: boolean;
 }
@@ -47,7 +55,28 @@ export class RunJournalPersistence {
           "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'run_receipts'",
         )
         .get();
-      if (!migrated) this.installTables();
+      if (!migrated) {
+        this.installTables();
+      } else if (
+        !this.db
+          .query(
+            "SELECT 1 FROM pragma_table_info('task_run_events') WHERE name = 'event_id'",
+          )
+          .get()
+      ) {
+        this.db.exec(`
+          ALTER TABLE task_run_events ADD COLUMN event_id INTEGER;
+          ALTER TABLE task_run_events ADD COLUMN is_activity INTEGER;
+        `);
+      }
+      // No extra keys for token deltas. SQLite backfills both partial
+      // indexes once on pre-index profiles in this same transaction.
+      this.db.exec(`
+        CREATE INDEX IF NOT EXISTS task_run_terminals
+        ON task_run_events (run_id) WHERE terminal = 1;
+        CREATE INDEX IF NOT EXISTS task_run_activity
+        ON task_run_events (run_id) WHERE ${ACTIVITY_PREDICATE};
+      `);
       this.apply(restore(migrated ? this.read() : null));
     });
   }
@@ -58,6 +87,56 @@ export class RunJournalPersistence {
 
   close(): void {
     this.db.close();
+  }
+
+  readTerminal(runId: string): TaskRunEvent {
+    const row = this.db
+      .query(`
+      SELECT payload FROM task_run_events
+      WHERE run_id = ? AND terminal = 1 ORDER BY sequence LIMIT 1
+    `)
+      .get(runId) as { payload: string } | undefined;
+    if (!row) throw new Error("Missing persisted run terminal.");
+    const event = JSON.parse(row.payload) as TaskRunEvent;
+    if (!event.terminal) throw new Error("Invalid persisted run terminal.");
+    return event;
+  }
+
+  readEvents(runId: string, after = 0): TaskRunEvent[] {
+    const rows =
+      after > 0
+        ? this.db
+            .query(`
+          SELECT payload FROM task_run_events WHERE run_id = ?
+          AND CASE
+            WHEN event_id IS NOT NULL THEN event_id > ?
+            WHEN json_valid(payload) THEN json_extract(payload, '$.id') > ?
+            ELSE 1 END
+          ORDER BY sequence
+        `)
+            .all(runId, after, after)
+        : this.db
+            .query(
+              "SELECT payload FROM task_run_events WHERE run_id = ? ORDER BY sequence",
+            )
+            .all(runId);
+    return (rows as Array<{ payload: string }>).map(
+      ({ payload }) => JSON.parse(payload) as TaskRunEvent,
+    );
+  }
+
+  *recentActivity(runId: string): IterableIterator<TaskRunEvent> {
+    const rows = this.db.iterate(
+      `
+      SELECT payload FROM task_run_events WHERE run_id = ? AND ${ACTIVITY_PREDICATE}
+      ORDER BY sequence DESC
+    `,
+      runId,
+    );
+    for (const row of rows) {
+      const event = JSON.parse(row.payload as string) as TaskRunEvent;
+      if (event.type === "agent.run") yield event;
+    }
   }
 
   private installTables(): void {
@@ -76,9 +155,12 @@ export class RunJournalPersistence {
         run_id TEXT NOT NULL,
         terminal INTEGER NOT NULL,
         payload TEXT NOT NULL,
+        event_id INTEGER,
+        is_activity INTEGER,
         FOREIGN KEY(run_id) REFERENCES task_run_journals(run_id) ON DELETE CASCADE
       );
-      CREATE INDEX task_run_events_order ON task_run_events (run_id, sequence);
+      -- sequence aliases rowid, the implicit last column of each SQLite index.
+      CREATE INDEX task_run_events_order ON task_run_events (run_id);
     `);
   }
 
@@ -87,19 +169,27 @@ export class RunJournalPersistence {
       .query("SELECT payload FROM run_receipts ORDER BY sequence")
       .all() as Array<{ payload: string }>;
     const rows = this.db
-      .query("SELECT run_id, last_event_id FROM task_run_journals")
-      .all() as Array<{ run_id: string; last_event_id: number }>;
-    const journals = new Map<string, PersistedJournal>();
+      .query(`
+      SELECT j.run_id, j.last_event_id, EXISTS (
+        SELECT 1 FROM task_run_events e WHERE e.run_id = j.run_id AND e.terminal = 1
+      ) AS sealed FROM task_run_journals j
+    `)
+      .all() as Array<{
+      run_id: string;
+      last_event_id: number;
+      sealed: number;
+    }>;
+    const journals = new Map<string, PersistedJournal | null>();
     for (const row of rows) {
-      journals.set(row.run_id, { lastId: row.last_event_id, events: [] });
-    }
-    const events = this.db
-      .query("SELECT run_id, payload FROM task_run_events ORDER BY sequence")
-      .all() as Array<{ run_id: string; payload: string }>;
-    for (const row of events) {
-      journals
-        .get(row.run_id)
-        ?.events.push(JSON.parse(row.payload) as TaskRunEvent);
+      journals.set(
+        row.run_id,
+        row.sealed
+          ? null
+          : {
+              lastId: row.last_event_id,
+              events: this.readEvents(row.run_id),
+            },
+      );
     }
     return {
       receipts: receipts.map(
@@ -127,7 +217,7 @@ export class RunJournalPersistence {
         ON CONFLICT(run_id) DO UPDATE SET last_event_id = excluded.last_event_id
       `);
       const append = this.db.query(
-        "INSERT INTO task_run_events (run_id, terminal, payload) VALUES (?, ?, ?)",
+        "INSERT INTO task_run_events (run_id, terminal, payload, event_id, is_activity) VALUES (?, ?, ?, ?, ?)",
       );
       const trim = this.db.query(`
         DELETE FROM task_run_events WHERE sequence IN (
@@ -146,8 +236,14 @@ export class RunJournalPersistence {
         if (journal.replace) remove.run(runId);
         upsert.run(runId, journal.lastId);
         if (journal.trimmed) trim.run(runId, journal.trimmed);
-        for (const event of journal.appended) {
-          append.run(runId, Number(event.terminal), JSON.stringify(event));
+        for (const { event, payload } of journal.appended) {
+          append.run(
+            runId,
+            Number(event.terminal),
+            payload,
+            event.id,
+            Number(event.type === "agent.run"),
+          );
         }
       }
     }

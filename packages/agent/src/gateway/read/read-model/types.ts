@@ -3,20 +3,19 @@ import type {
   PlatformName,
 } from "../../../types/gateway";
 import type { GatewayDaemonRuntimeState } from "../../daemon-state";
+import type { PlatformHealth } from "../../platforms/base";
 import type { GatewayReceiveResult } from "../../receive/index";
 import type {
   GatewayControlPlaneView,
   GatewayHistorySnapshot,
-  GatewayNativeMessagingStateView,
+  GatewayPlatformStateView,
   GatewayStateSnapshot,
 } from "../../state/state-snapshot";
 import type { GatewaySupervisionRecord } from "../../supervision/index";
 import type {
-  GatewayAttachmentRecord,
   GatewayHistoryFilter,
   GatewayHistoryView,
   GatewayInboxRecord,
-  GatewayOutboxRecord,
   GatewayTraceRecord,
 } from "../history-view";
 
@@ -61,10 +60,13 @@ export interface GatewayRunnerReadModelRuntimeMeta {
 
 export interface GatewayRunnerReadModelDeps {
   historyView: GatewayHistoryView;
+  collectReadiness: () => Promise<{
+    readiness: PlatformHealth[];
+    controlPlane: GatewayControlPlaneView;
+  }>;
+  platformStates: ReadonlyMap<PlatformName, GatewayPlatformStateView>;
   traceLog: readonly GatewayTraceRecord[];
   inboxLog: readonly GatewayInboxRecord[];
-  outboxLog: readonly GatewayOutboxRecord[];
-  attachmentLog: readonly GatewayAttachmentRecord[];
   supervisionLog: readonly GatewaySupervisionRecord[];
   getTransportControlPlane: () => GatewayControlPlaneView;
   buildDaemonRuntimeState: () => GatewayDaemonRuntimeState;
@@ -75,9 +77,6 @@ export interface GatewayRunnerReadModelDeps {
     filters?: GatewayHistoryFilter,
   ) => Promise<GatewayHistorySnapshot>;
   getConfiguredPlatforms: () => PlatformName[];
-  getNativeMessagingState: (
-    platform: PlatformName,
-  ) => GatewayNativeMessagingStateView | undefined;
   receive: (message: IncomingPlatformMessage) => Promise<GatewayReceiveResult>;
 }
 

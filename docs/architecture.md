@@ -74,6 +74,12 @@ behind the shared [runtime endpoint](../apps/desktop/src/main/runtime-endpoint.t
 The lead owns operator inventory authorization. Quit confirms worker shutdown
 while the lead's IPC is still available.
 
+The native UI polls a bounded projection of session titles and run statuses.
+Conditional reads revalidate a private copy for the same bot, backend and URL.
+The host checks the current conversation and run bindings even when the worker
+reports no changes. Gateway queries sample live adapters and recent logs without
+appending history. Explicit lifecycle and mutation checkpoints own those writes.
+
 ## Canonical product primitives
 
 | Contract                           | Source                                                     | Consumers                                                                  |
@@ -116,6 +122,14 @@ cursor. A subscriber waits for new entries on its run and releases that
 subscription when the transport closes. Disconnecting a subscriber leaves the
 server-owned turn active. Replay reports expired entries so incomplete output
 can be surfaced accurately.
+
+SQLite indexes terminal events and run activity on the first open after an
+upgrade. Startup reads receipts and recovers unsealed journals. Active streams
+and the latest local completion stay available in memory. Older completed
+streams load from SQLite when a subscriber asks for replay. Native UI replay
+can commit adjacent text deltas together before publishing the individual
+events. The renderer can checkpoint a growing assistant reply separately from
+its local transcript. Recovery accepts it only for a matching pending reply.
 
 [UI host state](../packages/contracts/src/ui-host.ts) is an explicit projection:
 for example, cancellation can appear as stopped and pending approval as attention.

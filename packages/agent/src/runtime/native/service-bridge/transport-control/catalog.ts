@@ -2,9 +2,7 @@ import type { EnvConfig } from "../../../../types/runtime/index";
 import { getNativePluginCatalog } from "../../plugin-catalog";
 import type { NativePluginEntry } from "./types";
 
-export function getMessagingPluginCatalog(
-  config: EnvConfig,
-): NativePluginEntry[] {
+export function getMessagingPluginCatalog(config: EnvConfig) {
   return getNativePluginCatalog(config).filter(
     (entry: { category?: string }) => entry.category === "messaging",
   );

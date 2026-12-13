@@ -17,7 +17,7 @@ import type {
   UiTarget,
 } from "@doolittle/contracts/ui-host";
 import type { BackendState } from "../shared/contracts";
-import { SseParser } from "../shared/sse";
+import { type ParsedSseEvent, SseParser } from "../shared/sse";
 import { readBoundedResponseText } from "./ipc/runtime-http";
 import {
   type PickedUiAttachment,
@@ -102,6 +102,13 @@ interface UiRunEvidence {
   pendingApprovals: number;
 }
 
+interface InventoryEntry {
+  botId: string;
+  url: string;
+  etag: string;
+  value: { sessions: unknown[]; runs: unknown[] };
+}
+
 export function nativeUiRunState(
   run: Pick<UiRunEvidence, "status" | "pendingApprovals">,
 ): UiRunState {
@@ -163,6 +170,7 @@ function checkRun(
 /** Projection only. Execution, approval policy and cancellation remain in the durable runtime. */
 export class NativeUiBackend implements UiHostBackend {
   private readonly fetch: typeof fetch;
+  private readonly inventories = new WeakMap<RuntimeBackend, InventoryEntry>();
   private host?: UiExtensionHost;
   private readonly observers = new Map<string, AbortController>();
   private readonly observerPromises = new Map<string, Promise<void>>();
@@ -254,7 +262,9 @@ export class NativeUiBackend implements UiHostBackend {
         const backend = await this.options.registry.backendFor(bot.id);
         const state = backend.getState();
         if (state.phase !== "ready" || !state.url) continue;
-        const response = await this.json(`${state.url}/chat/runs?limit=100`);
+        const response = await this.json(
+          `${state.url}/chat/runs?limit=1024&view=active`,
+        );
         if (
           response.status !== 200 ||
           !object(response.value) ||
@@ -319,7 +329,7 @@ export class NativeUiBackend implements UiHostBackend {
   private async json(
     url: string,
     init?: RequestInit,
-  ): Promise<{ status: number; value: unknown }> {
+  ): Promise<{ status: number; value: unknown; etag: string | null }> {
     const response = await this.fetch(url, {
       ...init,
       signal: init?.signal ?? AbortSignal.timeout(15_000),
@@ -332,6 +342,52 @@ export class NativeUiBackend implements UiHostBackend {
     return {
       status: response.status,
       value: body ? (JSON.parse(body) as unknown) : null,
+      etag: response.headers.get("etag"),
+    };
+  }
+
+  // Retain only one small projection per live worker. Revalidate on every
+  // poll, then apply current ledger ownership and run observation as usual.
+  private async inventory(
+    backend: RuntimeBackend,
+    botId: string,
+    url: string,
+  ): Promise<InventoryEntry["value"]> {
+    const entry = this.inventories.get(backend);
+    const cached =
+      entry?.botId === botId && entry.url === url ? entry : undefined;
+    const response = await this.json(
+      `${url}/chat/runs?limit=100&view=inventory`,
+      cached
+        ? {
+            headers: { "if-none-match": cached.etag },
+          }
+        : undefined,
+    );
+    if (response.status === 304 && cached && cached.etag === response.etag)
+      return cached.value;
+    this.inventories.delete(backend);
+    const { value, etag } = response;
+    if (response.status !== 200 || !object(value) || !Array.isArray(value.runs))
+      throw new Error("Canonical run inventory is unavailable.");
+    if (Array.isArray(value.sessions)) {
+      if (value.botId !== botId)
+        throw new Error("Canonical inventory owner changed.");
+      const projection = { sessions: value.sessions, runs: value.runs };
+      if (etag)
+        this.inventories.set(backend, { botId, url, etag, value: projection });
+      return projection;
+    }
+    // An older worker ignores view=inventory and supplies full receipts only.
+    const sessions = await this.json(`${url}/sessions?limit=200`);
+    return {
+      runs: value.runs,
+      sessions:
+        sessions.status === 200 &&
+        object(sessions.value) &&
+        Array.isArray(sessions.value.sessions)
+          ? sessions.value.sessions
+          : [],
     };
   }
 
@@ -345,82 +401,92 @@ export class NativeUiBackend implements UiHostBackend {
       const states = new Map<string, UiRunState>();
       if (["ready", "busy", "waiting"].includes(bot.state)) {
         try {
-          const state = this.options.registry
-            .readyBackendFor(bot.id)
-            ?.getState();
-          if (state?.phase === "ready" && state.url) {
-            const sessions = await this.json(`${state.url}/sessions?limit=200`);
+          const backend = this.options.registry.readyBackendFor(bot.id);
+          const state = backend?.getState();
+          if (backend && state?.phase === "ready" && state.url) {
+            // Capture the string itself since a worker may mutate its state
+            // during the poll. Even a matching 304 belongs to the old worker
+            // if it stopped or was replaced before the response arrived.
+            const url = state.url;
+            const { sessions, runs } = await this.inventory(
+              backend,
+              bot.id,
+              url,
+            );
+            const current = this.options.registry.readyBackendFor(bot.id);
+            const currentState = current?.getState();
             if (
-              sessions.status >= 200 &&
-              sessions.status < 300 &&
-              object(sessions.value) &&
-              Array.isArray(sessions.value.sessions)
-            ) {
-              for (const session of sessions.value.sessions) {
-                if (
-                  !object(session) ||
-                  typeof session.sessionId !== "string" ||
-                  !ID.test(session.sessionId)
-                )
-                  continue;
-                const saved =
-                  this.options.registry.resolveSavedConversationOwner(
-                    session.sessionId,
-                  );
-                // Only a successful canonical lead history response may adopt old lead sessions.
-                if (!saved && bot.isDefault)
-                  this.options.registry.bindConversation(
-                    bot.id,
-                    session.sessionId,
-                    typeof session.projectId === "string"
-                      ? session.projectId
-                      : undefined,
-                  );
-                if (
-                  this.options.registry.resolveSavedConversationOwner(
-                    session.sessionId,
-                  )?.botId === bot.id
-                )
-                  titles.set(
-                    session.sessionId,
-                    typeof session.title === "string"
-                      ? session.title
-                      : "Conversation",
-                  );
-              }
-            }
-            const runs = await this.json(`${state.url}/chat/runs?limit=100`);
-            if (
-              runs.status >= 200 &&
-              runs.status < 300 &&
-              object(runs.value) &&
-              Array.isArray(runs.value.runs)
-            ) {
-              live = true;
-              for (const candidate of runs.value.runs) {
-                if (
-                  !object(candidate) ||
-                  typeof candidate.sessionId !== "string" ||
-                  typeof candidate.runId !== "string"
-                )
-                  continue;
-                const owner =
-                  this.options.registry.resolveSavedConversationOwner(
-                    candidate.sessionId,
-                  );
-                if (!owner || owner.botId !== bot.id) continue;
-                await this.options.registry.assertRunOwner(
+              current !== backend ||
+              currentState?.phase !== "ready" ||
+              currentState.url !== url
+            )
+              throw new Error("Canonical inventory source changed.");
+            for (const session of sessions) {
+              if (
+                !object(session) ||
+                typeof session.sessionId !== "string" ||
+                !ID.test(session.sessionId)
+              )
+                continue;
+              const saved = this.options.registry.resolveSavedConversationOwner(
+                session.sessionId,
+              );
+              // Only a successful canonical lead history response may adopt old lead sessions.
+              if (!saved && bot.isDefault)
+                this.options.registry.bindConversation(
                   bot.id,
-                  candidate.runId,
+                  session.sessionId,
+                  typeof session.projectId === "string"
+                    ? session.projectId
+                    : undefined,
                 );
-                const target = targetOf(owner);
-                const run = checkRun(candidate, target, candidate.runId);
-                if (!states.has(owner.sessionId))
-                  states.set(owner.sessionId, nativeUiRunState(run));
-                if (!TERMINAL.has(nativeUiRunState(run)))
-                  this.observe(target, run.runId);
-              }
+              if (
+                this.options.registry.resolveSavedConversationOwner(
+                  session.sessionId,
+                )?.botId === bot.id
+              )
+                titles.set(
+                  session.sessionId,
+                  typeof session.title === "string"
+                    ? session.title
+                    : "Conversation",
+                );
             }
+            for (const candidate of runs) {
+              if (
+                !object(candidate) ||
+                typeof candidate.sessionId !== "string" ||
+                typeof candidate.runId !== "string"
+              )
+                continue;
+              const owner = this.options.registry.resolveSavedConversationOwner(
+                candidate.sessionId,
+              );
+              if (!owner || owner.botId !== bot.id) continue;
+              await this.options.registry.assertRunOwner(
+                bot.id,
+                candidate.runId,
+              );
+              // The bot check can adopt legacy runs. Verify the resulting
+              // ledger binding on every poll, including a revalidated 304.
+              const savedRun = this.options.registry.conversations.getRun(
+                candidate.runId,
+              );
+              if (
+                !savedRun ||
+                savedRun.botId !== owner.botId ||
+                savedRun.sessionId !== owner.sessionId ||
+                savedRun.projectId !== owner.projectId
+              )
+                continue;
+              const target = targetOf(owner);
+              const run = checkRun(candidate, target, candidate.runId);
+              if (!states.has(owner.sessionId))
+                states.set(owner.sessionId, nativeUiRunState(run));
+              if (!TERMINAL.has(nativeUiRunState(run)))
+                this.observe(target, run.runId);
+            }
+            live = true;
           }
         } catch {
           /* Keep saved metadata and report offline; never redirect to another bot. */
@@ -487,7 +553,13 @@ export class NativeUiBackend implements UiHostBackend {
       !Array.isArray(response.value.messages)
     )
       throw new Error("Canonical transcript is unavailable.");
-    if (throughRunId && response.value.transcriptThroughRunId !== throughRunId)
+    if (
+      throughRunId &&
+      ((response.value.throughRunId ??
+        response.value.transcriptThroughRunId) !== throughRunId ||
+        (response.value.transcriptThroughRunId !== undefined &&
+          response.value.transcriptThroughRunId !== throughRunId))
+    )
       throw new Error(
         "Canonical as-of run transcript is not supported by this runtime.",
       );
@@ -496,18 +568,23 @@ export class NativeUiBackend implements UiHostBackend {
         "Transcript exceeds the bounded UI snapshot. Open the native history view instead.",
       );
     const messages = response.value.messages.map((message): UiMessage => {
+      const text = object(message)
+        ? (message.text ?? message.content)
+        : undefined;
       if (
         !object(message) ||
+        (message.sessionId !== undefined &&
+          message.sessionId !== target.sessionId) ||
         typeof message.id !== "string" ||
         !["user", "assistant", "system"].includes(String(message.role)) ||
-        typeof message.content !== "string" ||
+        typeof text !== "string" ||
         typeof message.createdAt !== "string"
       )
         throw new Error("Canonical transcript contains an invalid message.");
       return {
         id: message.id,
         role: message.role as UiMessage["role"],
-        text: message.content,
+        text,
         createdAt: message.createdAt,
         sourceBotId: target.botId,
       };
@@ -531,7 +608,7 @@ export class NativeUiBackend implements UiHostBackend {
       // caller's requested session merely because that caller supplied the ID.
       const ready = await this.ready(target);
       const canonical = await this.json(
-        `${ready.url}/chat/runs/${encodeURIComponent(runId)}`,
+        `${ready.url}/chat/runs/${encodeURIComponent(runId)}?view=status`,
       );
       if (canonical.status === 404) return undefined;
       if (
@@ -566,7 +643,7 @@ export class NativeUiBackend implements UiHostBackend {
     await this.options.registry.assertRunOwner(target.botId, runId);
     const ready = await this.ready(target);
     const response = await this.json(
-      `${ready.url}/chat/runs/${encodeURIComponent(runId)}`,
+      `${ready.url}/chat/runs/${encodeURIComponent(runId)}?view=status`,
     );
     if (response.status === 404) return undefined;
     if (
@@ -773,33 +850,97 @@ export class NativeUiBackend implements UiHostBackend {
     const reader = response.body.getReader();
     const parser = new SseParser();
     const decoder = new TextDecoder();
-    const consume = async (frame: { event: string; data: unknown }) => {
-      if (!object(frame.data) || !Number.isSafeInteger(frame.data.event_id))
-        throw new Error("Native event lacks its durable cursor.");
-      if (!(await this.ownsTarget(target)))
-        throw new Error("Run observer lost target access.");
-      signal.throwIfAborted();
-      const eventId = Number(frame.data.event_id);
-      const projected = projectNativeUiEvent(
-        target,
-        runId,
-        frame.event,
-        frame.data,
-        host.canonicalCursor(key).textStarted ?? false,
-      );
-      host.publishCanonical(key, eventId, projected);
+    let replayGap = host.canonicalCursor(key).replayGap ?? false;
+    const consume = async (frames: ParsedSseEvent[]) => {
+      for (let index = 0; index < frames.length; index++) {
+        const frame = frames[index];
+        // A replay notice has no event id. Commit it with the next numbered
+        // event, so neither cancellation nor a restart can lose the gap.
+        if (
+          frame.event === "response.notice" &&
+          object(frame.data) &&
+          frame.data.event_id === undefined &&
+          frame.data.code === "replay_gap"
+        ) {
+          replayGap = true;
+          continue;
+        }
+        if (
+          !object(frame.data) ||
+          !Number.isSafeInteger(frame.data.event_id) ||
+          Number(frame.data.event_id) < 1
+        )
+          throw new Error("Native event lacks its durable cursor.");
+        if (!(await this.ownsTarget(target)))
+          throw new Error("Run observer lost target access.");
+        signal.throwIfAborted();
+        let eventId = Number(frame.data.event_id);
+        const prior = host.canonicalCursor(key);
+        if (eventId <= prior.cursor) continue;
+        replayGap ||= eventId > prior.cursor + 1;
+        if (prior.replayGap && frame.event === "response.output_text.delta")
+          continue;
+        const projected = projectNativeUiEvent(
+          target,
+          runId,
+          frame.event,
+          frame.data,
+          prior.textStarted ?? false,
+          replayGap,
+        );
+        if (replayGap && !prior.replayGap)
+          projected.unshift({
+            type: "custom",
+            target,
+            runId,
+            name: "response.notice",
+            value: {
+              code: "replay_gap",
+              message: "Some earlier response updates expired.",
+            },
+          });
+        // Replay can deliver hundreds of text deltas in one read. Commit a
+        // contiguous prefix and its final cursor atomically before notifying
+        // anyone. Never wait for more data, cross a control event, or merge
+        // already acknowledged frames into a new batch.
+        if (frame.event === "response.output_text.delta" && !replayGap) {
+          while (projected.length < 64 && index + 1 < frames.length) {
+            const next = frames[index + 1];
+            if (
+              next.event !== frame.event ||
+              !object(next.data) ||
+              !Number.isSafeInteger(next.data.event_id) ||
+              next.data.event_id !== eventId + 1 ||
+              typeof next.data.delta !== "string" ||
+              !next.data.delta ||
+              (typeof next.data.id === "string" && next.data.id.length > 128)
+            )
+              break;
+            const part = projectNativeUiEvent(
+              target,
+              runId,
+              next.event,
+              next.data,
+            );
+            if (projected.length + part.length > 64) break;
+            projected.push(...part);
+            eventId++;
+            index++;
+          }
+        }
+        host.publishCanonical(key, eventId, projected, replayGap);
+      }
     };
     try {
       while (true) {
         const chunk = await reader.read();
         if (chunk.done) break;
-        for (const frame of parser.push(
-          decoder.decode(chunk.value, { stream: true }),
-        ))
-          await consume(frame);
+        await consume(
+          parser.push(decoder.decode(chunk.value, { stream: true })),
+        );
       }
-      for (const frame of parser.push(decoder.decode())) await consume(frame);
-      for (const frame of parser.finish()) await consume(frame);
+      await consume(parser.push(decoder.decode()));
+      await consume(parser.finish());
     } finally {
       await reader.cancel().catch(() => undefined);
     }
@@ -813,6 +954,7 @@ export function projectNativeUiEvent(
   event: string,
   data: Record<string, unknown>,
   textStarted = false,
+  replayGap = false,
 ): UiHostEventInput[] {
   const base = { target, runId };
   const messageId =
@@ -820,6 +962,7 @@ export function projectNativeUiEvent(
   if (event === "response.output_text.delta") {
     if (typeof data.delta !== "string")
       throw new Error("Invalid native text delta.");
+    if (replayGap) return [];
     const deltas: UiHostEventInput[] = [];
     for (let index = 0; index < data.delta.length; index += 2_048)
       deltas.push({
@@ -834,6 +977,24 @@ export function projectNativeUiEvent(
   if (event === "response.created")
     return [{ type: "run.state", ...base, state: "running" }];
   if (event === "response.completed") {
+    // If no text reached the view, the terminal response can restore it in
+    // full. Otherwise appending would duplicate the prefix or hide a hole.
+    if (
+      replayGap &&
+      (textStarted ||
+        typeof data.response !== "string" ||
+        data.response.length > 120_000)
+    ) {
+      return [
+        {
+          type: "custom",
+          ...base,
+          name: "doolittle.message.final",
+          value: { messageId, transcriptRequired: true },
+        },
+        { type: "run.state", ...base, state: "complete" },
+      ];
+    }
     const final: UiHostEventInput[] = [];
     if (!textStarted && typeof data.response === "string") {
       if (data.response.length > 120_000)

@@ -1,6 +1,7 @@
 import type { PlatformHealth } from "../../platforms/base/index";
 import {
   buildGatewayStateSnapshot,
+  type GatewayControlPlaneView,
   type GatewayHistorySnapshot,
   type GatewayStateSnapshot,
 } from "../../state/state-snapshot/index";
@@ -13,14 +14,11 @@ import type {
 interface BuildGatewayRunnerStateSnapshotParams {
   deps: Pick<
     GatewayRunnerStateBookkeepingDeps,
-    | "getSnapshotPaths"
-    | "getTransportControlPlane"
-    | "getWatchdogAt"
-    | "isRunning"
-    | "platformStates"
+    "getSnapshotPaths" | "getWatchdogAt" | "isRunning" | "platformStates"
   >;
   reason: string;
   readiness: PlatformHealth[];
+  controlPlane: GatewayControlPlaneView;
   daemon: ReturnType<
     typeof import("../../daemon-state").buildGatewayDaemonRuntimeState
   >;
@@ -32,6 +30,7 @@ export function buildGatewayRunnerStateSnapshot({
   reason,
   readiness,
   daemon,
+  controlPlane,
   window,
 }: BuildGatewayRunnerStateSnapshotParams): GatewayStateSnapshot {
   const paths = deps.getSnapshotPaths();
@@ -42,7 +41,7 @@ export function buildGatewayRunnerStateSnapshot({
     snapshotPath: paths.snapshotPath,
     historyPath: paths.historyPath,
     daemon,
-    controlPlane: deps.getTransportControlPlane(),
+    controlPlane,
     readiness,
     platformStates: deps.platformStates,
     allTraces: window.allTraces,

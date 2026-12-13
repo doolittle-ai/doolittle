@@ -64,6 +64,10 @@ export class NodeSessionDatabase implements SessionDatabase {
     };
   }
 
+  iterate(sql: string, ...params: SQLInputValue[]) {
+    return this.database.prepare(sql).iterate(...params);
+  }
+
   close(): void {
     this.database.close();
   }

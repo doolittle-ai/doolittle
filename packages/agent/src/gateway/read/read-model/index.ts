@@ -16,15 +16,8 @@ import type {
 } from "../history-view";
 import { replayGatewayInboxRecordById } from "./replay";
 import { buildGatewayRuntimeStatus } from "./runtime-status";
-import {
-  readGatewayHealth,
-  readGatewayHistory,
-  readGatewayState,
-} from "./snapshots";
-import {
-  readGatewayTransportDetail,
-  readGatewayTransportOverview,
-} from "./transports";
+import { readGatewayHistory, readGatewayState } from "./snapshots";
+import { readGatewayTransportOverview } from "./transports";
 import type {
   GatewayRunnerReadModelDeps,
   GatewayRuntimeStatus,
@@ -45,18 +38,19 @@ export class GatewayRunnerReadModel {
   }
 
   async transport(platform: PlatformName): Promise<GatewayTransportDetail> {
-    return readGatewayTransportDetail(this.deps, platform);
+    return (await readGatewayTransportOverview(this.deps, [platform]))
+      .details[0];
   }
 
   async transportOverview(): Promise<GatewayTransportOverview> {
     return readGatewayTransportOverview(
+      this.deps,
       this.deps.getConfiguredPlatforms(),
-      (platform) => this.transport(platform),
     );
   }
 
   async health(): Promise<PlatformHealth[]> {
-    return readGatewayHealth(this.deps.snapshotState);
+    return (await this.deps.collectReadiness()).readiness;
   }
 
   trace(limit = 20, filters?: GatewayHistoryFilter): GatewayTraceRecord[] {

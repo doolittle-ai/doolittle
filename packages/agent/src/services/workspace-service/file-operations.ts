@@ -1,6 +1,7 @@
 import {
   closeSync,
   constants,
+  type Dirent,
   existsSync,
   fstatSync,
   ftruncateSync,
@@ -31,6 +32,7 @@ import {
 import { resolveWorkspaceServicePath } from "./path";
 import { workspaceRelativePath } from "./path-format";
 import { isWorkspacePathVisible } from "./policy";
+import { copyWorkspaceExcerpt } from "./text";
 
 const DEFAULT_READ_LIMIT = 500;
 const MAX_READ_LIMIT = 2_000;
@@ -303,24 +305,47 @@ export function readWorkspaceLines(
     MAX_READ_LIMIT,
     Math.max(1, Math.floor(options.limit ?? DEFAULT_READ_LIMIT)),
   );
-  const read = readWorkspaceTextPath(resolvedPath);
-  const allLines = read.content.split(/\r?\n/u);
-  const lines = allLines
-    .slice(offset - 1, offset - 1 + limit)
-    .map((text, index) => ({ number: offset + index, text }));
+  const read = readRegularFilePrefixSync(
+    realpathSync(resolvedPath),
+    MAX_EDITABLE_FILE_BYTES,
+  );
+  // LF cannot be part of a UTF-8 multibyte sequence. Count lines in the
+  // bounded prefix, but decode only the requested window so a short result
+  // cannot keep the entire source string alive.
+  const { bytes } = read;
+  const lines: WorkspaceReadLinesResult["lines"] = [];
+  let total = 1;
+  let start = 0;
+  while (total < offset && start < bytes.length) {
+    if (bytes[start++] === 10) total++;
+  }
+  while (total >= offset && lines.length < limit) {
+    const newline = bytes.indexOf(10, start);
+    // A trailing LF has a final empty line. Strip CR only before LF.
+    const crlf = newline > start && bytes[newline - 1] === 13;
+    const end = newline < 0 ? bytes.length : newline - Number(crlf);
+    lines.push({ number: total, text: bytes.toString("utf8", start, end) });
+    if (newline < 0) {
+      start = bytes.length;
+      break;
+    }
+    total++;
+    start = newline + 1;
+  }
+  for (let i = start; i < bytes.length; i++) total += Number(bytes[i] === 10);
 
   return {
     path: resolvedPath,
     offset,
     end: lines.at(-1)?.number ?? offset - 1,
-    total: allLines.length,
+    total,
     lines,
     ...(read.truncated
       ? {
           truncated: true,
           sizeBytes: read.sizeBytes,
           readBytes: read.readBytes,
-          limitBytes: read.limitBytes,
+          limitBytes: MAX_EDITABLE_FILE_BYTES,
         }
       : {}),
   };
@@ -493,35 +518,43 @@ export function searchWorkspaceFiles(
     Math.max(1, Math.floor(input.limit ?? 50)),
   );
   const regex = toRegex(pattern);
-  const candidates = collectVisibleFiles(
-    workspaceDir,
-    resolvedRoot,
-    Math.max(limit, limit * 20),
-  );
+  const candidates = visibleFiles(workspaceDir, resolvedRoot, limit * 20);
   const matches: WorkspaceFileSearchMatch[] = [];
 
-  for (const file of candidates) {
-    if (matches.length >= limit) break;
-    const displayPath =
-      workspaceRelativePath(relative(workspaceDir, file)) || file;
-
+  for (const { file, displayPath } of candidates) {
     if (target === "files") {
       if (regex.test(displayPath)) {
         matches.push({ path: displayPath });
+        if (matches.length >= limit) break;
       }
       continue;
     }
 
     try {
-      const lines = readRegularFileSync(file, MAX_SEARCH_FILE_BYTES)
-        .toString("utf8")
-        .split(/\r?\n/u);
-      for (const [index, text] of lines.entries()) {
+      const source = readRegularFileSync(file, MAX_SEARCH_FILE_BYTES).toString(
+        "utf8",
+      );
+      let start = 0;
+      for (let line = 1; ; line++) {
+        const newline = source.indexOf("\n", start);
+        const end = newline < 0 ? source.length : newline;
+        const crlf = newline > start && source.charCodeAt(end - 1) === 13;
+        const text = source.slice(start, crlf ? end - 1 : end);
         if (regex.test(text)) {
-          matches.push({ path: displayPath, line: index + 1, text });
+          matches.push({
+            path: displayPath,
+            line,
+            text:
+              text.length * 2 < source.length
+                ? copyWorkspaceExcerpt(text)
+                : text,
+          });
           if (matches.length >= limit) break;
         }
+        if (newline < 0) break;
+        start = end + 1;
       }
+      if (matches.length >= limit) break;
     } catch {
       // Files may disappear or become unreadable while a live workspace changes.
     }
@@ -535,55 +568,54 @@ export function searchWorkspaceFiles(
   };
 }
 
-function collectVisibleFiles(
+// Preserve the existing traversal order and candidate budget. In particular,
+// yield each directory's files before descending so an early match can finish
+// the synchronous action without walking the rest of a large project.
+function* visibleFiles(
   workspaceDir: string,
   root: string,
   limit: number,
-): string[] {
+): Generator<{ file: string; displayPath: string }> {
   const rootStat = lstatSync(root);
-  if (rootStat.isSymbolicLink()) return [];
+  if (rootStat.isSymbolicLink()) return;
+  const rootPath = workspaceRelativePath(relative(workspaceDir, root));
   if (rootStat.isFile()) {
-    return isVisibleCandidate(workspaceDir, root) ? [root] : [];
+    if (!rootPath || isWorkspacePathVisible(rootPath)) {
+      yield { file: root, displayPath: rootPath || root };
+    }
+    return;
   }
 
-  const files: string[] = [];
-  const stack = [root];
-  while (stack.length && files.length < limit) {
+  const stack = [{ path: root, displayPath: rootPath }];
+  let visited = 0;
+  while (stack.length && visited < limit) {
     const current = stack.pop();
-    if (!current) continue;
-
-    let entries: string[];
+    if (!current) break;
+    let entries: Dirent[];
     try {
-      entries = readdirSync(current).sort((left, right) =>
-        right.localeCompare(left),
-      );
+      if (current.path !== root && !lstatSync(current.path).isDirectory())
+        continue;
+      entries = readdirSync(current.path, { withFileTypes: true });
     } catch {
       continue;
     }
 
-    for (const entry of entries) {
-      const candidate = join(current, entry);
-      if (!isVisibleCandidate(workspaceDir, candidate)) continue;
-      try {
-        const stat = lstatSync(candidate);
-        if (stat.isSymbolicLink()) continue;
-        if (stat.isDirectory()) {
-          stack.push(candidate);
-        } else if (stat.isFile()) {
-          files.push(candidate);
-          if (files.length >= limit) break;
-        }
-      } catch {
-        // A live workspace can change between directory enumeration and stat.
+    const prefix = current.displayPath ? `${current.displayPath}/` : "";
+    for (const entry of entries.sort((left, right) =>
+      right.name.localeCompare(left.name),
+    )) {
+      if (!entry.isDirectory() && !entry.isFile()) continue;
+      const displayPath = prefix + workspaceRelativePath(entry.name);
+      if (!isWorkspacePathVisible(displayPath)) continue;
+      const file = join(current.path, entry.name);
+      if (entry.isDirectory()) {
+        stack.push({ path: file, displayPath });
+      } else {
+        yield { file, displayPath };
+        if (++visited >= limit) return;
       }
     }
   }
-  return files;
-}
-
-function isVisibleCandidate(workspaceDir: string, path: string): boolean {
-  const relativePath = workspaceRelativePath(relative(workspaceDir, path));
-  return !relativePath || isWorkspacePathVisible(relativePath);
 }
 
 function toRegex(pattern: string): RegExp {

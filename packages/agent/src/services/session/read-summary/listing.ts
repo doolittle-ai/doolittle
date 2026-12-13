@@ -7,15 +7,8 @@ import {
 } from "./query";
 import type { SessionMetadataResolver } from "./types";
 
-export function listSessionSummaries(
-  db: SessionDatabase,
-  limit: number,
-  projectId?: string,
-  offset = 0,
-): SessionSummary[] {
-  const rows = db
-    .query(
-      `
+function recentSessions(projectId?: string): string {
+  return `
         WITH recent AS (
           SELECT
             activity.session_id as sessionId,
@@ -27,6 +20,49 @@ export function listSessionSummaries(
           ORDER BY endedAt DESC, sessionId ASC
           LIMIT ?1 OFFSET ?2
         )
+  `;
+}
+
+/** The desktop observer needs ownership and titles, never message content. */
+export function listSessionTitles(
+  db: SessionDatabase,
+  limit: number,
+  projectId?: string,
+  offset = 0,
+): Pick<SessionSummary, "sessionId" | "projectId" | "title">[] {
+  const rows = db
+    .query(`
+        ${recentSessions(projectId)}
+        SELECT recent.sessionId, project.project_id as projectId, metadata.title
+        FROM recent
+        LEFT JOIN session_projects project ON project.session_id = recent.sessionId
+        LEFT JOIN session_metadata metadata ON metadata.session_id = recent.sessionId
+        ORDER BY recent.endedAt DESC, recent.sessionId ASC
+      `)
+    .all(
+      ...(projectId ? [limit, offset, projectId] : [limit, offset]),
+    ) as Array<{
+    sessionId: string;
+    projectId: string | null;
+    title: string | null;
+  }>;
+  return rows.map(({ sessionId, projectId, title }) => ({
+    sessionId,
+    projectId: projectId ?? undefined,
+    title: title ?? undefined,
+  }));
+}
+
+export function listSessionSummaries(
+  db: SessionDatabase,
+  limit: number,
+  projectId?: string,
+  offset = 0,
+): SessionSummary[] {
+  const rows = db
+    .query(
+      `
+        ${recentSessions(projectId)}
         SELECT recent.*, project.project_id as projectId, metadata.title,
           metadata.continuity_key as continuityKey,
           lineage.parent_session_id as parentSessionId,

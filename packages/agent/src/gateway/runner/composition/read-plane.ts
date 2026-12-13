@@ -35,7 +35,6 @@ export function assembleGatewayRunnerReadPlane(
     isRunning,
     getWatchdogAt,
     getRuntimeMeta,
-    getNativeMessagingState,
   } = input;
 
   const operationsDelegate = createGatewayRunnerOperationsDelegate();
@@ -59,7 +58,6 @@ export function assembleGatewayRunnerReadPlane(
     getRuntimeMeta,
     getSnapshotStatePaths: () => snapshotPaths,
     receive: operationsDelegate.receive,
-    getNativeMessagingState,
   });
 
   snapshotPaths = {

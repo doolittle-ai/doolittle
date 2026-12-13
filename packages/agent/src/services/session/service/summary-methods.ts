@@ -1,3 +1,4 @@
+import { listSessionTitles } from "../read-summary/listing";
 import type { SessionServiceApi } from "./api";
 import type { SessionService } from "./index";
 import { getSessionServiceState } from "./state";
@@ -7,6 +8,7 @@ export const sessionServiceSummaryMethods: Pick<
   | "summary"
   | "summarize"
   | "listSessions"
+  | "listSessionTitles"
   | "listTitled"
   | "resolveByTitle"
   | "usage"
@@ -23,6 +25,15 @@ export const sessionServiceSummaryMethods: Pick<
 
   listSessions(limit, projectId, offset) {
     return getSessionServiceState(this).summaries.listSessions(
+      limit,
+      projectId,
+      offset,
+    );
+  },
+
+  listSessionTitles(limit, projectId, offset) {
+    return listSessionTitles(
+      getSessionServiceState(this).db,
       limit,
       projectId,
       offset,

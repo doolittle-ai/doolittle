@@ -93,6 +93,11 @@ export interface SessionServiceApi {
     projectId?: string,
     offset?: number,
   ): SessionSummary[];
+  listSessionTitles(
+    limit: number,
+    projectId?: string,
+    offset?: number,
+  ): Pick<SessionSummary, "sessionId" | "projectId" | "title">[];
   listTitled(limit: number): SessionSummary[];
   resolveByTitle(query: string): SessionSummary | undefined;
   usage(sessionId: string, options?: SessionUsageOptions): SessionUsageSummary;

@@ -19,7 +19,6 @@ import type {
 import type { GatewayNativePluginInfo } from "../../state/platform-state";
 import type {
   GatewayHistorySnapshot,
-  GatewayNativeMessagingStateView,
   GatewayPlatformStateView,
   GatewayStateSnapshot,
 } from "../../state/state-snapshot/index";
@@ -72,6 +71,7 @@ export interface GatewayRunnerRuntimeAssemblyInput {
   restartBackoffByPlatform: Map<PlatformName, GatewayRestartState>;
   resolveNativeMessagingPlugin: (
     platform: PlatformName,
+    controlPlane: NativeTransportControlPlane,
   ) => GatewayNativePluginInfo | undefined;
   getConfiguredPlatforms: () => PlatformName[];
   isPlatformEnabled: (platform: PlatformName) => boolean;
@@ -79,9 +79,6 @@ export interface GatewayRunnerRuntimeAssemblyInput {
   isRunning: () => boolean;
   getWatchdogAt: () => string | undefined;
   getRuntimeMeta: () => GatewayRunnerRuntimeMeta;
-  getNativeMessagingState: (
-    platform: PlatformName,
-  ) => GatewayNativeMessagingStateView | undefined;
   setRunning: (value: boolean) => void;
   getStartedAt: () => string | undefined;
   setStartedAt: (value: string | undefined) => void;

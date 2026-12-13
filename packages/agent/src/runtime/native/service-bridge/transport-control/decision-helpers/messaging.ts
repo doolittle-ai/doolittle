@@ -24,15 +24,7 @@ type ConnectorPlatform = Exclude<
   "telegram"
 >;
 
-function getSendConnector(runtime: RuntimeLike, platform: ConnectorPlatform) {
-  return runtime
-    .getMessageConnectors?.()
-    .find(
-      (connector) =>
-        connector.source === platform &&
-        connector.capabilities.includes("send_message"),
-    );
-}
+type Connectors = ReturnType<NonNullable<RuntimeLike["getMessageConnectors"]>>;
 
 function buildTelegramMessagingEntry(
   runtime: RuntimeLike,
@@ -76,13 +68,16 @@ function buildTelegramMessagingEntry(
 }
 
 function buildConnectorMessagingEntry(
-  runtime: RuntimeLike,
+  connectors: Connectors,
   gatewayConfig: GatewayConfig | undefined,
   platform: ConnectorPlatform,
   configEnabled: boolean,
   plugin: NativePluginEntry | undefined,
 ): EffectiveMessagingTransportEntry {
-  const connector = getSendConnector(runtime, platform);
+  const connector = connectors.find(
+    (entry) =>
+      entry.source === platform && entry.capabilities.includes("send_message"),
+  );
   const live = Boolean(plugin?.enabled && connector);
 
   return {
@@ -114,8 +109,9 @@ export function getEffectiveMessagingTransportInventoryEntries(
   runtime: RuntimeLike,
   config: EnvConfig,
   gatewayConfig?: GatewayConfig,
+  catalog: readonly NativePluginEntry[] = getNativePluginCatalog(config),
 ): EffectiveMessagingTransportEntry[] {
-  const catalog = getNativePluginCatalog(config);
+  const connectors = runtime.getMessageConnectors?.() ?? [];
   const telegramPlugin = catalog.find(
     (entry) => entry.id === "messaging.telegram",
   );
@@ -125,21 +121,21 @@ export function getEffectiveMessagingTransportInventoryEntries(
   return [
     buildTelegramMessagingEntry(runtime, config, gatewayConfig, telegramPlugin),
     buildConnectorMessagingEntry(
-      runtime,
+      connectors,
       gatewayConfig,
       "discord",
       Boolean(config.discordBotToken),
       pluginFor("discord"),
     ),
     buildConnectorMessagingEntry(
-      runtime,
+      connectors,
       gatewayConfig,
       "slack",
       Boolean(config.slackBotToken && config.slackAppToken),
       pluginFor("slack"),
     ),
     buildConnectorMessagingEntry(
-      runtime,
+      connectors,
       gatewayConfig,
       "whatsapp",
       Boolean(
@@ -150,7 +146,7 @@ export function getEffectiveMessagingTransportInventoryEntries(
       pluginFor("whatsapp"),
     ),
     buildConnectorMessagingEntry(
-      runtime,
+      connectors,
       gatewayConfig,
       "signal",
       Boolean(config.signalAccountNumber),

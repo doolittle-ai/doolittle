@@ -124,9 +124,10 @@ export function buildPlatformStateFromSnapshot(input: {
   const platformAttachments = input.attachments.filter(
     (record) => record.platform === input.platform,
   );
-  const latestInbox = platformInbox.at(-1);
-  const latestOutbox = platformOutbox.at(-1);
-  const latestAttachment = platformAttachments.at(-1);
+  // Recent history windows are newest-first, unlike the full trace log.
+  const latestInbox = platformInbox[0];
+  const latestOutbox = platformOutbox[0];
+  const latestAttachment = platformAttachments[0];
 
   return {
     ...input.platformState,

@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import {
   type DesktopStartupTimings,
@@ -9,6 +11,8 @@ import {
 const { values, positionals } = parseArgs({
   options: {
     runs: { type: "string", default: "5" },
+    history: { type: "boolean" },
+    resources: { type: "boolean" },
     warm: { type: "boolean" },
     profile: { type: "string" },
   },
@@ -21,9 +25,48 @@ if (!Number.isSafeInteger(runs) || runs < 1) {
 if (values.warm && values.profile) {
   throw new Error("Choose either --warm or --profile.");
 }
-const profile = values.profile ?? (values.warm ? "reopened" : "fresh");
+const profile =
+  values.profile ?? (values.warm || values.history ? "reopened" : "fresh");
 if (profile !== "fresh" && profile !== "reopened" && profile !== "both") {
   throw new Error("--profile must be fresh, reopened, or both.");
+}
+
+if (values.history && profile === "fresh") {
+  throw new Error("--history needs a reopened profile.");
+}
+if (values.resources && !["darwin", "linux"].includes(process.platform)) {
+  throw new Error("--resources needs macOS or Linux ps.");
+}
+
+// Use process IDs only. Chromium can share pages, so summed RSS is an
+// upper estimate. CPU time excludes children that have already exited.
+function sampleTree(root: number | undefined) {
+  if (!root) throw new Error("Missing Electron process ID");
+  const rows = execFileSync("ps", ["-axo", "pid=,ppid=,rss=,time="], {
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/));
+  const family = new Set([root]);
+  let count = 0;
+  while (count !== family.size) {
+    count = family.size;
+    for (const [pid, parent] of rows)
+      if (family.has(Number(parent))) family.add(Number(pid));
+  }
+  let rssKiB = 0;
+  let cpuSeconds = 0;
+  for (const [pid, , rss, time] of rows) {
+    if (!family.has(Number(pid))) continue;
+    rssKiB += Number(rss);
+    cpuSeconds += time
+      .split(":")
+      .reduce((seconds, part) => 60 * seconds + Number(part), 0);
+  }
+  if (!rssKiB || !Number.isFinite(cpuSeconds))
+    throw new Error("Incomplete process tree sample");
+  return { rssKiB, cpuSeconds, processes: family.size };
 }
 
 const targets = (positionals.length ? positionals : [undefined]).map(
@@ -76,8 +119,25 @@ for (let round = 0; round < runs; round++) {
         record(target, "fresh", round + 1, desktop.startup);
       }
       if (profile !== "fresh") {
+        if (values.history) {
+          await desktop.close();
+          const { seedRunHistory } = await import(
+            "../tests/support/benchmark-history"
+          );
+          seedRunHistory(join(desktop.profile, "runtime"), 128, 1400, true);
+        }
         await desktop.restart();
         record(target, "reopened", round + 1, desktop.startup);
+      }
+      if (values.resources) {
+        await delay(1_000);
+        console.log(
+          JSON.stringify({
+            target: target.label,
+            run: round + 1,
+            ...sampleTree(desktop.app.process().pid),
+          }),
+        );
       }
     } finally {
       await desktop.dispose();
@@ -105,6 +165,11 @@ for (const target of targets) {
   for (const kind of ["fresh", "reopened"] as const) {
     const samples = target.samples[kind];
     if (!samples.length) continue;
+    if (values.history && kind === "reopened") {
+      console.log(
+        "Profile includes 128 completed streams of 1,400 events each.",
+      );
+    }
     console.log(
       `Milliseconds after launch for ${target.label} (${kind} profile)`,
     );

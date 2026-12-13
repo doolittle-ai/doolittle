@@ -1,3 +1,4 @@
+import type { NativeTransportControlPlane } from "../../../runtime/native/service-bridge/transport-control";
 import type {
   DeliveredMessageRecord,
   PlatformName,
@@ -17,7 +18,6 @@ import type {
 } from "../../read/history-view/index";
 import type { GatewayNativePluginInfo } from "../../state/platform-state";
 import type {
-  GatewayControlPlaneView,
   GatewayHistorySnapshot,
   GatewayPlatformStateView,
 } from "../../state/state-snapshot/index";
@@ -39,10 +39,11 @@ export interface GatewayRunnerStateBookkeepingDeps {
   daemonState: GatewayDaemonState;
   resolveNativeMessagingPlugin: (
     platform: PlatformName,
+    controlPlane: NativeTransportControlPlane,
   ) => GatewayNativePluginInfo | undefined;
   getConfiguredPlatforms: () => PlatformName[];
   isPlatformEnabled: (platform: PlatformName) => boolean;
-  getTransportControlPlane: () => GatewayControlPlaneView;
+  getTransportControlPlane: () => NativeTransportControlPlane;
   isRunning: () => boolean;
   getSnapshotPaths: () => {
     snapshotPath: string;

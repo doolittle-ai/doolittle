@@ -13,7 +13,10 @@ import {
 } from "../../apps/desktop/src/renderer/chat/chat-presentation";
 import { getMessageActions } from "../../apps/desktop/src/renderer/chat/MessageActions";
 import type { DisplayMessage } from "../../apps/desktop/src/renderer/chat/models";
-import { ChatWorkspaceProvider } from "../../apps/desktop/src/renderer/session-workspace/chat-workspace-store";
+import {
+  ChatWorkspaceProvider,
+  useWorkspaceState,
+} from "../../apps/desktop/src/renderer/session-workspace/chat-workspace-store";
 import type { DesktopRunUpdate } from "../../apps/desktop/src/shared/contracts";
 
 vi.mock(
@@ -30,6 +33,58 @@ const response: DisplayMessage = {
   content: "The current response.",
   createdAt: "2026-11-20T10:00:00Z",
 };
+
+function TranscriptCounter({ session }: { session: string }) {
+  const [count, setCount] = useWorkspaceState(session, () => 0);
+  return (
+    <button type="button" onClick={() => setCount((current) => current + 1)}>
+      {count}
+    </button>
+  );
+}
+
+it("shares current state across panes, switches sessions, and isolates standalone views", () => {
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const render = (session: string) => {
+    act(() =>
+      root.render(
+        <>
+          <ChatWorkspaceProvider>
+            <TranscriptCounter session="one" />
+            <TranscriptCounter session={session} />
+          </ChatWorkspaceProvider>
+          <TranscriptCounter session="one" />
+          <TranscriptCounter session="one" />
+        </>,
+      ),
+    );
+  };
+  try {
+    render("one");
+    const [first, second, standalone] = container.querySelectorAll("button");
+    act(() => {
+      first.click();
+      standalone.click();
+    });
+    expect(container.textContent).toBe("1110");
+    render("two");
+    expect(container.textContent).toBe("1010");
+    act(() => {
+      second.click();
+      second.click();
+    });
+    expect(container.textContent).toBe("1210");
+    render("one");
+    expect(container.textContent).toBe("1110");
+  } finally {
+    act(() => root.unmount());
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
 
 it("opens the recent transcript first and preserves expanded history when a pane remounts", () => {
   const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };

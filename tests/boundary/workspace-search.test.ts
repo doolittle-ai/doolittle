@@ -265,3 +265,28 @@ it("cancels an active workspace search at the HTTP request boundary", async () =
   });
   expect(runTextProcess).toHaveBeenCalledTimes(1);
 });
+
+it("keeps complete UTF-8 lines across scan boundaries and strips only the file BOM", async () => {
+  vi.mocked(textProcessCapabilities).mockReturnValue({
+    ownedCancellation: false,
+  });
+  const long = "a".repeat(65_530);
+  await writeFile(
+    join(workspace, "src", "text.txt"),
+    `\uFEFFÉCLAIR first\r\n${long}éclair 🐈\r\n\uFEFFÉCLAIR third\nÉCLAIR fourth`,
+  );
+  const result = await searchWorkspace(workspace, "éclair", 5, {
+    maxMatchChars: 32,
+    signal: new AbortController().signal,
+  });
+  expect(result).toEqual([
+    {
+      path: "src/text.txt",
+      matches: [
+        "ÉCLAIR first",
+        expect.stringMatching(/éclair 🐈$/u),
+        "\uFEFFÉCLAIR third",
+      ],
+    },
+  ]);
+});

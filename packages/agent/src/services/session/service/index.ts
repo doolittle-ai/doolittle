@@ -45,6 +45,7 @@ export class SessionService {
   declare summary: SessionServiceApi["summary"];
   declare summarize: SessionServiceApi["summarize"];
   declare listSessions: SessionServiceApi["listSessions"];
+  declare listSessionTitles: SessionServiceApi["listSessionTitles"];
   declare listTitled: SessionServiceApi["listTitled"];
   declare resolveByTitle: SessionServiceApi["resolveByTitle"];
   declare usage: SessionServiceApi["usage"];

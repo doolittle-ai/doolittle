@@ -168,6 +168,7 @@ the release gate clears that override to test its own repository artifact.
 ```sh
 nub scripts/benchmark-desktop-boot.ts --runs 5 /path/to/baseline /path/to/candidate
 nub scripts/benchmark-desktop-boot.ts --runs 5 --profile both /path/to/baseline /path/to/candidate
+nub scripts/benchmark-desktop-boot.ts --history --resources --runs 5 /path/to/baseline /path/to/candidate
 ```
 
 Pass packaged executables or built source checkout directories for a comparison.
@@ -175,6 +176,15 @@ With no targets, the benchmark uses the current build. It alternates target orde
 and uses private offline profiles. The default measures fresh profiles.
 `--profile reopened` (also `--warm`) measures the second launch of each profile,
 and `--profile both` reports both launches separately.
+Use `--history` to seed 128 completed runs of 1,400 events each while the
+desktop is closed between launches. Both builds reopen the same fixture
+shape with indexes already populated. This excludes the one-time index build
+on an older profile.
+
+On macOS or Linux, `--resources` also samples Electron and its live descendants
+one second after the last launch in each round reaches both milestones. It
+reports summed RSS in KiB and cumulative process CPU seconds. Shared memory
+can count more than once, and Linux `ps` can round CPU time to whole seconds.
 
 Compare the median and range for the visible workbench, verified worker API,
 Eliza core, and completed runtime hydration. The benchmark listens for the API
@@ -185,6 +195,35 @@ build settings. Filesystem caches stay warm between launches, and provider
 response latency is outside this benchmark.
 A passing package smoke test does not establish installation, signing, or
 notarization on every target platform.
+
+### Offline performance checks
+
+```sh
+nub run cli:build
+nub scripts/benchmark-gateway.ts --check
+nub scripts/benchmark-transport.ts --check
+nub scripts/benchmark-chat.ts
+nub scripts/benchmark-trajectory.ts
+nub --expose-gc scripts/benchmark-workspace.ts --check
+node --expose-gc --import tsx scripts/benchmark-run-journal.ts --check
+```
+
+Run each command separately on an idle machine. The gateway uses real offline
+workers. Transport measures loopback HTTP bytes and cumulative UI state writes.
+Chat uses Playwright Chromium and real local storage. Set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing Chromium installation.
+Polling and chat omit idle delays. Cumulative writes measure work done by the
+application, not physical disk usage. Trajectory measures event redaction with
+the current environment. Workspace search uses repository files and generated
+fixtures. Retained memory after forced garbage collection differs from peak
+memory and process RSS.
+
+The checks use output invariants and generous resource limits so timing noise
+doesn't fail a run. Compare medians on the same machine with the same runtime,
+fixtures and build settings. For an older revision, copy these benchmark scripts
+and `tests/support/benchmark-history.ts` into a disposable checkout and omit
+`--check`. The chat script accepts the old transcript cache and workspace store
+source paths as its two positional arguments.
 
 ## Live coding and evaluations
 

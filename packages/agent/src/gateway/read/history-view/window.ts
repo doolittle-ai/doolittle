@@ -1,38 +1,11 @@
 import type { PlatformName, SessionRoute } from "../../../types/gateway";
-import type {
-  DeliveredMessageRecord,
-  GatewayAttachmentRecord,
-  GatewayHistoryWindow,
-  GatewayInboxRecord,
-  GatewayOutboxRecord,
-  GatewayTraceRecord,
-} from "./types";
+import type { DeliveredMessageRecord } from "./types";
 
 export function buildRecentWindow<T>(
   records: readonly T[],
   limit: number,
 ): T[] {
   return records.slice(-limit).reverse();
-}
-
-export function buildGatewayWindow(
-  allTraces: GatewayTraceRecord[],
-  inbox: GatewayInboxRecord[],
-  outbox: GatewayOutboxRecord[],
-  attachments: GatewayAttachmentRecord[],
-  deliveries: DeliveredMessageRecord[],
-  sessions: SessionRoute[],
-  limit: number,
-): GatewayHistoryWindow {
-  return {
-    allTraces,
-    traces: buildRecentWindow(allTraces, limit),
-    inbox: buildRecentWindow(inbox, limit),
-    outbox: buildRecentWindow(outbox, limit),
-    attachments: buildRecentWindow(attachments, limit),
-    deliveries,
-    sessions,
-  };
 }
 
 export function resolveRecentDeliveries(

@@ -59,16 +59,21 @@ export function buildGatewaySnapshotPlatformViews(
       now: args.timestamp,
     }),
   );
+  // The detail builder takes chronological logs. Reverse the bounded windows
+  // once, leaving the public newest-first snapshot untouched.
+  const inbox = [...args.inbox].reverse();
+  const outbox = [...args.outbox].reverse();
+  const attachments = [...args.attachments].reverse();
   const transportOverviewDetails = platformSummary.map((entry) =>
     buildGatewayTransportDetail({
       platform: entry.platform,
       controlPlane: args.controlPlane,
-      platformState: getPlatformState(entry.platform),
+      platformState: entry,
       readiness: readinessByPlatform.get(entry.platform),
       traces: args.allTraces,
-      inbox: args.inbox,
-      outbox: args.outbox,
-      attachments: args.attachments,
+      inbox,
+      outbox,
+      attachments,
       recentLimit: 20,
       includeHealthMismatch: false,
     }),

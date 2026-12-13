@@ -2,8 +2,8 @@ import type { GatewayConfig } from "../../../../types/gateway";
 import type { EnvConfig } from "../../../../types/runtime/index";
 import type { RuntimeLike } from "../runtime-contracts";
 import { getMessagingPluginCatalog } from "./catalog";
+import { getEffectiveMessagingTransportInventoryEntries } from "./decision-helpers";
 import { getEffectiveTransportInventory } from "./inventory";
-import { getEffectiveMessagingTransportInventory } from "./messaging";
 import type {
   EffectiveMessagingTransportEntry,
   EffectiveTransportInventoryEntry,
@@ -47,15 +47,17 @@ export function getNativeTransportControlPlane(
   gatewayConfig?: GatewayConfig,
 ) {
   const messagingPlugins = getMessagingPluginCatalog(config);
-  const messagingBridge = getEffectiveMessagingTransportInventory(
+  const messagingBridge = getEffectiveMessagingTransportInventoryEntries(
     runtime,
     config,
     gatewayConfig,
+    messagingPlugins,
   );
   const transportInventory = getEffectiveTransportInventory(
     runtime,
     config,
     gatewayConfig,
+    messagingBridge,
   );
 
   return {

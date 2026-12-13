@@ -7,7 +7,6 @@ import {
   useCallback,
   useContext,
   useRef,
-  useState,
   useSyncExternalStore,
 } from "react";
 
@@ -57,15 +56,21 @@ export class ChatWorkspaceStore {
 const ChatWorkspaceContext = createContext<ChatWorkspaceStore | null>(null);
 export const CHAT_DRAFTS_STATE_KEY = "conversation.drafts";
 export const CHAT_COMPOSER_FOCUS_STATE_KEY = "conversation.focus-composer";
-const noSubscribe = () => () => undefined;
 
 export function useChatWorkspaceStore() {
   return useContext(ChatWorkspaceContext);
 }
 
+function useStoreOrFallback(shared: ChatWorkspaceStore | null) {
+  const local = useRef<ChatWorkspaceStore | null>(null);
+  if (shared) return shared;
+  local.current ??= new ChatWorkspaceStore();
+  return local.current;
+}
+
 export function ChatWorkspaceProvider({ children }: { children: ReactNode }) {
   const inherited = useChatWorkspaceStore();
-  const [store] = useState(() => inherited ?? new ChatWorkspaceStore());
+  const store = useStoreOrFallback(inherited);
   return (
     <ChatWorkspaceContext.Provider value={store}>
       {children}
@@ -73,32 +78,26 @@ export function ChatWorkspaceProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Standalone ChatPage/hook consumers keep their established local behavior. */
+/** Keep one source of truth. A redundant useState(initialSnapshot) pins a
+ * pane's first transcript even after the shared store has replaced it. */
 export function useWorkspaceState<T>(
   key: string,
   initial: T | (() => T),
 ): [T, Dispatch<SetStateAction<T>>] {
-  const store = useContext(ChatWorkspaceContext);
-  const [local, setLocal] = useState<T>(() =>
-    store
-      ? store.read(key, initial)
-      : typeof initial === "function"
-        ? (initial as () => T)()
-        : initial,
-  );
+  const shared = useContext(ChatWorkspaceContext);
+  const store = useStoreOrFallback(shared);
+  // Standalone consumers have one private state slot for the hook's lifetime.
+  const slot = shared ? key : "local";
   const subscribe = useCallback(
-    (listener: () => void) => store?.subscribe(key, listener) ?? noSubscribe(),
-    [key, store],
+    (listener: () => void) => store.subscribe(slot, listener),
+    [slot, store],
   );
   const value = useSyncExternalStore(subscribe, () =>
-    store ? store.read(key, initial) : local,
+    store.read(slot, initial),
   );
   const update = useCallback<Dispatch<SetStateAction<T>>>(
-    (next) => {
-      if (store) store.update(key, next);
-      else setLocal(next);
-    },
-    [key, store],
+    (next) => store.update(slot, next),
+    [slot, store],
   );
   return [value, update];
 }

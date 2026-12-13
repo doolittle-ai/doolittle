@@ -1,5 +1,8 @@
 import { join } from "node:path";
-import { isRunReceiptEnvelope } from "@doolittle/contracts/run";
+import {
+  isActiveRunStatus,
+  isRunReceiptEnvelope,
+} from "@doolittle/contracts/run";
 import { readOptionalJson } from "@doolittle/storage";
 import { getEntrypointLogger } from "../../logging/entrypoint-logger";
 import { formatLoggerError } from "../../logging/logger";
@@ -22,6 +25,15 @@ interface TaskRunJournal {
 const MAX_DELTA_EVENT_BYTES = 32 * 1024;
 const MAX_JOURNAL_BYTES_PER_RUN = 512 * 1024;
 
+function receiptStatus({
+  runId,
+  sessionId,
+  status,
+  pendingApprovals,
+}: RunReceiptEnvelope) {
+  return { runId, sessionId, status, pendingApprovals };
+}
+
 export class RunControllerStore {
   // Desktop admission allows 512 queued plus active runs. Keep that fleet's
   // receipts durable while bounding terminal history and defensive excess.
@@ -30,7 +42,10 @@ export class RunControllerStore {
   private static readonly DEFAULT_PERSISTENCE_DEBOUNCE_MS = 50;
   private readonly activeRuns = new Map<string, RunSnapshot>();
   private readonly receipts = new Map<string, RunReceiptEnvelope>();
-  private readonly eventJournals = new Map<string, TaskRunJournal>();
+  // Keep active streams and the most recent completion hot for subscribers.
+  // A null entry reserves the run ID while its sealed events live in SQLite.
+  private readonly eventJournals = new Map<string, TaskRunJournal | null>();
+  private lastCompletedRunId?: string;
   private readonly roomIndex = new Map<string, string>();
   private persistence?: RunJournalPersistence;
   private readonly persistenceDebounceMs: number;
@@ -54,8 +69,10 @@ export class RunControllerStore {
           for (const receipt of persisted.receipts) {
             this.receipts.set(receipt.runId, receipt);
           }
-          for (const [runId, { events, lastId }] of persisted.journals) {
-            this.restoreJournal(runId, events, lastId);
+          for (const [runId, journal] of persisted.journals) {
+            if (journal)
+              this.restoreJournal(runId, journal.events, journal.lastId);
+            else this.eventJournals.set(runId, null);
           }
         } else {
           this.importLegacyReceipts(dataDir);
@@ -63,6 +80,10 @@ export class RunControllerStore {
         this.recoverInterruptedRuns();
         return { receipts: this.receiptChanges, journals: this.journalChanges };
       });
+      // Recovery and legacy imports also committed their terminal events.
+      for (const [runId, journal] of this.eventJournals) {
+        if (journal?.terminalEvent) this.eventJournals.set(runId, null);
+      }
       this.receiptChanges.clear();
       this.journalChanges.clear();
     } catch (error) {
@@ -146,6 +167,9 @@ export class RunControllerStore {
     data: unknown,
     terminal = false,
   ): { event: TaskRunEvent; appended: boolean } {
+    if (this.eventJournals.get(runId) === null) {
+      return { event: this.readSealedTerminal(runId), appended: false };
+    }
     if (terminal && this.persistence) {
       return this.appendDurableTerminal(runId, type, data);
     }
@@ -178,6 +202,11 @@ export class RunControllerStore {
       if (timerWasScheduled) this.schedulePersistence();
       throw error;
     }
+    const prior = this.lastCompletedRunId;
+    if (prior !== undefined && this.eventJournals.get(prior)?.terminalEvent) {
+      this.eventJournals.set(prior, null);
+    }
+    this.lastCompletedRunId = runId;
     return { event: cloneTaskEvent(event), appended: true };
   }
 
@@ -205,7 +234,11 @@ export class RunControllerStore {
       createdAt: new Date().toISOString(),
       terminal,
     };
-    journal.bytes += eventBytes(event) + (journal.events.length ? 1 : 0);
+    // The exact encoding used to enforce the byte limit is also the durable
+    // payload. Only pending writes retain it, until the next flush.
+    const payload = JSON.stringify(event);
+    journal.bytes +=
+      Buffer.byteLength(payload) + (journal.events.length ? 1 : 0);
     journal.lastId = event.id;
     journal.events.push(event);
     if (terminal) journal.terminalEvent = event;
@@ -216,7 +249,7 @@ export class RunControllerStore {
       replace: this.journalChanges.has(runId),
     };
     change.lastId = event.id;
-    change.appended.push(event);
+    change.appended.push({ event, payload });
     this.trimJournal(journal, change);
     this.eventJournals.set(runId, journal);
     if (this.persistence) this.journalChanges.set(runId, change);
@@ -225,6 +258,14 @@ export class RunControllerStore {
 
   listEvents(runId: string, after = 0): TaskRunEvent[] {
     const journal = this.eventJournals.get(runId);
+    if (journal === null) {
+      if (!this.persistence) throw new Error("Run journal is closed.");
+      // Parsed records are already private to this call. Filter in recorded
+      // order, including legacy journals whose IDs were not monotonic.
+      return this.persistence
+        .readEvents(runId, after)
+        .filter((event) => event.id > after);
+    }
     if (!journal) return [];
     const { events, ordered } = journal;
     // Live subscribers usually read only the event that just woke them.
@@ -236,13 +277,35 @@ export class RunControllerStore {
     return events.filter((event) => event.id > after).map(cloneTaskEvent);
   }
 
+  // The activity route can stop at its replay limit without cloning every
+  // delta or parsing unrelated history from the database.
+  *recentActivity(runId: string): IterableIterator<TaskRunEvent> {
+    const journal = this.eventJournals.get(runId);
+    if (journal === null) {
+      if (!this.persistence) throw new Error("Run journal is closed.");
+      yield* this.persistence.recentActivity(runId);
+    } else if (journal) {
+      for (let i = journal.events.length - 1; i >= 0; i--) {
+        const event = journal.events[i];
+        if (event.type === "agent.run") yield cloneTaskEvent(event);
+      }
+    }
+  }
+
   hasJournal(runId: string): boolean {
     return this.eventJournals.has(runId);
   }
 
   getTerminalEvent(runId: string): TaskRunEvent | undefined {
-    const event = this.eventJournals.get(runId)?.terminalEvent;
+    const journal = this.eventJournals.get(runId);
+    if (journal === null) return this.readSealedTerminal(runId);
+    const event = journal?.terminalEvent;
     return event ? cloneTaskEvent(event) : undefined;
+  }
+
+  private readSealedTerminal(runId: string): TaskRunEvent {
+    if (!this.persistence) throw new Error("Run journal is closed.");
+    return this.persistence.readTerminal(runId);
   }
 
   listReceipts(limit = 30): RunReceiptEnvelope[] {
@@ -250,6 +313,21 @@ export class RunControllerStore {
       .slice(-Math.max(1, Math.min(limit, RunControllerStore.MAX_RECEIPTS)))
       .reverse()
       .map((receipt) => structuredClone(receipt));
+  }
+
+  /** Even a turn older than the history window must remain visible to Stop All. */
+  listReceiptStatuses(historyLimit: number) {
+    return Array.from(this.receipts.values())
+      .reverse()
+      .filter(
+        (row, index) => index < historyLimit || isActiveRunStatus(row.status),
+      )
+      .map(receiptStatus);
+  }
+
+  getReceiptStatus(runId: string) {
+    const receipt = this.receipts.get(runId);
+    return receipt && receiptStatus(receipt);
   }
 
   getSessionByRoom(roomId: string): string | undefined {
@@ -319,7 +397,7 @@ export class RunControllerStore {
       const [removed] = events.splice(oldest, 1);
       journal.bytes -= eventBytes(removed) + (events.length ? 1 : 0);
       if (change) {
-        if (change.appended[0] === removed) change.appended.shift();
+        if (change.appended[0]?.event === removed) change.appended.shift();
         else change.trimmed += 1;
       }
     }
@@ -355,7 +433,10 @@ export class RunControllerStore {
         this.trimJournal(journal);
         this.journalChanges.set(runId, {
           lastId,
-          appended: journal.events.slice(),
+          appended: journal.events.map((event) => ({
+            event,
+            payload: JSON.stringify(event),
+          })),
           trimmed: 0,
         });
       }
@@ -402,7 +483,8 @@ export class RunControllerStore {
             endedAt: restoredAt,
           };
       if (restored !== receipt) this.updateReceipt(restored);
-      if (!this.eventJournals.get(restored.runId)?.terminalEvent) {
+      const journal = this.eventJournals.get(restored.runId);
+      if (journal !== null && !journal?.terminalEvent) {
         const terminalType =
           restored.status === "complete"
             ? "response.completed"
@@ -422,9 +504,11 @@ export class RunControllerStore {
         );
       }
     }
-    for (const [runId, { events, terminalEvent }] of this.eventJournals) {
-      if (terminalEvent) continue;
-      const created = events.find((event) => event.type === "response.created");
+    for (const [runId, journal] of this.eventJournals) {
+      if (!journal || journal.terminalEvent) continue;
+      const created = journal.events.find(
+        (event) => event.type === "response.created",
+      );
       this.recordEvent(
         runId,
         "response.failed",
@@ -499,10 +583,18 @@ function normalizeEventData(
     data && typeof data === "object" && !Array.isArray(data)
       ? (data as Record<string, unknown>)
       : {};
-  const normalized: Record<string, unknown> = {};
+  const normalized: {
+    id?: string;
+    part_id?: string;
+    sequence?: number;
+    delta?: string;
+  } = {};
   if (typeof source.id === "string") normalized.id = source.id;
   if (typeof source.part_id === "string") normalized.part_id = source.part_id;
-  if (Number.isSafeInteger(source.sequence)) {
+  if (
+    typeof source.sequence === "number" &&
+    Number.isSafeInteger(source.sequence)
+  ) {
     normalized.sequence = source.sequence;
   }
   if (typeof source.delta === "string") {
@@ -512,8 +604,16 @@ function normalizeEventData(
   } else {
     normalized.delta = "";
   }
+  // At most six JSON bytes per UTF-16 code unit (a Unicode escape),
+  // plus keys, punctuation and the safe-integer sequence. Ordinary tokens
+  // are far below the limit, so only large deltas need an exact encoding.
+  const textLength =
+    (normalized.id?.length ?? 0) +
+    (normalized.part_id?.length ?? 0) +
+    normalized.delta.length;
   if (
     !terminal &&
+    textLength * 6 + 80 > MAX_DELTA_EVENT_BYTES &&
     Buffer.byteLength(JSON.stringify(normalized), "utf8") >
       MAX_DELTA_EVENT_BYTES
   ) {

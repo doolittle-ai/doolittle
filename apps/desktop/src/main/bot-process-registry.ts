@@ -797,7 +797,7 @@ export class BotProcessRegistry {
       if (state.phase !== "ready" || !state.url)
         throw new Error("The lead runtime is not ready.");
       const receiptResponse = await this.runtimeFetch(
-        `${state.url}/chat/runs/${encodeURIComponent(runId)}`,
+        `${state.url}/chat/runs/${encodeURIComponent(runId)}?view=status`,
         { signal: AbortSignal.timeout(10_000) },
       );
       if (!receiptResponse.ok)
@@ -881,7 +881,7 @@ export class BotProcessRegistry {
         }
         try {
           const response = await this.runtimeFetch(
-            `${state.url}/chat/runs?limit=100`,
+            `${state.url}/chat/runs?limit=1024&view=active`,
             { signal: AbortSignal.timeout(5_000) },
           );
           if (!response.ok) continue;

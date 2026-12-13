@@ -4,6 +4,7 @@ export { getEffectiveTransportInventory } from "./inventory";
 export {
   getEffectiveMessagingTransportInventory,
   getNativeMessagingTransportState,
+  projectMessagingTransportState,
 } from "./messaging";
 export type {
   EffectiveMessagingTransportEntry,

@@ -13,25 +13,36 @@ export function filterTraceRecords(
   return traceLog.filter((trace) => matchHistoryFilter(trace, filters));
 }
 
-export function filterInboxRecords(
-  inboxLog: readonly GatewayInboxRecord[],
-  filters?: GatewayHistoryFilter,
-): GatewayInboxRecord[] {
-  return inboxLog.filter((record) => matchHistoryFilter(record, filters));
-}
+type GatewayHistoryRecord =
+  | GatewayTraceRecord
+  | GatewayInboxRecord
+  | GatewayOutboxRecord
+  | GatewayAttachmentRecord;
 
-export function filterOutboxRecords(
-  outboxLog: readonly GatewayOutboxRecord[],
+export function recentRecords<T extends GatewayHistoryRecord>(
+  records: readonly T[],
+  limit: number,
   filters?: GatewayHistoryFilter,
-): GatewayOutboxRecord[] {
-  return outboxLog.filter((record) => matchHistoryFilter(record, filters));
-}
-
-export function filterAttachmentRecords(
-  attachmentLog: readonly GatewayAttachmentRecord[],
-  filters?: GatewayHistoryFilter,
-): GatewayAttachmentRecord[] {
-  return attachmentLog.filter((record) => matchHistoryFilter(record, filters));
+): T[] {
+  if (
+    !filters?.platform &&
+    !filters?.sessionId &&
+    filters?.kind === undefined
+  ) {
+    return records.slice(-limit).reverse();
+  }
+  // Preserve slice semantics for nonstandard CLI limits.
+  if (!Number.isSafeInteger(limit) || limit <= 0) {
+    return records
+      .filter((record) => matchHistoryFilter(record, filters))
+      .slice(-limit)
+      .reverse();
+  }
+  const result: T[] = [];
+  for (let i = records.length - 1; i >= 0 && result.length < limit; i--) {
+    if (matchHistoryFilter(records[i], filters)) result.push(records[i]);
+  }
+  return result;
 }
 
 function matchHistoryFilter(

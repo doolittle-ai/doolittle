@@ -5,6 +5,7 @@ import {
 import { readWorkerBotProfile } from "../../../runtime/bootstrap/bot-profile";
 import type { AppContext } from "../../../runtime/bootstrap/index";
 import { isRecord } from "../../../utils/records";
+import { inventoryJson, json } from "../../responses";
 import {
   handleChatRoute,
   handleChatRunEventsRoute,
@@ -27,14 +28,8 @@ function runActivityHistory(
 ): unknown[] {
   const history: unknown[] = [];
   let remainingBytes = byteBudget;
-  const events = context.services.runController.getTaskEvents(runId);
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (
-      event.type !== "agent.run" ||
-      !isRecord(event.data) ||
-      isTransientRunUpdate(event.data.type)
-    )
+  for (const event of context.services.runController.recentActivity(runId)) {
+    if (!isRecord(event.data) || isTransientRunUpdate(event.data.type))
       continue;
     const bytes = Buffer.byteLength(JSON.stringify(event.data));
     if (bytes > remainingBytes) continue;
@@ -89,6 +84,7 @@ export async function handleConversationRoutes(
 
   if (request.method === "GET") {
     const includeUpdates = url.searchParams.get("include_updates") === "true";
+    const view = url.searchParams.get("view");
     const events = url.pathname.match(/^\/chat\/runs\/([^/]+)\/events$/u);
     const eventsRunId = runIdFromPath(events?.[1]);
     if (eventsRunId) {
@@ -97,6 +93,13 @@ export async function handleConversationRoutes(
     const receipt = url.pathname.match(/^\/chat\/runs\/([^/]+)$/u);
     const receiptRunId = runIdFromPath(receipt?.[1]);
     if (receiptRunId) {
+      if (!includeUpdates && view === "status") {
+        const run =
+          context.services.runController.getReceiptStatus(receiptRunId);
+        return run
+          ? json({ run: { ...run, botId } })
+          : json({ error: "run not found" }, 404);
+      }
       const run = context.services.runController.getByRunId(receiptRunId);
       return run
         ? new Response(
@@ -115,9 +118,26 @@ export async function handleConversationRoutes(
     }
     if (url.pathname === "/chat/runs") {
       const requestedLimit = Number(url.searchParams.get("limit") ?? "30");
+      const activeOnly = !includeUpdates && view === "active";
       const limit = Number.isFinite(requestedLimit)
-        ? Math.max(1, Math.min(100, Math.floor(requestedLimit)))
+        ? Math.max(
+            1,
+            Math.min(activeOnly ? 1_024 : 100, Math.floor(requestedLimit)),
+          )
         : 30;
+      if (!includeUpdates && (view === "inventory" || view === "active")) {
+        const runs = context.services.runController
+          .listReceiptStatuses(activeOnly ? 0 : limit)
+          .map((run) => ({ ...run, botId }));
+        if (activeOnly) return json({ runs: runs.slice(0, limit) });
+        // The native UI host observes titles and statuses together. Keep the
+        // same 200-session window as its legacy /sessions read.
+        return inventoryJson(request, {
+          botId,
+          sessions: context.services.sessions.listSessionTitles(200),
+          runs,
+        });
+      }
       const runs = context.services.runController
         .listReceipts(limit)
         .map((run) => ({ ...run, botId }));

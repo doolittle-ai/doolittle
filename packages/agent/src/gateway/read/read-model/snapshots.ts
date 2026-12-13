@@ -1,4 +1,3 @@
-import type { PlatformHealth } from "../../platforms/base";
 import type {
   GatewayHistorySnapshot,
   GatewayStateSnapshot,
@@ -7,13 +6,6 @@ import type { GatewayHistoryFilter } from "../history-view";
 import type { GatewayRunnerReadModelDeps } from "./types";
 
 type GatewaySnapshotState = GatewayRunnerReadModelDeps["snapshotState"];
-
-export async function readGatewayHealth(
-  snapshotState: GatewaySnapshotState,
-): Promise<PlatformHealth[]> {
-  const snapshot = await snapshotState("health", 20);
-  return snapshot.readiness;
-}
 
 export function readGatewayHistory(
   snapshotState: GatewaySnapshotState,

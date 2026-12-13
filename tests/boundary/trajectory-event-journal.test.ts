@@ -1,4 +1,4 @@
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -100,6 +100,49 @@ it("returns no records for a journal that is only a torn line", async () => {
     writeFileSync(path, '{"kind":"event","sessionId":"par', "utf8");
     expect(readTrajectoryEventRecords(path)).toEqual([]);
   } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("redacts long keys, nested output and rotated credentials before appending", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "doolittle-trajectory-secrets-"));
+  const name = "DOOLITTLE_TEST_JOURNAL_API_KEY";
+  const original = process.env[name];
+  try {
+    const journal = createTrajectoryEventJournal(dir);
+    for (const secret of ["fixture-first-value", "fixture-rotated-value"]) {
+      process.env[name] = secret;
+      const record = journal.append({
+        category: "tool",
+        event: "run.action-completed",
+        text: `status ${secret}`,
+        metadata: {
+          messages: [
+            {
+              stdout: `before ${secret} after`,
+              apiKey: "fixture-sensitive-value",
+            },
+          ],
+          stderr: `"${"module_".repeat(1024)}access-token": "fixture-sensitive-value" APIKEY=fixture-sensitive-value`,
+          detail: `Bearer fixture-sensitive-value\nPASSWORD='fixture-sensitive-value'`,
+          error: new Error(secret),
+        },
+      });
+      expect(record.text).toBe("status [redacted]");
+      expect(record.metadata?.messages).toEqual([
+        { stdout: "before [redacted] after", apiKey: "[redacted]" },
+      ]);
+      expect(record.metadata?.stderr).toContain(
+        'access-token": [redacted] APIKEY=[redacted]',
+      );
+      expect(record.metadata?.detail).toBe(
+        "Bearer [redacted]\nPASSWORD=[redacted]",
+      );
+    }
+    expect(readFileSync(journal.path, "utf8")).not.toContain("fixture-");
+  } finally {
+    if (original === undefined) delete process.env[name];
+    else process.env[name] = original;
     await rm(dir, { recursive: true, force: true });
   }
 });

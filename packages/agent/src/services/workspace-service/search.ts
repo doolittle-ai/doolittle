@@ -6,6 +6,7 @@ import { runTextProcess, textProcessCapabilities } from "../process-execution";
 import { resolveWorkspaceServicePath } from "./path";
 import { workspaceRelativePath } from "./path-format";
 import { isWorkspacePathVisible } from "./policy";
+import { copyWorkspaceExcerpt } from "./text";
 import { iterateWorkspaceTree } from "./tree";
 
 const FIRST_RG_BATCH = 256;
@@ -16,6 +17,7 @@ const FIRST_NATIVE_BATCH = 8;
 const SEARCH_READ_CONCURRENCY = 32;
 const FAST_READ_BYTES = 2 * 1024 * 1024;
 const MAX_MATCH_CHARS = 2_048;
+const SEARCH_CHUNK_BYTES = 64 * 1024;
 
 export interface WorkspaceSearchResult {
   path: string;
@@ -283,21 +285,43 @@ async function matchingLines(
         ? "utf-16be"
         : "utf-8";
   if (encoding === "utf-8" && bytes.includes(0)) return [];
-  const text =
-    encoding === "utf-8"
-      ? bytes.toString("utf8").replace(/^\uFEFF/u, "")
-      : new TextDecoder(encoding).decode(bytes);
   const matches: string[] = [];
-  for (let offset = 0; offset < text.length && matches.length < 3; ) {
-    const newline = text.indexOf("\n", offset);
-    const line = text
-      .slice(offset, newline < 0 ? text.length : newline)
-      .replace(/\r$/u, "");
-    const hit = (caseSensitive ? line : line.toLowerCase()).indexOf(pattern);
-    if (hit >= 0)
-      matches.push(matchExcerpt(line, hit, pattern.length, maxMatchChars));
-    if (newline < 0) break;
-    offset = newline + 1;
+  function scan(text: string) {
+    // Skip unmatched blocks without allocating a string for each line.
+    if (
+      text.length <= 2 * SEARCH_CHUNK_BYTES &&
+      !(caseSensitive ? text : text.toLowerCase()).includes(pattern)
+    )
+      return;
+    for (let offset = 0; offset < text.length && matches.length < 3; ) {
+      const newline = text.indexOf("\n", offset);
+      const end = newline < 0 ? text.length : newline;
+      const line = text.slice(
+        offset,
+        text.charCodeAt(end - 1) === 13 ? end - 1 : end,
+      );
+      const hit = (caseSensitive ? line : line.toLowerCase()).indexOf(pattern);
+      if (hit >= 0) {
+        const excerpt = matchExcerpt(line, hit, pattern.length, maxMatchChars);
+        matches.push(copyWorkspaceExcerpt(excerpt));
+      }
+      if (newline < 0) break;
+      offset = newline + 1;
+    }
+  }
+  if (encoding !== "utf-8") {
+    scan(new TextDecoder(encoding).decode(bytes));
+  } else {
+    // LF is a UTF-8 boundary. Never split a logical line or strip a BOM
+    // anywhere except at the beginning of the file.
+    let start =
+      bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+    while (start < bytes.length && matches.length < 3) {
+      const newline = bytes.indexOf(10, start + SEARCH_CHUNK_BYTES);
+      const end = newline < 0 ? bytes.length : newline + 1;
+      scan(bytes.toString("utf8", start, end));
+      start = end;
+    }
   }
   if (!matches.length) return matches;
   try {

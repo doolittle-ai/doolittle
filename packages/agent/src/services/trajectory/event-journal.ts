@@ -19,8 +19,10 @@ const SENSITIVE_KEY_PATTERN =
 const AUTHORIZATION_VALUE_PATTERN =
   /(["']?\bauthorization\b["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\r\n,;}]+)/giu;
 const BEARER_VALUE_PATTERN = /(\bbearer\s+)[a-z0-9._~+/=-]+/giu;
+// Start at the key boundary. Retrying the greedy key prefix at each
+// character makes a long encoded tool result quadratic to redact.
 const SENSITIVE_ASSIGNMENT_PATTERN =
-  /(["']?(?:[a-z0-9_-]*(?:api[_-]?key|password|secret|access[_-]?token|refresh[_-]?token|id[_-]?token))\b["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}\]]+)/giu;
+  /(["']?(?<![a-z0-9_-])(?:[a-z0-9_-]*(?:api[_-]?key|password|secret|access[_-]?token|refresh[_-]?token|id[_-]?token))\b["']?\s*[:=]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;}\]]+)/giu;
 const MIN_ENV_SECRET_LENGTH = 8;
 
 export interface TrajectoryEventJournal {
@@ -43,36 +45,43 @@ function truncate(value: string): string {
  * credential forms and exact sensitive environment values before the journal
  * ever reaches disk.
  */
+function sensitiveValues(): string[] {
+  const values: string[] = [];
+  for (const key of Object.keys(process.env)) {
+    if (!SENSITIVE_KEY_PATTERN.test(key)) continue;
+    const secret = process.env[key];
+    if (secret && secret.length >= MIN_ENV_SECRET_LENGTH) values.push(secret);
+  }
+  return values;
+}
+
 export function redactTrajectoryText(value: string): string {
+  return redactText(value, sensitiveValues());
+}
+
+function redactText(value: string, secrets: readonly string[]): string {
   let redacted = value
     .replace(AUTHORIZATION_VALUE_PATTERN, "$1[redacted]")
     .replace(BEARER_VALUE_PATTERN, "$1[redacted]")
     .replace(SENSITIVE_ASSIGNMENT_PATTERN, "$1[redacted]");
 
-  for (const [key, secret] of Object.entries(process.env)) {
-    if (
-      !SENSITIVE_KEY_PATTERN.test(key) ||
-      !secret ||
-      secret.length < MIN_ENV_SECRET_LENGTH
-    ) {
-      continue;
-    }
+  for (const secret of secrets) {
     redacted = redacted.replaceAll(secret, "[redacted]");
   }
 
   return redacted;
 }
 
-function sanitizeText(value: string): string {
-  return truncate(redactTrajectoryText(value));
-}
-
-function sanitizeJsonValue(value: unknown, depth = 0): TrajectoryJsonValue {
+function sanitizeJsonValue(
+  value: unknown,
+  secrets: readonly string[],
+  depth = 0,
+): TrajectoryJsonValue {
   if (value === null) {
     return null;
   }
   if (typeof value === "string") {
-    return sanitizeText(value);
+    return truncate(redactText(value, secrets));
   }
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : String(value);
@@ -92,8 +101,8 @@ function sanitizeJsonValue(value: unknown, depth = 0): TrajectoryJsonValue {
   if (value instanceof Error) {
     return {
       name: value.name,
-      message: sanitizeText(value.message),
-      stack: value.stack ? sanitizeText(value.stack) : null,
+      message: truncate(redactText(value.message, secrets)),
+      stack: value.stack ? truncate(redactText(value.stack, secrets)) : null,
     };
   }
   if (depth >= MAX_DEPTH) {
@@ -102,7 +111,7 @@ function sanitizeJsonValue(value: unknown, depth = 0): TrajectoryJsonValue {
   if (Array.isArray(value)) {
     const visible = value
       .slice(0, MAX_ARRAY_LENGTH)
-      .map((item) => sanitizeJsonValue(item, depth + 1));
+      .map((item) => sanitizeJsonValue(item, secrets, depth + 1));
     if (value.length > MAX_ARRAY_LENGTH) {
       visible.push(`[truncated ${value.length - MAX_ARRAY_LENGTH} items]`);
     }
@@ -117,7 +126,7 @@ function sanitizeJsonValue(value: unknown, depth = 0): TrajectoryJsonValue {
     for (const [key, entryValue] of entries) {
       output[key] = SENSITIVE_KEY_PATTERN.test(key)
         ? "[redacted]"
-        : sanitizeJsonValue(entryValue, depth + 1);
+        : sanitizeJsonValue(entryValue, secrets, depth + 1);
     }
     const totalKeys = Object.keys(value as Record<string, unknown>).length;
     if (totalKeys > MAX_OBJECT_KEYS) {
@@ -128,9 +137,12 @@ function sanitizeJsonValue(value: unknown, depth = 0): TrajectoryJsonValue {
   return String(value);
 }
 
-function formatEventText(input: TrajectoryEventInput): string {
+function formatEventText(
+  input: TrajectoryEventInput,
+  secrets: readonly string[],
+): string {
   if (input.text?.trim()) {
-    return sanitizeText(input.text.trim());
+    return truncate(redactText(input.text.trim(), secrets));
   }
   const provider =
     input.provider && input.model
@@ -148,12 +160,14 @@ function formatEventText(input: TrajectoryEventInput): string {
 export function normalizeTrajectoryEventRecord(
   input: TrajectoryEventInput,
 ): TrajectoryEventRecord {
+  // Read volatile credentials once per event, never cache them between calls.
+  const secrets = input.text || input.metadata ? sensitiveValues() : [];
   return {
     kind: "event",
     sessionId: input.sessionId ?? "global",
     createdAt: input.createdAt ?? new Date().toISOString(),
     role: input.role ?? "system",
-    text: formatEventText(input),
+    text: formatEventText(input, secrets),
     event: input.event,
     category: input.category,
     runId: input.runId,
@@ -166,7 +180,7 @@ export function normalizeTrajectoryEventRecord(
         ? Math.round(input.elapsedMs)
         : undefined,
     metadata: input.metadata
-      ? (sanitizeJsonValue(input.metadata) as Record<
+      ? (sanitizeJsonValue(input.metadata, secrets) as Record<
           string,
           TrajectoryJsonValue
         >)

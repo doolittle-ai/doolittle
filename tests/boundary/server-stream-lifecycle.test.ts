@@ -11,6 +11,7 @@ import { expect, it, vi } from "vitest";
 import type { AppContext } from "../../packages/agent/src/runtime/bootstrap/index";
 import { streamSse } from "../../packages/agent/src/server/responses";
 import { handleChatRunEventsRoute } from "../../packages/agent/src/server/routes/conversation/chat";
+import { handleConversationRoutes } from "../../packages/agent/src/server/routes/conversation/index";
 import { RunControllerStore } from "../../packages/agent/src/services/run-controller/store";
 import { RunControllerService } from "../../packages/agent/src/services/run-controller-service/index";
 
@@ -138,6 +139,63 @@ it("persists private event snapshots and resumes from the cursor after restart",
     restored.dispose();
   } finally {
     await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+it("serves the newest 60 eligible activities in chronological order from a reopened journal", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "doolittle-stream-activity-"));
+  let runs = new RunControllerService(dir);
+  try {
+    // Five receipts give the inventory a 200 KB per-run budget. Detail reads
+    // allow 240 KB. The large UTF-8 result exceeds both, but fits the journal.
+    for (let i = 0; i < 4; i++) {
+      startLifecycleRun(runs, `session-${i}`, `run-${i}`);
+      runs.finishTurn(`session-${i}`, "complete");
+      await runs.finishTaskEvent(`run-${i}`, "response.completed", {});
+    }
+    startLifecycleRun(runs);
+    for (let step = 1; step <= 65; step++) {
+      runs.appendTaskEvent("run", "agent.run", {
+        type: "action-started",
+        step,
+      });
+    }
+    runs.appendTaskEvent("run", "agent.run", { type: "heartbeat" });
+    runs.appendTaskEvent("run", "response.output_text.delta", {
+      delta: "hello",
+    });
+    runs.appendTaskEvent("run", "agent.run", { type: "stream" });
+    runs.appendTaskEvent("run", "agent.run", {
+      type: "action-completed",
+      output: "λ".repeat(121_000),
+    });
+    runs.finishTurn("session", "complete");
+    await runs.finishTaskEvent("run", "response.completed", {});
+    runs.dispose();
+
+    runs = new RunControllerService(dir);
+    const context = { services: { runController: runs } } as AppContext;
+    const read = async (path: string) => {
+      const url = new URL(`http://localhost${path}?include_updates=true`);
+      const response = await handleConversationRoutes(
+        context,
+        new Request(url),
+        url,
+      );
+      if (!response?.ok) throw new Error(`Activity read failed for ${path}`);
+      return response.json();
+    };
+    const expected = Array.from({ length: 60 }, (_, i) => i + 6);
+    const detail = await read("/chat/runs/run");
+    const inventory = await read("/chat/runs");
+    for (const updates of [detail.updates, inventory.updates.run]) {
+      expect(updates.map((event: { step: number }) => event.step)).toEqual(
+        expected,
+      );
+    }
+  } finally {
+    runs.dispose();
+    await rm(dir, { recursive: true, force: true });
   }
 });
 

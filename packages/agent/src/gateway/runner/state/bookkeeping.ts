@@ -18,9 +18,9 @@ import {
 import {
   applyGatewayHealthToPlatformState,
   createGatewayPlatformState,
-  type GatewayNativePluginInfo,
 } from "../../state/platform-state";
 import type {
+  GatewayControlPlaneView,
   GatewayPlatformStateView,
   GatewayStateSnapshot,
 } from "../../state/state-snapshot/index";
@@ -74,9 +74,10 @@ export class GatewayRunnerStateBookkeeping {
 
     const created = createGatewayPlatformState(
       platform,
-      this.deps.resolveNativeMessagingPlugin(platform) as
-        | GatewayNativePluginInfo
-        | undefined,
+      this.deps.resolveNativeMessagingPlugin(
+        platform,
+        this.deps.getTransportControlPlane(),
+      ),
     ) as GatewayPlatformStateView;
     this.deps.platformStates.set(platform, created);
     return created;
@@ -84,12 +85,20 @@ export class GatewayRunnerStateBookkeeping {
 
   syncPlatformStateFromHealth(
     health: PlatformHealth,
+    controlPlane = this.deps.getTransportControlPlane(),
   ): GatewayPlatformStateView {
-    const state = this.ensurePlatformState(health.platform);
+    const nativePlugin = this.deps.resolveNativeMessagingPlugin(
+      health.platform,
+      controlPlane,
+    );
+    const state =
+      this.deps.platformStates.get(health.platform) ??
+      createGatewayPlatformState(health.platform, nativePlugin);
+    this.deps.platformStates.set(health.platform, state);
     applyGatewayHealthToPlatformState({
       state,
       health,
-      nativePlugin: this.deps.resolveNativeMessagingPlugin(health.platform),
+      nativePlugin,
       nowIso,
     });
     return state;
@@ -108,8 +117,9 @@ export class GatewayRunnerStateBookkeeping {
     });
   }
 
-  async collectReadiness(): Promise<PlatformHealth[]> {
-    return collectGatewayReadiness({
+  async collectReadiness() {
+    const controlPlane = this.deps.getTransportControlPlane();
+    const readiness = await collectGatewayReadiness({
       configuredPlatforms: this.deps.getConfiguredPlatforms(),
       getAdapterPlatforms: () => this.deps.adapters.keys(),
       getAdapterHealth: async (platform) => {
@@ -120,33 +130,58 @@ export class GatewayRunnerStateBookkeeping {
         return adapter.health();
       },
       isPlatformEnabled: this.deps.isPlatformEnabled,
-      syncPlatformStateFromHealth: this.syncPlatformStateFromHealth.bind(this),
-      mergePlatformHealth: this.mergePlatformHealth.bind(this),
+      syncPlatformStateFromHealth: (health) =>
+        this.syncPlatformStateFromHealth(health, controlPlane),
+      mergePlatformHealth: (health) =>
+        mergePlatformHealthState({
+          health,
+          getPlatformState: this.ensurePlatformState.bind(this),
+          getTransportInventoryEntry: (platform) =>
+            controlPlane.transportInventory.find(
+              (entry) => entry.platform === platform,
+            ),
+        }),
     });
-  }
-
-  mergePlatformHealth(health: PlatformHealth): PlatformHealth {
-    return mergePlatformHealthState({
-      health,
-      getPlatformState: this.ensurePlatformState.bind(this),
-      getTransportInventoryEntry: (platform) =>
-        this.deps
-          .getTransportControlPlane()
-          .transportInventory.find((entry) => entry.platform === platform),
-    });
+    return { readiness, controlPlane };
   }
 
   buildStateSnapshot(
     readiness: PlatformHealth[],
     window: GatewayRunnerHistoryWindow,
     reason: string,
+    controlPlane: GatewayControlPlaneView,
   ): GatewayStateSnapshot {
     return buildGatewayRunnerStateSnapshot({
       deps: this.deps,
       reason,
       readiness,
       daemon: this.buildDaemonRuntimeState(),
+      controlPlane,
       window,
+    });
+  }
+
+  // Query projections must never overwrite the operator snapshot with a
+  // filtered view, or append a new history entry for each status poll.
+  async readSnapshot(
+    reason: string,
+    limit = 20,
+    filters?: GatewayHistoryFilter,
+  ) {
+    const { readiness, controlPlane } = await this.collectReadiness();
+    const window = this.deps.loadHistoryWindow(limit, filters);
+    const state = this.buildStateSnapshot(
+      readiness,
+      window,
+      reason,
+      controlPlane,
+    );
+    return buildGatewayRunnerHistorySnapshot({
+      deps: this.deps,
+      reason,
+      readiness,
+      window,
+      state,
     });
   }
 
@@ -155,17 +190,7 @@ export class GatewayRunnerStateBookkeeping {
     limit = 20,
     filters?: GatewayHistoryFilter,
   ) {
-    const readiness = await this.collectReadiness();
-    const window = this.deps.loadHistoryWindow(limit, filters);
-    const state = this.buildStateSnapshot(readiness, window, reason);
-    const snapshot = buildGatewayRunnerHistorySnapshot({
-      deps: this.deps,
-      reason,
-      readiness,
-      window,
-      state,
-    });
-
+    const snapshot = await this.readSnapshot(reason, limit, filters);
     await this.deps.persistSnapshot(reason, snapshot);
     return snapshot;
   }

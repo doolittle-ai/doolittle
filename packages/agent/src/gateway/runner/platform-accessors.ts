@@ -1,26 +1,9 @@
-import { getNativeMessagingTransportState } from "../../runtime/native/service-bridge/transport-control/index";
 import type { PlatformName } from "../../types/gateway";
-import type { GatewayNativeMessagingStateView } from "../state/state-snapshot/index";
 import type { GatewayRunnerContext } from "./context";
 
 export interface GatewayRunnerPlatformAccessors {
   getConfiguredPlatforms(): PlatformName[];
   isPlatformEnabled(platform: PlatformName): boolean;
-  getNativeMessagingState(
-    platform: PlatformName,
-  ): GatewayNativeMessagingStateView | undefined;
-}
-
-export function isGatewayNativeMessagingPlatform(
-  platform: PlatformName,
-): platform is "telegram" | "discord" | "slack" | "whatsapp" | "signal" {
-  return (
-    platform === "telegram" ||
-    platform === "discord" ||
-    platform === "slack" ||
-    platform === "whatsapp" ||
-    platform === "signal"
-  );
 }
 
 export function createGatewayRunnerPlatformAccessors(
@@ -36,14 +19,5 @@ export function createGatewayRunnerPlatformAccessors(
         ];
       return platformConfig?.enabled ?? false;
     },
-    getNativeMessagingState: (platform) =>
-      isGatewayNativeMessagingPlatform(platform)
-        ? getNativeMessagingTransportState(
-            context.runtime,
-            context.config,
-            context.services.gatewayConfig,
-            platform,
-          )
-        : undefined,
   };
 }

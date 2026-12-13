@@ -47,14 +47,20 @@ export function getNativeMessagingTransportState(
     config,
     gatewayConfig,
   ).find((transport) => transport.platform === platform);
-  if (!entry) {
-    return undefined;
-  }
+  return entry && projectMessagingTransportState(entry);
+}
 
+export function projectMessagingTransportState(
+  entry: EffectiveMessagingTransportEntry,
+): NativeMessagingTransportState {
   const ready = entry.live && entry.gatewayEnabled;
   return {
     ...entry,
     ready,
-    summary: summarizeNativeMessagingTransportState(platform, entry, ready),
+    summary: summarizeNativeMessagingTransportState(
+      entry.platform,
+      entry,
+      ready,
+    ),
   };
 }

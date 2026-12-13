@@ -20,11 +20,9 @@ import { persistGatewaySnapshotFiles } from "../recording/journal";
 import type { GatewayNativePluginInfo } from "../state/platform-state";
 import type {
   GatewayHistorySnapshot,
-  GatewayNativeMessagingStateView,
   GatewayPlatformStateView,
 } from "../state/state-snapshot/index";
 import type { GatewaySupervisionRecord } from "../supervision/index";
-import type { GatewayRunnerContext } from "./context";
 import { initializeGatewayRunnerPersistence } from "./persistence";
 import { GatewayRunnerStateBookkeeping } from "./state/index";
 
@@ -41,13 +39,14 @@ export interface GatewayRunnerRuntimeMeta {
 }
 
 export interface GatewayRunnerBootstrapInputs {
-  context: GatewayRunnerContext;
+  context: Parameters<typeof initializeGatewayRunnerPersistence>[0];
   adapters: ReadonlyMap<PlatformName, PlatformAdapter>;
   platformStates: Map<PlatformName, GatewayPlatformStateView>;
   daemonState: GatewayDaemonState;
   restartBackoffByPlatform: Map<PlatformName, GatewayRestartState>;
   resolveNativeMessagingPlugin: (
     platform: PlatformName,
+    controlPlane: NativeTransportControlPlane,
   ) => GatewayNativePluginInfo | undefined;
   getConfiguredPlatforms: () => PlatformName[];
   isPlatformEnabled: (platform: PlatformName) => boolean;
@@ -63,9 +62,6 @@ export interface GatewayRunnerBootstrapInputs {
     message: IncomingPlatformMessage,
     options?: GatewayReceiveOptions,
   ) => Promise<GatewayReceiveResult>;
-  getNativeMessagingState: (
-    platform: PlatformName,
-  ) => GatewayNativeMessagingStateView | undefined;
 }
 
 export interface GatewayRunnerBootstrapResult {
@@ -136,8 +132,6 @@ export function bootstrapGatewayRunnerReadPlane(
     historyView: persistence.historyView,
     traceLog: persistence.traceLog,
     inboxLog: persistence.inboxLog,
-    outboxLog: persistence.outboxLog,
-    attachmentLog: persistence.attachmentLog,
     supervisionLog: persistence.supervisionLog,
     getTransportControlPlane: params.getTransportControlPlane,
     buildDaemonRuntimeState:
@@ -158,9 +152,10 @@ export function bootstrapGatewayRunnerReadPlane(
       };
       return runtimeMeta;
     },
-    snapshotState: stateBookkeeping.snapshotState.bind(stateBookkeeping),
+    snapshotState: stateBookkeeping.readSnapshot.bind(stateBookkeeping),
+    collectReadiness: stateBookkeeping.collectReadiness.bind(stateBookkeeping),
+    platformStates: params.platformStates,
     getConfiguredPlatforms: params.getConfiguredPlatforms,
-    getNativeMessagingState: params.getNativeMessagingState,
     receive: params.receive,
   });
 

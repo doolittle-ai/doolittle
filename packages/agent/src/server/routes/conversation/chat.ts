@@ -650,7 +650,7 @@ export function handleChatRunEventsRoute(
   let detached = false;
   let wake: (() => void) | undefined;
   return streamSse(
-    async (emit) => {
+    async (emit, emitBatch) => {
       let cursor = after;
       // Replay and live delivery use the same bounded journal. A slow reader
       // may fall behind the replay window without pinning another event queue.
@@ -667,7 +667,8 @@ export function handleChatRunEventsRoute(
             wake = undefined;
             continue;
           }
-          for (const event of events) {
+          for (let index = 0; index < events.length; index++) {
+            const event = events[index];
             if (detached) return;
             if (event.id > cursor + 1) {
               await emit("response.notice", {
@@ -679,8 +680,30 @@ export function handleChatRunEventsRoute(
               event.data && typeof event.data === "object"
                 ? event.data
                 : { value: event.data };
-            await emit(event.type, { ...data, event_id: event.id });
-            cursor = event.id;
+            const frame = { ...data, event_id: event.id };
+            if (
+              event.type === "response.output_text.delta" &&
+              !event.terminal
+            ) {
+              const frames = [frame];
+              while (frames.length < 64 && index + 1 < events.length) {
+                const next = events[index + 1];
+                if (
+                  next.type !== event.type ||
+                  next.terminal ||
+                  next.id !== events[index].id + 1 ||
+                  !next.data ||
+                  typeof next.data !== "object"
+                )
+                  break;
+                frames.push({ ...next.data, event_id: next.id });
+                index++;
+              }
+              await emitBatch(event.type, frames);
+            } else {
+              await emit(event.type, frame);
+            }
+            cursor = events[index].id;
             if (event.terminal) return;
           }
         }

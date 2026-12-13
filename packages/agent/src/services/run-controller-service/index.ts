@@ -427,6 +427,10 @@ export class RunControllerService {
     return this.store.listEvents(runId, after);
   }
 
+  recentActivity(runId: string): IterableIterator<TaskRunEvent> {
+    return this.store.recentActivity(runId);
+  }
+
   hasTaskJournal(runId: string): boolean {
     return this.store.hasJournal(runId);
   }
@@ -543,6 +547,14 @@ export class RunControllerService {
 
   listReceipts(limit?: number): RunReceiptEnvelope[] {
     return this.store.listReceipts(limit);
+  }
+
+  listReceiptStatuses(historyLimit: number) {
+    return this.store.listReceiptStatuses(historyLimit);
+  }
+
+  getReceiptStatus(runId: string) {
+    return this.store.getReceiptStatus(runId);
   }
 
   getByRoomId(roomId: string): RunSnapshot | undefined {

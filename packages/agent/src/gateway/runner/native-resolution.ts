@@ -1,36 +1,24 @@
-import type { IAgentRuntime } from "@elizaos/core";
-import { getNativePluginCatalog } from "../../runtime/native/plugin-catalog/index";
 import {
-  getNativeMessagingTransportState,
-  getNativeTransportControlPlane,
+  type NativeTransportControlPlane,
+  projectMessagingTransportState,
 } from "../../runtime/native/service-bridge/transport-control/index";
-import type { GatewayConfig, PlatformName } from "../../types/gateway";
-import type { EnvConfig } from "../../types/runtime/index";
+import type { PlatformName } from "../../types/gateway";
 
-export function resolveNativeMessagingPlugin(options: {
-  config: EnvConfig;
-  gatewayConfig: GatewayConfig;
-  runtime: IAgentRuntime;
-  platform: PlatformName;
-}) {
-  const suffix = `.${options.platform}`;
-  const plugin = getNativePluginCatalog(options.config).find(
-    (entry) => entry.category === "messaging" && entry.id.endsWith(suffix),
+export function resolveNativeMessagingPlugin(
+  platform: PlatformName,
+  controlPlane: NativeTransportControlPlane,
+) {
+  const suffix = `.${platform}`;
+  const plugin = controlPlane.messagingPlugins.find((entry) =>
+    entry.id.endsWith(suffix),
+  );
+  const bridge = controlPlane.messagingBridge.find(
+    (entry) => entry.platform === platform,
   );
   const nativeState =
-    options.platform === "telegram" || options.platform === "discord"
-      ? getNativeMessagingTransportState(
-          options.runtime,
-          options.config,
-          options.gatewayConfig,
-          options.platform,
-        )
+    bridge && (platform === "telegram" || platform === "discord")
+      ? projectMessagingTransportState(bridge)
       : undefined;
-  const bridge = getNativeTransportControlPlane(
-    options.runtime,
-    options.config,
-    options.gatewayConfig,
-  ).messagingBridge.find((entry) => entry.platform === options.platform);
 
   if (!plugin) {
     return bridge

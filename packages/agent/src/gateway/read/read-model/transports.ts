@@ -1,65 +1,61 @@
+import { projectMessagingTransportState } from "../../../runtime/native/service-bridge/transport-control";
 import type { PlatformName } from "../../../types/gateway";
-import type { GatewayTransportDetail } from "../../state/state-snapshot";
+import {
+  buildPlatformStateFromSnapshot,
+  createGatewayPlatformStateView,
+} from "../platform-state-view";
 import { buildGatewayTransportDetail } from "../transport-detail";
-import { readGatewayHealth, readGatewayState } from "./snapshots";
 import type {
   GatewayRunnerReadModelDeps,
   GatewayTransportOverview,
 } from "./types";
 
-type GatewayTransportReadDeps = Pick<
-  GatewayRunnerReadModelDeps,
-  | "attachmentLog"
-  | "getNativeMessagingState"
-  | "getTransportControlPlane"
-  | "inboxLog"
-  | "outboxLog"
-  | "snapshotState"
-  | "traceLog"
->;
-
-export async function readGatewayTransportDetail(
-  deps: GatewayTransportReadDeps,
-  platform: PlatformName,
-): Promise<GatewayTransportDetail> {
-  const controlPlane = deps.getTransportControlPlane();
-  const readiness = (await readGatewayHealth(deps.snapshotState)).find(
-    (entry) => entry.platform === platform,
-  );
-  const state = await readGatewayState(deps.snapshotState, 100, { platform });
-  const platformState = state.platforms.find(
-    (entry) => entry.platform === platform,
-  );
-
-  return buildGatewayTransportDetail({
-    platform,
-    controlPlane,
-    platformState,
-    readiness,
-    traces: deps.traceLog,
-    inbox: deps.inboxLog,
-    outbox: deps.outboxLog,
-    attachments: deps.attachmentLog,
-    nativeMessagingState: deps.getNativeMessagingState(platform),
-    includeHealthMismatch: true,
-    recentLimit: 20,
-    countFromRecent: true,
-  });
-}
-
 export async function readGatewayTransportOverview(
+  deps: GatewayRunnerReadModelDeps,
   platforms: readonly PlatformName[],
-  readTransport: (platform: PlatformName) => Promise<GatewayTransportDetail>,
 ): Promise<GatewayTransportOverview> {
-  const details = await Promise.all(
-    platforms.map((platform) => readTransport(platform)),
-  );
-  return summarizeGatewayTransportOverview(details);
-}
-
-function summarizeGatewayTransportOverview(
-  details: GatewayTransportDetail[],
-): GatewayTransportOverview {
+  // A single observation for the whole request. A global history window
+  // would let one noisy platform displace the others' recent activity.
+  const { readiness: health, controlPlane } = await deps.collectReadiness();
+  const now = new Date().toISOString();
+  const details = platforms.map((platform) => {
+    const readiness = health.find((entry) => entry.platform === platform);
+    const bridge = controlPlane.messagingBridge.find(
+      (entry) => entry.platform === platform,
+    );
+    const inbox = deps.historyView.inbox(100, { platform });
+    const outbox = deps.historyView.outbox(100, { platform });
+    const attachments = deps.historyView.attachments(100, { platform });
+    const platformState = readiness
+      ? buildPlatformStateFromSnapshot({
+          platform,
+          readiness,
+          now,
+          platformState:
+            deps.platformStates.get(platform) ??
+            createGatewayPlatformStateView(platform),
+          allTraces: deps.traceLog,
+          inbox,
+          outbox,
+          attachments,
+        })
+      : undefined;
+    return buildGatewayTransportDetail({
+      platform,
+      controlPlane,
+      platformState,
+      readiness,
+      traces: deps.traceLog,
+      // History windows are newest-first. The detail builder expects log order.
+      inbox: inbox.reverse(),
+      outbox: outbox.reverse(),
+      attachments: attachments.reverse(),
+      nativeMessagingState: bridge && projectMessagingTransportState(bridge),
+      includeHealthMismatch: true,
+      recentLimit: 20,
+      countFromRecent: true,
+    });
+  });
   return {
     details,
     mismatchCount: details.filter((entry) => entry.mismatchFlags.length > 0)

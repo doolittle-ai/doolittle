@@ -75,13 +75,8 @@ export function assembleGatewayRunnerRuntime({
     platformStates: state.platformStates,
     daemonState: state.daemonState,
     restartBackoffByPlatform: state.restartBackoffByPlatform,
-    resolveNativeMessagingPlugin: (platform) =>
-      resolvedDependencies.resolveNativeMessagingPlugin({
-        config: context.config,
-        gatewayConfig: context.services.gatewayConfig,
-        runtime: context.runtime,
-        platform,
-      }),
+    resolveNativeMessagingPlugin:
+      resolvedDependencies.resolveNativeMessagingPlugin,
     getConfiguredPlatforms: platformAccessors.getConfiguredPlatforms,
     isPlatformEnabled: platformAccessors.isPlatformEnabled,
     getTransportControlPlane: () =>
@@ -93,7 +88,6 @@ export function assembleGatewayRunnerRuntime({
     isRunning: () => state.getRunning(),
     getWatchdogAt: () => state.getWatchdogAt(),
     getRuntimeMeta: () => state.getRuntimeMeta(),
-    getNativeMessagingState: platformAccessors.getNativeMessagingState,
     setRunning: state.setRunning.bind(state),
     getStartedAt: state.getStartedAt.bind(state),
     setStartedAt: state.setStartedAt.bind(state),

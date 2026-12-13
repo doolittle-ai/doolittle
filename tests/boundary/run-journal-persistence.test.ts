@@ -135,3 +135,111 @@ it("keeps acceptance and terminal durability failures explicit and retryable", a
     await rm(dataDir, { recursive: true, force: true });
   }
 });
+
+it("replays sealed activity without exposing shared state or admitting late writes", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "doolittle-run-history-"));
+  let store = new RunControllerStore(dir);
+  try {
+    const first = store.appendEvent("run", "agent.run", {
+      type: "started",
+    }).event;
+    store.appendEvent("run", "response.output_text.delta", {
+      delta: "unrelated",
+    });
+    const second = store.appendEvent("run", "agent.run", {
+      type: "action-started",
+    }).event;
+    const terminal = store.appendEvent(
+      "run",
+      "response.completed",
+      { response: "done" },
+      true,
+    ).event;
+    const check = () => {
+      expect(store.hasRunId("run")).toBe(true);
+      expect(store.hasJournal("run")).toBe(true);
+      const activity = [...store.recentActivity("run")];
+      expect(activity).toEqual([second, first]);
+      (activity[0].data as { type: string }).type = "mutated";
+      expect(store.listEvents("run", 2)).toEqual([second, terminal]);
+      expect(store.listEvents("run", 4)).toEqual([]);
+      expect(store.appendEvent("run", "agent.progress", {})).toEqual({
+        event: terminal,
+        appended: false,
+      });
+      expect(store.appendEvent("run", "response.failed", {}, true)).toEqual({
+        event: terminal,
+        appended: false,
+      });
+      const restored = store.getTerminalEvent("run");
+      (restored?.data as { response: string }).response = "mutated";
+      expect(store.getTerminalEvent("run")).toEqual(terminal);
+    };
+    check();
+    store.appendEvent("other", "response.completed", {}, true);
+    check();
+    store.dispose();
+    store = new RunControllerStore(dir);
+    check();
+  } finally {
+    store.dispose();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("indexes existing streams without losing valid JS payloads beyond SQLite's JSON depth", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "doolittle-run-deep-"));
+  try {
+    new RunControllerStore(dir).dispose();
+    const db = new DatabaseSync(join(dir, "state.db"));
+    const nested = JSON.parse(`${"[".repeat(1001)}1${"]".repeat(1001)}`);
+    const payload = {
+      runId: "legacy",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      terminal: false,
+      data: nested,
+    };
+    try {
+      db.exec(`
+        DROP INDEX IF EXISTS task_run_activity;
+        DROP INDEX IF EXISTS task_run_terminals;
+        ALTER TABLE task_run_events DROP COLUMN event_id;
+        ALTER TABLE task_run_events DROP COLUMN is_activity;
+        INSERT INTO task_run_journals VALUES ('legacy',3);
+      `);
+      const insert = db.prepare(
+        "INSERT INTO task_run_events(run_id,terminal,payload) VALUES ('legacy',?,?)",
+      );
+      insert.run(
+        0,
+        JSON.stringify({ ...payload, id: 1, type: "agent.progress" }),
+      );
+      insert.run(0, JSON.stringify({ ...payload, id: 2, type: "agent.run" }));
+      insert.run(
+        1,
+        JSON.stringify({
+          ...payload,
+          id: 3,
+          type: "response.completed",
+          terminal: true,
+          data: {},
+        }),
+      );
+    } finally {
+      db.close();
+    }
+    const restored = new RunControllerStore(dir);
+    try {
+      expect(
+        [...restored.recentActivity("legacy")].map((event) => event.id),
+      ).toEqual([2]);
+      const tail = restored.listEvents("legacy", 1);
+      expect(tail.map((event) => event.id)).toEqual([2, 3]);
+      expect(JSON.stringify(tail[0].data)).toBe(JSON.stringify(nested));
+    } finally {
+      restored.dispose();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

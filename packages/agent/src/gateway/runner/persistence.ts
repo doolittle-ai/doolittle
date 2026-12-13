@@ -32,9 +32,16 @@ export interface GatewayRunnerPersistenceState {
   historyView: GatewayHistoryView;
 }
 
-export function initializeGatewayRunnerPersistence(
-  context: GatewayRunnerContext,
-): GatewayRunnerPersistenceState {
+export function initializeGatewayRunnerPersistence(context: {
+  config: Pick<GatewayRunnerContext["config"], "gatewayDataDir">;
+  services: {
+    delivery: Pick<GatewayRunnerContext["services"]["delivery"], "recent">;
+    gatewaySessions: Pick<
+      GatewayRunnerContext["services"]["gatewaySessions"],
+      "list"
+    >;
+  };
+}): GatewayRunnerPersistenceState {
   const snapshotDir = join(context.config.gatewayDataDir, "snapshots");
   const journalDir = join(context.config.gatewayDataDir, "journals");
   const snapshotPath = join(snapshotDir, "gateway-state.json");
