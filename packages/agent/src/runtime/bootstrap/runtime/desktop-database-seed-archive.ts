@@ -2,7 +2,7 @@ import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
-import { create, extract } from "tar";
+import { create, extractSync } from "tar";
 
 const MAX_UNPACKED_SEED_BYTES = 64 * 1024 * 1024;
 const MAX_SEED_ENTRIES = 2_048;
@@ -47,14 +47,14 @@ export async function unpackClosedPgliteDataDirectory(
     throw new Error("The PGlite seed does not contain a closed database.");
   }
   // Finish writes before proceeding or removing a failed staging directory.
-  const unpack = extract({
+  extractSync({
+    input: contents,
     cwd: staged,
     keep: true,
     maxDepth: 4,
     noMtime: true,
     preserveOwner: false,
     strict: true,
-    sync: true,
     filter: (path, entry) => {
       const key = path.replace(/\/$/u, "").toLowerCase();
       if (
@@ -76,7 +76,6 @@ export async function unpackClosedPgliteDataDirectory(
       return true;
     },
   });
-  unpack.end(contents);
   if (
     rejected ||
     !(await lstat(join(staged, "PG_VERSION"))).isFile() ||

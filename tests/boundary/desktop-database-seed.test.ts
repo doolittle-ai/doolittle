@@ -86,30 +86,37 @@ it("recovers an abandoned seed and retains a saved agent on reopen", async () =>
   }
 }, 60_000);
 
-it("leaves the profile untouched if a seed contains a link", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "doolittle-seed-test-"));
-  try {
-    const source = join(directory, "source");
-    await mkdir(join(source, "global"), { recursive: true });
-    await writeFile(join(source, "global", "pg_control"), "test header");
-    await writeFile(join(source, "PG_VERSION"), "17");
-    await symlink("../untouched", join(source, "outside"), "file");
-    const archivePath = join(directory, "seed.tar.gz");
-    await archiveClosedPgliteDataDirectory(source, archivePath);
-    await expect(
-      seedPgliteDataDirectory(
-        join(directory, "pglite"),
-        await readFile(archivePath),
-      ),
-    ).rejects.toThrow("does not contain a closed database");
-    expect((await readdir(directory)).sort()).toEqual([
-      "seed.tar.gz",
-      "source",
-    ]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
+it.each(["link", "postmaster.pid", "postmaster.opts", "eliza-pglite.lock"])(
+  "leaves the profile untouched if a seed contains a %s",
+  async (entry) => {
+    const directory = await mkdtemp(join(tmpdir(), "doolittle-seed-test-"));
+    try {
+      const source = join(directory, "source");
+      await mkdir(join(source, "global"), { recursive: true });
+      await writeFile(join(source, "global", "pg_control"), "test header");
+      await writeFile(join(source, "PG_VERSION"), "17");
+      if (entry === "link") {
+        await symlink("../untouched", join(source, "outside"), "file");
+      } else {
+        await writeFile(join(source, entry), "stale");
+      }
+      const archivePath = join(directory, "seed.tar.gz");
+      await archiveClosedPgliteDataDirectory(source, archivePath);
+      await expect(
+        seedPgliteDataDirectory(
+          join(directory, "pglite"),
+          await readFile(archivePath),
+        ),
+      ).rejects.toThrow("does not contain a closed database");
+      expect((await readdir(directory)).sort()).toEqual([
+        "seed.tar.gz",
+        "source",
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 it("bounds decompression and discards failed staging directories", async () => {
   const directory = await mkdtemp(join(tmpdir(), "doolittle-seed-test-"));
