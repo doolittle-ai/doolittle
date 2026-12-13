@@ -1,5 +1,6 @@
 node_modules/
 .DS_Store
+.impeccable/hook.cache.json
 dist/
 builds/
 packages/*/dist/

@@ -13,6 +13,7 @@
       "!!packages/skills/.generated",
       "!!**/fixtures/fake-home",
       "!!**/cache",
+      "!!**/.impeccable/hook.cache.json",
       "!!**/var",
       "!!**/playwright-report",
       "!!**/test-results",
