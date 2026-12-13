@@ -140,6 +140,23 @@ test.describe("fresh native desktop", () => {
       ).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(actions).toBeFocused();
+      // Reproduce a short viewport without exceeding the window's minimum size.
+      const cap = await page.addStyleTag({
+        content:
+          ".dl-action-menu { max-height: min(92px, var(--radix-dropdown-menu-content-available-height)) !important; }",
+      });
+      await page.keyboard.press("ArrowUp");
+      const lastAction = page
+        .getByRole("menu")
+        .locator('[role="menuitem"]:not([data-disabled])')
+        .last();
+      await expect(lastAction).toBeFocused();
+      await expect(lastAction).toBeInViewport({ ratio: 0.9 });
+      await page.keyboard.press("Escape");
+      await cap.evaluate((node) => {
+        node.parentNode?.removeChild(node);
+      });
+      await expect(actions).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(size).toBeFocused();
       await expect.soft(size).toHaveCSS("outline-style", "solid");

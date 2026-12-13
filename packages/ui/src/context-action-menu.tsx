@@ -360,7 +360,16 @@ export function ContextActionMenu({
               const index =
                 entryFocus.current === "last" ? enabledItems.length - 1 : 0;
               entryFocus.current = null;
-              enabledItems[index]?.focus();
+              const item = enabledItems[index];
+              if (!item) return;
+              item.focus({ preventScroll: true });
+              // Popper sets the scrollable height after focus. Reveal the
+              // selection once positioned, unless focus has already moved.
+              item.ownerDocument.defaultView?.requestAnimationFrame(() => {
+                if (item.ownerDocument.activeElement === item) {
+                  item.scrollIntoView?.({ block: "nearest" });
+                }
+              });
             }}
             // The closing effect restores the actual invoker. Prevent Radix
             // from moving focus to the invisible positioning anchor later.
