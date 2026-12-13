@@ -148,8 +148,7 @@ export function ContextActionMenu({
   const setContentRef = useCallback((node: HTMLDivElement | null) => {
     if (node) contentRef.current = node;
   }, []);
-  const openRef = useRef(Boolean(anchor));
-  openRef.current = Boolean(anchor);
+  const entryFocus = useRef<"first" | "last" | null>(null);
   const enabled = !disabled && items.length > 0;
 
   useEffect(() => {
@@ -160,20 +159,21 @@ export function ContextActionMenu({
   useEffect(() => {
     const wasOpen = wasOpenRef.current;
     wasOpenRef.current = Boolean(anchor);
-    if (!wasOpen || anchor || !restoreFocusRef.current) return;
+    if (!wasOpen || anchor) return;
     const invoker = invokerRef.current;
-    if (!invoker?.isConnected) return;
+    const menuNode = contentRef.current;
+    contentRef.current = null;
+    invokerRef.current = null;
+    if (!restoreFocusRef.current || !invoker?.isConnected) return;
     const active = invoker.ownerDocument.activeElement;
     // Menu-item focus drops to the body when the portal unmounts. Restore it
     // to the visible invoker, but never steal focus an action intentionally
     // moved to another editor, dialog or control.
-    const menuNode = contentRef.current;
     const activeInMenu =
       active instanceof HTMLElement && Boolean(menuNode?.contains(active));
     if (!active || active === invoker.ownerDocument.body || activeInMenu) {
       invoker.focus({ preventScroll: true });
     }
-    contentRef.current = null;
   }, [anchor]);
 
   useEffect(() => {
@@ -204,11 +204,17 @@ export function ContextActionMenu({
     return wrapper?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? null;
   }
 
-  function show(x: number, y: number, invoker: HTMLElement | null) {
+  function show(
+    x: number,
+    y: number,
+    invoker: HTMLElement | null,
+    focus: "first" | "last" | null = null,
+  ) {
     if (!enabled) return;
     openScopeRef.current = scopeKey;
     restoreFocusRef.current = true;
     invokerRef.current = invoker;
+    entryFocus.current = focus;
     setAnchor({ x, y });
   }
 
@@ -247,7 +253,7 @@ export function ContextActionMenu({
     if (!target) return;
     event.preventDefault();
     const bounds = target.getBoundingClientRect();
-    show(bounds.left, bounds.bottom, invokingElement(target));
+    show(bounds.left, bounds.bottom, invokingElement(target), "first");
   }
 
   const baseTrigger = trigger ?? <ContextActionOverflowTrigger />;
@@ -265,7 +271,12 @@ export function ContextActionMenu({
         return;
       }
       const bounds = event.currentTarget.getBoundingClientRect();
-      show(bounds.left, bounds.bottom, event.currentTarget);
+      show(
+        bounds.left,
+        bounds.bottom,
+        event.currentTarget,
+        event.detail === 0 ? "first" : null,
+      );
     },
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       baseTrigger.props.onKeyDown?.(event);
@@ -282,18 +293,17 @@ export function ContextActionMenu({
       event.preventDefault();
       if (anchor) return;
       const bounds = event.currentTarget.getBoundingClientRect();
-      show(bounds.left, bounds.bottom, event.currentTarget);
+      show(
+        bounds.left,
+        bounds.bottom,
+        event.currentTarget,
+        event.key === "ArrowUp" ? "last" : "first",
+      );
     },
   });
 
   return (
-    <DropdownMenu
-      modal={false}
-      open={Boolean(anchor)}
-      onOpenChange={(next) => {
-        if (!next) setAnchor(null);
-      }}
-    >
+    <>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Delegates context access from existing child controls without adding a competing role or tab stop. */}
       <div
         className={className}
@@ -309,110 +319,117 @@ export function ContextActionMenu({
         </OverflowTriggerContext.Provider>
         {triggerPlacement === "end" ? overflowTrigger : null}
       </div>
+      {/* Keep the row mounted across opens. Only the active menu needs
+          a positioning context, portal and action items. */}
       {anchor && (
-        <DropdownMenuPortal>
-          <DropdownMenuTrigger asChild>
-            <button
-              aria-hidden="true"
-              className="dl-action-menu-anchor"
-              style={{ left: anchor.x, top: anchor.y }}
-              tabIndex={-1}
-              type="button"
-            />
-          </DropdownMenuTrigger>
-        </DropdownMenuPortal>
-      )}
-      <DropdownMenuContent
-        align="start"
-        aria-label={label}
-        aria-labelledby={undefined}
-        avoidCollisions
-        className="dl-action-menu"
-        collisionPadding={12}
-        id={contentId}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          // Radix schedules unmount autofocus. A rapid reopen must not let an
-          // older popup steal focus from the newly mounted menu and dismiss it.
-          if (openRef.current) return;
-          const invoker = invokerRef.current;
-          const active = invoker?.ownerDocument.activeElement;
-          const activeInsideMenu =
-            active instanceof HTMLElement &&
-            Boolean(contentRef.current?.contains(active));
-          if (
-            active &&
-            active !== invoker?.ownerDocument.body &&
-            active !== invoker &&
-            !activeInsideMenu
-          ) {
-            // Actions may intentionally focus a newly mounted editor or
-            // confirmation. Its focus wins over delayed popup restoration.
-            return;
-          }
-          if (restoreFocusRef.current && invoker?.isConnected) {
-            invoker.focus({ preventScroll: true });
-          }
-        }}
-        onInteractOutside={(event) => {
-          const target = event.target;
-          if (target instanceof Node && invokerRef.current?.contains(target)) {
-            // The visible invoker is intentionally outside Radix's hidden
-            // positioning trigger. Let its click toggle the controlled state
-            // instead of treating that same press as an outside dismissal.
-            event.preventDefault();
-            return;
-          }
-          restoreFocusRef.current = false;
-        }}
-        ref={setContentRef}
-        onKeyDownCapture={(event) => {
-          if (event.key !== "Tab") return;
-          // Resume native Tab order at the invoker instead of inside the portal.
-          event.stopPropagation();
-          restoreFocusRef.current = false;
-          setAnchor(null);
-          invokerRef.current?.focus({ preventScroll: true });
-        }}
-        sideOffset={0}
-      >
-        {items.map((item) => (
-          <Fragment key={item.id}>
-            {item.separatorBefore ? (
-              <DropdownMenuSeparator className="dl-action-menu-separator" />
-            ) : null}
-            <DropdownMenuItem
-              className="dl-action-menu-item"
-              data-destructive={item.destructive || undefined}
-              disabled={item.disabled}
-              onSelect={(event) => {
-                const latest = latestRef.current;
-                const action = latest.items.find(
-                  (entry) => entry.id === item.id,
+        <DropdownMenu
+          modal={false}
+          open
+          onOpenChange={(next) => {
+            if (!next) setAnchor(null);
+          }}
+        >
+          <DropdownMenuPortal>
+            <DropdownMenuTrigger asChild>
+              <button
+                aria-hidden="true"
+                className="dl-action-menu-anchor"
+                style={{ left: anchor.x, top: anchor.y }}
+                tabIndex={-1}
+                type="button"
+              />
+            </DropdownMenuTrigger>
+          </DropdownMenuPortal>
+          <DropdownMenuContent
+            align="start"
+            aria-label={label}
+            aria-labelledby={undefined}
+            avoidCollisions
+            className="dl-action-menu"
+            collisionPadding={12}
+            id={contentId}
+            // The popup mounts after the opening keydown, so Radix hasn't
+            // observed keyboard input yet. Handle only that initial focus.
+            onFocus={(event) => {
+              if (event.target !== event.currentTarget || !entryFocus.current)
+                return;
+              const enabledItems =
+                event.currentTarget.querySelectorAll<HTMLElement>(
+                  '[role="menuitem"]:not([data-disabled])',
                 );
-                if (
-                  latest.disabled ||
-                  latest.scopeKey !== openScopeRef.current ||
-                  !action ||
-                  action.disabled
-                ) {
-                  event.preventDefault();
-                  setAnchor(null);
-                  return;
-                }
-                action.onSelect();
-              }}
-            >
-              <span>{item.label}</span>
-              {item.shortcut ? (
-                <DropdownMenuShortcut className="dl-action-menu-shortcut">
-                  {item.shortcut}
-                </DropdownMenuShortcut>
-              ) : null}
-            </DropdownMenuItem>
-          </Fragment>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+              const index =
+                entryFocus.current === "last" ? enabledItems.length - 1 : 0;
+              entryFocus.current = null;
+              enabledItems[index]?.focus();
+            }}
+            // The closing effect restores the actual invoker. Prevent Radix
+            // from moving focus to the invisible positioning anchor later.
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            onInteractOutside={(event) => {
+              const target = event.target;
+              if (
+                target instanceof Element &&
+                target
+                  .closest("[aria-controls]")
+                  ?.getAttribute("aria-controls") === contentId
+              ) {
+                // Only the overflow button toggles the menu on click. A row
+                // that opened it via right-click is an ordinary outside click.
+                event.preventDefault();
+                return;
+              }
+              restoreFocusRef.current = false;
+            }}
+            ref={setContentRef}
+            onKeyDownCapture={(event) => {
+              if (event.key !== "Tab") return;
+              // Resume native Tab order at the invoker instead of inside the portal.
+              event.stopPropagation();
+              restoreFocusRef.current = false;
+              setAnchor(null);
+              invokerRef.current?.focus({ preventScroll: true });
+            }}
+            sideOffset={0}
+          >
+            {items.map((item) => (
+              <Fragment key={item.id}>
+                {item.separatorBefore ? (
+                  <DropdownMenuSeparator className="dl-action-menu-separator" />
+                ) : null}
+                <DropdownMenuItem
+                  className="dl-action-menu-item"
+                  data-destructive={item.destructive || undefined}
+                  disabled={item.disabled}
+                  onSelect={(event) => {
+                    const latest = latestRef.current;
+                    const action = latest.items.find(
+                      (entry) => entry.id === item.id,
+                    );
+                    if (
+                      latest.disabled ||
+                      latest.scopeKey !== openScopeRef.current ||
+                      !action ||
+                      action.disabled
+                    ) {
+                      event.preventDefault();
+                      setAnchor(null);
+                      return;
+                    }
+                    action.onSelect();
+                  }}
+                >
+                  <span>{item.label}</span>
+                  {item.shortcut ? (
+                    <DropdownMenuShortcut className="dl-action-menu-shortcut">
+                      {item.shortcut}
+                    </DropdownMenuShortcut>
+                  ) : null}
+                </DropdownMenuItem>
+              </Fragment>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </>
   );
 }

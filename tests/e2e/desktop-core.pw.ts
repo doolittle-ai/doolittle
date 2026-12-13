@@ -129,6 +129,18 @@ test.describe("fresh native desktop", () => {
       }
       await page.getByRole("button", { name: "Open", exact: true }).focus();
       await page.keyboard.press("Tab");
+      const actions = page.getByRole("button", {
+        name: "Browser navigation actions",
+        exact: true,
+      });
+      await expect(actions).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(
+        page.getByRole("menu", { name: "Browser navigation actions" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(actions).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(size).toBeFocused();
       await expect.soft(size).toHaveCSS("outline-style", "solid");
       await expect.soft(size).toHaveCSS("outline-width", "1px");
@@ -903,18 +915,24 @@ test.describe("fresh native desktop", () => {
         persona: "Offline inventory fixture.",
         model: { provider: "offline", model: "offline" },
       });
-      const bindConversation = (botId: string) =>
-        agentRequest(
-          page,
-          `/bots/${encodeURIComponent(botId)}/conversations`,
-          "POST",
-          {
-            sessionId: randomUUID(),
-          },
-        );
-      await bindConversation(defaultBotId);
-      for (let index = 0; index < 10; index += 1)
-        await bindConversation(scout.id);
+      const drafts: BotConversationScope[] = [];
+      for (const botId of [defaultBotId, ...Array<string>(10).fill(scout.id)]) {
+        const { conversation } = await agentRequest<{
+          conversation: BotConversationScope;
+        }>(page, `/bots/${encodeURIComponent(botId)}/conversations`, "POST", {
+          sessionId: randomUUID(),
+        });
+        drafts.push(conversation);
+      }
+      const inventory = async (botId: string) =>
+        (
+          await agentRequest<{ conversations: BotConversationScope[] }>(
+            page,
+            `/bots/${encodeURIComponent(botId)}/conversations`,
+          )
+        ).conversations;
+      expect(await inventory(defaultBotId)).toHaveLength(0);
+      expect(await inventory(scout.id)).toHaveLength(0);
       await chooseSidebarChatScope(page, "Groups");
       await expect(
         page.getByRole("heading", { name: "No group chats yet", exact: true }),
@@ -926,6 +944,42 @@ test.describe("fresh native desktop", () => {
       // profile. The encoded account name makes this a legacy opaque session ID.
       await desktop.close();
       const runtime = join(desktop.profile, "runtime");
+      // Seed written messages and accepted runs using the confirmed scopes.
+      // Creating an empty composer alone must never seed conversation history.
+      const { BotConversationLedger } = await import(
+        "../../apps/desktop/src/main/bot-conversation-ledger"
+      );
+      const owners = new BotConversationLedger(runtime);
+      for (const botId of [defaultBotId, scout.id]) {
+        const database = createSessionDatabase(
+          botId === defaultBotId ? runtime : join(runtime, "bots", botId),
+        );
+        try {
+          const messages = new SessionMessageStore(
+            database,
+            new EventEmitter(),
+          );
+          for (const scope of drafts) {
+            if (scope.botId !== botId) continue;
+            const { sessionId, workspacePath } = scope;
+            owners.bind(botId, sessionId, undefined, workspacePath, undefined, {
+              provisional: true,
+            });
+            owners.bindRun(botId, sessionId, randomUUID());
+            messages.storeMessage({
+              id: randomUUID(),
+              sessionId,
+              roomId: stableRuntimeUuid(sessionId),
+              entityId: "fixture-user",
+              role: "user",
+              text: "Stored private conversation",
+              createdAt: new Date().toISOString(),
+            });
+          }
+        } finally {
+          database.close();
+        }
+      }
       const groupTitle = "Telegram fixture group";
       const groupText = "Stored Telegram group fixture";
       const route = new GatewaySessionService(
@@ -1036,6 +1090,8 @@ test.describe("fresh native desktop", () => {
         `/bots/conversations/owner?sessionId=${encodeURIComponent(selected?.sessionId ?? "")}`,
       );
       expect(ownership.conversation.botId).toBe(scout.id);
+      expect(await inventory(scout.id)).toHaveLength(10);
+      await expect(historyRows).toHaveCount(10);
       await chooseSidebarChatScope(page, "Doolittle");
       await expect(historyRows).toHaveCount(1);
     } finally {
@@ -1469,16 +1525,27 @@ test.describe("fresh native desktop", () => {
       const privateChat = await page.evaluate(() =>
         window.doolittle.ui?.getSelection(),
       );
-      expect(privateChat?.sessionId).not.toBe(local.sessionId);
-      expect(privateChat?.projectId).toBeUndefined();
+      if (!privateChat?.sessionId) throw new Error("Expected a private chat");
+      expect(privateChat.sessionId).not.toBe(local.sessionId);
+      expect(privateChat.projectId).toBeUndefined();
+      expect(privateChat.botId).toBe(local.botId);
       const { conversations } = await agentRequest<{
         conversations: BotConversationScope[];
       }>(page, `/bots/${encodeURIComponent(local.botId)}/conversations`);
-      const privateScope = conversations.find(
-        ({ sessionId }) => sessionId === privateChat?.sessionId,
+      expect(conversations.map(({ sessionId }) => sessionId)).not.toContain(
+        privateChat.sessionId,
+      );
+      const { conversation: privateScope } = await agentRequest<{
+        conversation: BotConversationScope | null;
+      }>(
+        page,
+        `/bots/conversations/owner?sessionId=${encodeURIComponent(privateChat.sessionId)}`,
       );
       if (!privateScope?.workspacePath)
         throw new Error("Expected a bound private workspace");
+      expect(privateScope.sessionId).toBe(privateChat.sessionId);
+      expect(privateScope.botId).toBe(local.botId);
+      expect(privateScope.projectId).toBeUndefined();
       expect(privateScope.workspacePath).not.toBe(projectRoot);
       const denied = await readScopedFile(privateScope, file);
       expect(denied.status).toBeGreaterThanOrEqual(400);

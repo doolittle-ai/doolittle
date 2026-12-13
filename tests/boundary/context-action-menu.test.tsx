@@ -74,6 +74,28 @@ it("opens and focuses the menu from the visible overflow trigger by keyboard", a
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("open");
     expect(document.body.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+    await act(async () => {
+      trigger?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowUp",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(document.activeElement?.textContent).toBe("Copy path");
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Tab",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   } finally {
     act(() => root.unmount());
     container.remove();
@@ -112,6 +134,40 @@ it("keeps Enter and Space activation on the native overflow button", async () =>
     act(() => root.unmount());
     container.remove();
     document.body.querySelector('[role="menu"]')?.remove();
+  }
+});
+
+it("dismisses a context menu on a primary click on the same row", async () => {
+  const onSelect = vi.fn();
+  const { container, root } = renderFixture(onSelect);
+  try {
+    const row = container.querySelector("button");
+    expect(row?.textContent).toBe("File row");
+    await act(async () => {
+      row?.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          button: 2,
+        }),
+      );
+    });
+    expect(document.body.querySelector('[role="menu"]')).not.toBeNull();
+    await act(async () => {
+      // Radix starts outside-pointer detection after the opening event.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      row?.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+      );
+      row?.focus();
+      row?.click();
+    });
+    expect(document.body.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(row);
+    expect(onSelect).not.toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
   }
 });
 
