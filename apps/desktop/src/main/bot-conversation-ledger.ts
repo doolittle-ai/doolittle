@@ -224,7 +224,6 @@ export class BotConversationLedger {
   private readonly runs = new Map<string, BoundRun>();
   private readonly projects = new Map<string, BoundProject>();
   private readonly resources = new Map<string, BoundResource>();
-  private readonly importedConversationIds = new Set<string>();
 
   constructor(runtimeDataDir: string) {
     this.path = resolve(runtimeDataDir, "bots", "conversation-owners.json");
@@ -250,9 +249,6 @@ export class BotConversationLedger {
     if (backup) this.mergeCopy(backup);
     if (primary && primary !== backup) this.mergeCopy(primary);
     if ((!primary && backup) || (primary && !backup)) this.save("repair");
-    for (const sessionId of this.conversations.keys()) {
-      this.importedConversationIds.add(sessionId);
-    }
   }
 
   private mergeCopy(ledger: StoredLedger): void {
@@ -499,44 +495,6 @@ export class BotConversationLedger {
       throw error;
     }
     return created;
-  }
-
-  /** Pre-upgrade durable rows without a local run may be unsent draft debris. */
-  legacyEmptyConversationCandidates(): BoundConversation[] {
-    return [...this.conversations.values()].filter(
-      (record) =>
-        this.importedConversationIds.has(record.sessionId) &&
-        ![...this.runs.values()].some(
-          (run) => run.sessionId === record.sessionId,
-        ),
-    );
-  }
-
-  /** Remove only the exact unchanged row after canonical runtime verification. */
-  removeVerifiedEmptyLegacyConversation(expected: BoundConversation): boolean {
-    if (!this.importedConversationIds.has(expected.sessionId)) return false;
-    const current = this.conversations.get(expected.sessionId);
-    if (
-      !current ||
-      current.botId !== expected.botId ||
-      current.projectId !== expected.projectId ||
-      current.workspacePath !== expected.workspacePath ||
-      current.updatedAt !== expected.updatedAt ||
-      [...this.runs.values()].some(
-        (run) => run.sessionId === expected.sessionId,
-      )
-    ) {
-      return false;
-    }
-    this.conversations.delete(expected.sessionId);
-    try {
-      this.save();
-    } catch (error) {
-      this.conversations.set(expected.sessionId, current);
-      throw error;
-    }
-    this.importedConversationIds.delete(expected.sessionId);
-    return true;
   }
 
   getProject(projectId: string): BoundProject | null {

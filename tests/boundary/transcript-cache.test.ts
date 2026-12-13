@@ -181,12 +181,14 @@ it("checkpoints only the changing reply, then commits a complete final transcrip
     message(`older-${i}`, "x".repeat(16_000)),
   );
   const other = [message("other", "Unchanged")];
+  const draft: DisplayMessage[] = [];
   const live = { ...message("assistant:run", ""), runId: "run", pending: true };
   const save = (reply: DisplayMessage) => {
-    writer.schedule({ other, live: [...history, reply] }, "live");
+    writer.schedule({ draft, other, live: [...history, reply] }, "live");
     writer.flush();
   };
   save(live);
+  expect(loadStoredChatMessages(storage)).not.toHaveProperty("draft");
   storage.setItem.mockClear();
   for (let i = 1; i <= 20; i++) {
     const current = { ...live, content: 'line "\\🧪"\n'.repeat(i) };

@@ -182,36 +182,22 @@ it("does not project or persist empty composer placeholders as session history",
   ).toEqual([sessionId]);
 });
 
-it("retires a pre-upgrade empty conversation only after canonical zero-message proof", async () => {
+it("does not delete legacy workspace grants or probe every conversation at startup", () => {
   const dir = mkdtempSync(resolve(tmpdir(), "doolittle-draft-migration-"));
   directories.push(dir);
-  const emptyId = `desktop:${randomUUID()}`;
-  const occupiedId = `desktop:${randomUUID()}`;
+  const sessionId = `desktop:${randomUUID()}`;
   const leadId = "9f21e797-127f-0eba-b547-92f9b113fb1e";
-  const seed = new BotConversationLedger(dir);
-  seed.bind(leadId, emptyId);
-  seed.bind(leadId, occupiedId);
-
-  const runtimeFetch = vi.fn(async (input: RequestInfo | URL) => {
-    const sessionId = new URL(String(input)).searchParams.get("sessionId");
-    return new Response(
-      JSON.stringify({
-        summary: {
-          sessionId,
-          messageCount: sessionId === occupiedId ? 2 : 0,
-          participants: sessionId === occupiedId ? ["user"] : [],
-          preview: [],
-        },
-      }),
-      { status: 200 },
-    );
-  }) as unknown as typeof fetch;
-  const seeded = new BotConversationLedger(dir);
-  expect(seeded.get(emptyId)).not.toBeNull();
-  expect(seeded.get(occupiedId)).not.toBeNull();
-
-  // Rebuild the registry against the seeded directory so both rows are legacy
-  // migration candidates rather than newly created ownership records.
+  // A saved grant without a local run might be a fork or a legacy chat.
+  // Even a zero-message summary cannot prove the grant is disposable.
+  const owner = new BotConversationLedger(dir).bind(
+    leadId,
+    sessionId,
+    undefined,
+    dir,
+  );
+  const runtimeFetch = vi.fn(async () =>
+    Response.json({ summary: { sessionId, messageCount: 0 } }),
+  );
   const backend = {
     getState: () => ({ phase: "ready", url: "http://runtime.test" }),
     getWorkspaceDirectory: () => dir,
@@ -225,9 +211,7 @@ it("retires a pre-upgrade empty conversation only after canonical zero-message p
     dir,
     { runtimeFetch },
   );
-  await migrated.pruneVerifiedEmptyLegacyConversations();
-
-  const reloaded = new BotConversationLedger(dir);
-  expect(reloaded.get(emptyId)).toBeNull();
-  expect(reloaded.get(occupiedId)).toMatchObject({ sessionId: occupiedId });
+  expect(runtimeFetch).not.toHaveBeenCalled();
+  expect(migrated.resolveSavedConversationOwner(sessionId)).toEqual(owner);
+  expect(new BotConversationLedger(dir).get(sessionId)).toEqual(owner);
 });

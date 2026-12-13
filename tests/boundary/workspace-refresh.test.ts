@@ -155,6 +155,7 @@ it("publishes recent chats first and adds older groups without overwriting a con
       updatedAt: "2026-11-02T00:00:00Z",
     }),
   );
+  expect(value.sessions.map((row) => row.sessionId)).toEqual(["recent"]);
   await act(async () =>
     older.resolve({
       sessions: [
@@ -169,13 +170,13 @@ it("publishes recent chats first and adds older groups without overwriting a con
     }),
   );
   expect(value.sessions).toMatchObject([
+    { sessionId: "recent", title: "History" },
     {
       sessionId: "confirmed",
       projectId: "current-project",
       workspacePath: "/current/workspace",
       messageCount: 3,
     },
-    { sessionId: "recent", title: "History" },
     { sessionId: "group", conversationKind: "group" },
   ]);
   await act(async () => status.resolve({ model: "local" }));
@@ -265,9 +266,11 @@ it("uses a new catalog generation after a runtime restart", async () => {
   expect(value.backendGeneration).toBe(originalGeneration + 1);
 });
 
-it("publishes a host-confirmed chat immediately and rejects an older inventory completion", async () => {
-  const stale = batch("before-host-commit");
-  request.mockImplementation(stale.read);
+it("keeps an unsent chat out of history while unrelated history loads", async () => {
+  const stale = createDeferred<SessionsResponse>();
+  request.mockImplementation(async (path: string) =>
+    path.startsWith("/sessions") ? stale.promise : { projects: [] },
+  );
   await mount();
   const scope = {
     botId: "lead",
@@ -278,23 +281,61 @@ it("publishes a host-confirmed chat immediately and rejects an older inventory c
     updatedAt: "2026-11-02T00:00:00Z",
   };
   act(() => value.publishConfirmedConversation(scope));
-  expect(value.sessions[0]).toMatchObject({
-    sessionId: "created",
-    botId: "lead",
-    projectId: "project",
-    workspacePath: "/owned/project",
-    messageCount: 0,
+  expect(value.sessions).toEqual([]);
+  await act(async () => {
+    stale.resolve({
+      sessions: [
+        { ...transcript("created"), messageCount: 0 },
+        transcript("unrelated"),
+      ],
+    });
+  });
+  expect(value.sessions).toEqual([transcript("unrelated")]);
+  request.mockResolvedValue({
+    sessions: [
+      { ...transcript("created"), botId: "other" },
+      transcript("unrelated"),
+    ],
+    projects: [],
   });
   await act(async () => {
-    stale.gate.resolve();
-    await Promise.resolve();
+    expect(await value.refreshRuntime()).toBe(true);
   });
-  expect(value.sessions.map((row) => row.sessionId)).toEqual(["created"]);
+  expect(value.sessions).toEqual([transcript("unrelated")]);
   request.mockRejectedValue(new Error("History temporarily unavailable"));
   await act(async () => {
     expect(await value.refreshRuntime()).toBe(false);
   });
-  expect(value.sessions[0]?.sessionId).toBe("created");
+  expect(value.sessions).toEqual([transcript("unrelated")]);
+});
+
+it("updates a written chat's confirmed workspace immediately despite a pending refresh", async () => {
+  const saved = transcript("existing");
+  request.mockResolvedValue({ sessions: [saved], projects: [] });
+  await mount();
+  const stale = batch("before-host-commit");
+  request.mockImplementation(stale.read);
+  let refreshing: Promise<boolean>;
+  act(() => {
+    refreshing = value.refreshRuntime();
+    value.publishConfirmedConversation({
+      sessionId: saved.sessionId,
+      botId: "lead",
+      projectId: "project",
+      workspacePath: "/owned/project",
+      createdAt: "2026-11-02T00:00:00Z",
+      updatedAt: "2026-11-02T00:00:00Z",
+    });
+  });
+  const expected = [
+    { ...saved, projectId: "project", workspacePath: "/owned/project" },
+  ];
+  expect(value.sessions).toMatchObject(expected);
+  await act(async () => {
+    stale.gate.resolve();
+    await refreshing;
+  });
+  expect(value.sessions).toMatchObject(expected);
 });
 
 it("publishes the first saved title for the confirmed owner without letting a stale inventory undo it", async () => {
@@ -309,7 +350,7 @@ it("publishes the first saved title for the confirmed owner without letting a st
   request.mockResolvedValue({ sessions: [], projects: [] });
   await mount();
   act(() => value.publishConfirmedConversation(scope));
-  const placeholder = value.sessions[0];
+  expect(value.sessions).toEqual([]);
   const stale = createDeferred<SessionsResponse>();
   request.mockImplementation(async (path: string) =>
     path.startsWith("/sessions") ? stale.promise : { projects: [] },
@@ -319,7 +360,9 @@ it("publishes the first saved title for the confirmed owner without letting a st
     refreshing = value.refreshRuntime();
   });
   const summary: SessionSummary = {
-    ...placeholder,
+    ...transcript(scope.sessionId),
+    projectId: scope.projectId,
+    workspacePath: scope.workspacePath,
     title: "Fix deploy script",
     messageCount: 1,
     endedAt: "2026-11-02T00:01:00Z",
@@ -327,12 +370,14 @@ it("publishes the first saved title for the confirmed owner without letting a st
   act(() => {
     value.publishSessionSummary({ ...summary, botId: "unrelated" });
     value.publishSessionSummary({ ...summary, projectId: "unrelated" });
+    value.publishSessionSummary({ ...summary, workspacePath: "/unrelated" });
+    value.publishSessionSummary({ ...summary, messageCount: 0 });
   });
-  expect(value.sessions[0]).toEqual(placeholder);
+  expect(value.sessions).toEqual([]);
   act(() => value.publishSessionSummary(summary));
   expect(value.sessions[0]).toMatchObject(summary);
   await act(async () => {
-    stale.resolve({ sessions: [placeholder] });
+    stale.resolve({ sessions: [] });
     await refreshing;
   });
   expect(value.sessions[0]).toMatchObject(summary);

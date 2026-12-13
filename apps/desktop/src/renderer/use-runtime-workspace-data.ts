@@ -86,6 +86,9 @@ export function useRuntimeWorkspaceData(
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
+  // Remember host grants separately until a message arrives. A page already
+  // in flight may have read the session before its workspace was confirmed.
+  const pendingScopes = useRef(new Map<string, BotConversationScope>());
   const [projects, setProjects] = useState<Project[]>([]);
   const [globalError, setGlobalError] = useState("");
   const backendPhaseRef = useRef(backend.phase);
@@ -114,9 +117,12 @@ export function useRuntimeWorkspaceData(
   const publishConfirmedConversation = useCallback(
     (scope: BotConversationScope) => {
       if (!mountedRef.current) return;
-      // Scope confirmation is access state, not history. A host-confirmed but
-      // unsent draft must never manufacture a session row; the first runtime
-      // summary or inventory refresh after a sent message owns that transition.
+      if (
+        !sessionsRef.current.some((row) => row.sessionId === scope.sessionId)
+      ) {
+        pendingScopes.current.set(scope.sessionId, scope);
+        return;
+      }
       if (!mergeConfirmedConversationScope(sessionsRef.current, scope)) return;
       // An inventory started before this host commit cannot erase or move its row.
       sessionInventoryRevision.current++;
@@ -129,6 +135,18 @@ export function useRuntimeWorkspaceData(
     [],
   );
 
+  const applyPendingScopes = useCallback((rows: SessionSummary[]) => {
+    const pending = pendingScopes.current;
+    if (!pending.size) return rows;
+    return rows.flatMap((row) => {
+      const scope = pending.get(row.sessionId);
+      if (!scope) return row;
+      if (row.botId !== scope.botId || !row.messageCount) return [];
+      pending.delete(row.sessionId);
+      return confirmedConversationSummary(scope, row);
+    });
+  }, []);
+
   const publishSessionSummary = useCallback((summary: SessionSummary) => {
     if (
       !mountedRef.current ||
@@ -136,13 +154,22 @@ export function useRuntimeWorkspaceData(
       !summary.title ||
       !summary.botId ||
       !summary.workspacePath ||
-      !summary.messageCount
+      !(summary.messageCount > 0)
+    )
+      return;
+    const scope = pendingScopes.current.get(summary.sessionId);
+    if (
+      scope &&
+      (scope.botId !== summary.botId ||
+        scope.projectId !== summary.projectId ||
+        scope.workspacePath !== summary.workspacePath)
     )
       return;
     if (!mergePublishedSessionSummary(sessionsRef.current, summary)) return;
 
     // The first owner-verified nonzero summary is the durability boundary for
     // a previously ephemeral draft. Until this arrives it has no history row.
+    pendingScopes.current.delete(summary.sessionId);
     sessionInventoryRevision.current++;
     setSessions((current) => {
       const next = mergePublishedSessionSummary(current, summary) ?? current;
@@ -205,16 +232,17 @@ export function useRuntimeWorkspaceData(
             sessionRevision !== sessionInventoryRevision.current
           )
             return;
-          setSessions(result.sessions);
+          setSessions(applyPendingScopes(result.sessions));
           const olderHistory =
             result.leadHistoryPage &&
             loadOlderLeadHistory(result.leadHistoryPage, signal, (rows) => {
-              if (isCurrent())
-                setSessions((current) =>
-                  signal.aborted
-                    ? current
-                    : mergeOlderLeadHistory(current, rows),
-                );
+              if (!isCurrent()) return;
+              const history = applyPendingScopes(rows);
+              setSessions((current) =>
+                signal.aborted
+                  ? current
+                  : mergeOlderLeadHistory(current, history),
+              );
             }).catch(() => "Older conversation history could not be loaded.");
           return { warnings: result.warnings, olderHistory };
         }),
@@ -262,7 +290,7 @@ export function useRuntimeWorkspaceData(
       }
       return !failure && !warning;
     },
-    [backendGeneration, cancelRefresh],
+    [applyPendingScopes, backendGeneration, cancelRefresh],
   );
 
   const refreshRuntime = useCallback(
