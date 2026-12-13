@@ -1,14 +1,65 @@
-import { once } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { expect, it } from "vitest";
+import { estimateMessagesTokens } from "../../packages/agent/src/services/context-compression/estimators";
 import { NodeSessionDatabase } from "../../packages/agent/src/services/session/database";
+import { SessionMessageStore } from "../../packages/agent/src/services/session/messages";
+import { SessionReadSummaryHelpers } from "../../packages/agent/src/services/session/read-summary";
 import { resolveSessionAnalytics } from "../../packages/agent/src/services/session/read-summary/analytics";
 import { listSessionSummaries } from "../../packages/agent/src/services/session/read-summary/listing";
 import { migrateSessionDatabase } from "../../packages/agent/src/services/session/schema";
 import { createSessionDatabase } from "../../packages/agent/src/services/session/service/support";
+
+it("keeps exact preview prefixes without truncating transcript or context usage", () => {
+  const db = new NodeSessionDatabase(":memory:");
+  try {
+    migrateSessionDatabase(db);
+    const messages = new SessionMessageStore(db, new EventEmitter());
+    const summaries = new SessionReadSummaryHelpers(db, {
+      metadata: () => undefined,
+      continuityKeyFor: (id) => id,
+    });
+    const bodies = [
+      "",
+      "\n\n  Preserve leading whitespace\r\n",
+      "字".repeat(199) + "🚀".repeat(300),
+      "🚀".repeat(401),
+      JSON.stringify({ content: "code".repeat(16_384) }),
+      `start\0still here ${"界".repeat(1024)}`,
+    ];
+    const rows = bodies.map((text, index) => ({
+      id: String(index),
+      sessionId: "chat",
+      roomId: "chat",
+      entityId: "agent",
+      role: "assistant" as const,
+      createdAt: new Date(1_760_000_000_000 + index).toISOString(),
+      text,
+    }));
+    messages.replaceSessionMessages("chat", rows);
+    const preview = bodies.map((text) => `[assistant] ${text.slice(0, 200)}`);
+    expect(summaries.listSessions(1)[0].preview).toEqual(preview);
+    expect(summaries.summarize("chat").preview).toEqual(preview);
+    expect(summaries.summary(2)).toEqual({
+      totalSessions: 1,
+      recentSessionIds: ["chat", "chat"],
+    });
+    const lastPreview = bodies.at(-1)?.slice(0, 200);
+    expect(summaries.analytics().recentSessions[0].lastPreview).toBe(
+      lastPreview,
+    );
+    expect(summaries.usage("chat")).toMatchObject({
+      lastPreview,
+      context: { estimatedTokens: estimateMessagesTokens(rows) },
+    });
+    expect(messages.messagesPage("chat", rows.length).messages).toEqual(rows);
+  } finally {
+    db.close();
+  }
+});
 
 it("lists previews, totals and current project bindings for the selected conversations", () => {
   const db = new NodeSessionDatabase(":memory:");

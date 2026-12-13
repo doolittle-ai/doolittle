@@ -206,6 +206,7 @@ nub scripts/benchmark-chat.ts
 nub scripts/benchmark-trajectory.ts
 nub --expose-gc scripts/benchmark-workspace.ts --check
 node --expose-gc --import tsx scripts/benchmark-run-journal.ts --check
+node --expose-gc --import tsx scripts/benchmark-session-previews.ts --check
 ```
 
 Run each command separately on an idle machine. The gateway uses real offline
@@ -215,8 +216,9 @@ Chat uses Playwright Chromium and real local storage. Set
 Polling and chat omit idle delays. Cumulative writes measure work done by the
 application, not physical disk usage. Trajectory measures event redaction with
 the current environment. Workspace search uses repository files and generated
-fixtures. Retained memory after forced garbage collection differs from peak
-memory and process RSS.
+fixtures. Session previews measure a 200-conversation SQLite page at three
+reply sizes. They exclude database cache memory and fixture creation. Retained
+memory after forced garbage collection differs from peak memory and process RSS.
 
 The checks use output invariants and generous resource limits so timing noise
 doesn't fail a run. Compare medians on the same machine with the same runtime,

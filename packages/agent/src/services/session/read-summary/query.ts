@@ -1,13 +1,21 @@
-import type { SessionSearchResult, SessionSummary } from "../../../types/index";
+import type { SessionSummary } from "../../../types/index";
 import type { SessionDatabase } from "../database";
 import type { SessionMessageRow, SessionMetadataResolver } from "./types";
+
+// SQLite text substr stops at embedded NULs and counts code points. Bound
+// the bytes crossing into JS first (at most four per Unicode scalar), then
+// preserve the existing UTF-16 slice. V8 can retain the entire source string
+// of a slice, so avoid loading a full transcript body for each preview.
+export const PREVIEW_LENGTH = 200;
+// An empty SQLite blob can yield NULL from substr, including attachment-only messages.
+export const PREVIEW_SQL = `COALESCE(CAST(substr(CAST(text AS BLOB), 1, ${PREVIEW_LENGTH * 4}) AS TEXT), '')`;
 
 export function loadSummaryStats(
   db: SessionDatabase,
   limit: number,
 ): {
   totalSessions: number;
-  recentRows: SessionSearchResult[];
+  recentRows: { sessionId: string }[];
 } {
   const total = db
     .query(
@@ -21,13 +29,13 @@ export function loadSummaryStats(
   const recentRows = db
     .query(
       `
-        SELECT session_id as sessionId, created_at as createdAt, role, text
+        SELECT session_id as sessionId
         FROM messages
         ORDER BY created_at DESC
         LIMIT ?1
       `,
     )
-    .all(limit) as SessionSearchResult[];
+    .all(limit) as { sessionId: string }[];
 
   return {
     totalSessions: total.count,
@@ -37,7 +45,7 @@ export function loadSummaryStats(
 
 export function prepareSessionMessageRows(db: SessionDatabase) {
   const statement = db.query(`
-    SELECT session_id as sessionId, created_at as createdAt, role, text
+    SELECT created_at as createdAt, role, ${PREVIEW_SQL} as preview
     FROM messages
     WHERE session_id = ?1
     ORDER BY created_at ASC, rowid ASC
@@ -50,7 +58,9 @@ export function prepareSessionMessageRows(db: SessionDatabase) {
 export function describeSessionMessages(rows: SessionMessageRow[]) {
   return {
     participants: Array.from(new Set(rows.map((row) => row.role))),
-    preview: rows.map((row) => `[${row.role}] ${row.text.slice(0, 200)}`),
+    preview: rows.map(
+      (row) => `[${row.role}] ${row.preview.slice(0, PREVIEW_LENGTH)}`,
+    ),
   };
 }
 

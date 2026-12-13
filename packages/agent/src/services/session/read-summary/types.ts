@@ -13,8 +13,7 @@ export interface SessionMetadataResolver {
 }
 
 export interface SessionMessageRow {
-  sessionId: string;
   createdAt: string;
   role: "user" | "assistant" | "system";
-  text: string;
+  preview: string;
 }

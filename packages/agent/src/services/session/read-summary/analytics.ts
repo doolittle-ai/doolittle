@@ -4,6 +4,7 @@ import type {
   SessionUsageSummary,
 } from "../../../types/index";
 import type { SessionDatabase } from "../database";
+import { PREVIEW_LENGTH, PREVIEW_SQL } from "./query";
 
 const DEFAULT_ANALYTICS_LIMIT = 1_000;
 const MAX_ANALYTICS_LIMIT = 2_000;
@@ -47,7 +48,9 @@ function toUsage(row: SessionAnalyticsRow): SessionUsageSummary {
     ...(row.endedAt ? { endedAt: row.endedAt } : {}),
     characterCount: row.characterCount,
     estimatedTokens: Math.ceil(row.characterCount / 4),
-    ...(row.lastPreview ? { lastPreview: row.lastPreview.slice(0, 200) } : {}),
+    ...(row.lastPreview
+      ? { lastPreview: row.lastPreview.slice(0, PREVIEW_LENGTH) }
+      : {}),
   };
 }
 
@@ -89,7 +92,7 @@ export function resolveSessionAnalytics(
           (SELECT COALESCE(SUM(LENGTH(text)), 0) FROM messages
             WHERE session_id = activity.session_id)
             as characterCount,
-          (SELECT text FROM messages
+          (SELECT ${PREVIEW_SQL} FROM messages
             WHERE session_id = activity.session_id
             ORDER BY created_at DESC, rowid DESC LIMIT 1)
             as lastPreview

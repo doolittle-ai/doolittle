@@ -8,6 +8,7 @@ import {
   DEFAULT_CONTEXT_WINDOW,
 } from "../../context-compression/index";
 import type { SessionDatabase } from "../database";
+import { PREVIEW_LENGTH, PREVIEW_SQL } from "./query";
 import type { SessionMetadataResolver } from "./types";
 
 const DEFAULT_USAGE_SAMPLE_LIMIT = 500;
@@ -60,7 +61,7 @@ export function resolveSessionUsage(
           MAX(created_at) as endedAt,
           COALESCE(SUM(LENGTH(text)), 0) as characterCount,
           (
-            SELECT text
+            SELECT ${PREVIEW_SQL}
             FROM messages latest
             WHERE latest.session_id = ?1
             ORDER BY latest.created_at DESC, latest.rowid DESC
@@ -133,6 +134,6 @@ export function resolveSessionUsage(
       provider,
       model,
     },
-    lastPreview: aggregate.lastPreview?.slice(0, 200),
+    lastPreview: aggregate.lastPreview?.slice(0, PREVIEW_LENGTH),
   };
 }
