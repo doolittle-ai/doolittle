@@ -13,7 +13,7 @@
     "@typescript/typescript6": "6.0.2",
     "tsup": "8.5.1",
     "@types/pg": "8.23.1",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "lucide-react": "^1.0.0",
