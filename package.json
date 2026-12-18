@@ -143,6 +143,7 @@
     "check:eliza-sdk": "nub scripts/check-eliza-sdk-release.ts",
     "check:runtime-advisory-policy": "nub scripts/audit-production.ts all",
     "check:local-links": "nub scripts/check-local-links.ts",
+    "check:performance": "nub --expose-gc scripts/benchmark-history-storage.ts --check && nub scripts/benchmark-provider.ts --check",
     "check:acceptance": "nub run check:install && nub run check:monorepo && nub run check:repo-hygiene && nub run check:workflow-security && nub run check:plugin-boundaries && nub run check:eliza-sdk && nub run check:local-links && nub run knip:check && nub run check:runtime-advisory-policy",
     "check": "nub run test",
     "check:all": "nub run check:release",

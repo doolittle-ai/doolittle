@@ -6,12 +6,18 @@ import { realpathSync } from "node:fs";
 import { createRequire, registerHooks } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import type { createProviderStreamState } from "../packages/agent/src/runtime/chat-turn/provider-streaming";
 import type { createDoolittleCodexReasoningPlugin } from "../packages/agent/src/runtime/native/plugin-registry/codex-reasoning";
 import type { CodexResponsesBackend } from "../packages/agent/src/runtime/native/plugin-registry/codex-responses-backend";
 import type { executeAgentTurnWithProgress } from "../packages/agent/src/runtime/turn-stream";
 
-const project = realpathSync(process.argv[2] ?? ".");
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { check: { type: "boolean" } },
+});
+assert.ok(positionals.length <= 1, "Expected at most one checkout");
+const project = realpathSync(positionals[0] ?? ".");
 const runtime = resolve(project, "packages/agent/src/runtime");
 const url = (file: string) => pathToFileURL(resolve(runtime, file)).href;
 const sdk = createRequire(resolve(runtime, "index.ts"));
@@ -293,6 +299,13 @@ for (const bytes of [4096, 16384, 65536]) {
       }
     }),
   );
+}
+if (values.check) {
+  assert.equal(routed.eligibleSdkDeltas, 175);
+  for (const sample of [routed, ...append]) {
+    assert.equal(sample.frames, Math.ceil(sample.bytes / 40));
+    assert.equal(sample.typedDeltas, sample.frames);
+  }
 }
 console.log(
   JSON.stringify({ project, trials, backend, routed, append }, null, 2),

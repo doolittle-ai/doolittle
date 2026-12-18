@@ -92,6 +92,9 @@ jobs:
       - name: Build CLI and desktop
         run: nub run build
 
+      - name: Check transcript size and streaming correctness
+        run: nub run check:performance
+
       - name: Acceptance gates
         run: nub run check:acceptance
 

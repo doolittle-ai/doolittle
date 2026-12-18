@@ -20,6 +20,19 @@ nubx playwright install chromium
 Record user-visible changes, compatibility requirements, and known limits in
 the changelog. Check platform prerequisites before building installers.
 
+## Codex distribution
+
+The desktop includes the Codex ACP adapter. On first approved use, a profile
+without a native binary downloads the pinned platform archive from npm,
+verifies its SHA-512 integrity and installs it for reuse. Chat and browsing
+do not trigger this download. The registry must be reachable for first use.
+Set `DOOLITTLE_DESKTOP_BUNDLE_CODEX_NATIVE=1` when building a package for
+offline use. This includes the native binary and its search helpers.
+
+When upgrading the adapter, update the six platform entries in
+[the native release table](../packages/agent/src/runtime/native/coding-delegation/model.ts)
+against the frozen lock. Test both package modes and the first approved launch.
+
 ## Verify
 
 ```sh

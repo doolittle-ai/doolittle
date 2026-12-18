@@ -8,6 +8,7 @@ This handbook explains how to build, change, test, and release Doolittle.
 | [Architecture](architecture.md) | Package ownership, runtime flow, and extension points.               |
 | [Development](development.md)   | CLI and Electron development loops.                                  |
 | [Testing](testing.md)           | Scoped tests, native acceptance, and local checks.                   |
+| [Performance](performance.md)   | Benchmark results, resource tradeoffs, and reproduction.             |
 | [Interface](interface.md)       | Desktop components, state ownership, accessibility, and motion.      |
 | [SDK dependencies](sdk.md)      | Package integrity, public exports, and upstream upgrades.            |
 | [Evaluations](evaluations.md)   | Task suites, private evidence, and report comparison.                |

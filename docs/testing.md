@@ -191,6 +191,12 @@ response latency is outside this benchmark.
 A passing package smoke test does not establish installation, signing, or
 notarization on every target platform.
 
+Use `--idle` to browse sessions and inspect the workspace projection before
+requesting full engine activation. These samples include a deliberate one-second
+dwell and should be kept separate from startup timing. On macOS, `--footprint`
+also asks vmmap for each process's physical footprint. Sampling adds latency.
+See [performance results](performance.md) for the workload sizes and tradeoffs.
+
 ### Offline performance checks
 
 ```sh
@@ -198,6 +204,7 @@ nub run cli:build
 nub scripts/benchmark-gateway.ts --check
 nub scripts/benchmark-transport.ts --check
 nub scripts/benchmark-chat.ts
+nub run check:performance
 nub scripts/benchmark-trajectory.ts
 nub --expose-gc scripts/benchmark-workspace.ts --check
 node --expose-gc --import tsx scripts/benchmark-run-journal.ts --check

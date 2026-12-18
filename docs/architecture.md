@@ -57,6 +57,11 @@ for workspace, terminal, approvals, session origins, and turn execution. Its
 session and terminal maps survive lazy model activation. The services that
 accepted an ACP session are the services used by that session's later turns.
 
+The private desktop API can serve a fresh profile before loading ElizaOS.
+The first action requiring the engine activates that same application session.
+An existing SQL store, external database or configured ingress keeps the eager
+recovery path so scheduled tasks and connectors can resume.
+
 ElizaOS's native ACP client handles outbound coding delegation. The desktop
 checks the conversation's workspace grant before starting or prompting a
 worker. Codex uses the packaged adapter and its workspace sandbox. The runtime
@@ -71,7 +76,11 @@ and data directory. Threads isolate state, not operating-system authority.
 Account selection and host grants remain outside the renderer and worker.
 Electron main places lead-process supervision and named-worker supervision
 behind the shared [runtime endpoint](../apps/desktop/src/main/runtime-endpoint.ts).
-The lead owns operator inventory authorization. Quit confirms worker shutdown
+Browsing a stopped worker's history uses a read-only SQLite snapshot after
+conversation and run authorization. Dispatch starts the worker. The host
+keeps one idle named worker warm for up to two minutes. It checks for live
+runs, approvals and terminals before retirement. The lead owns operator
+inventory authorization. Quit confirms worker shutdown
 while the lead's IPC is still available.
 
 The native UI polls a bounded projection of session titles and run statuses.
