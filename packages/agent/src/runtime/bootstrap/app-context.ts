@@ -39,6 +39,7 @@ import type { AppContext } from "./types";
 export async function buildAppContext(
   graph: ApplicationServiceGraph = createApplicationServiceGraph(),
   ownership?: RuntimeOwnershipObserver,
+  desktop?: { databaseReady: Promise<void>; signal: AbortSignal },
 ): Promise<AppContext> {
   const { config, services, workerBot, bindRuntime } = graph;
   const pgliteDataDir = getPgliteDataDir(config);
@@ -155,6 +156,10 @@ export async function buildAppContext(
       ...DOOLITTLE_RUNTIME_CAPABILITY_OPTIONS,
     });
 
+  if (desktop) {
+    await desktop.databaseReady;
+    desktop.signal.throwIfAborted();
+  }
   appendBootstrapTrace("phase:initializeRuntime:start");
   assertPgliteRepairIdle(pgliteDataDir);
   const runtime = await initializeElizaRuntime(

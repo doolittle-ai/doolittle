@@ -40,6 +40,9 @@ export async function unpackClosedPgliteDataDirectory(
   let totalBytes = 0;
   let rejected = false;
   const contents = await gunzipSeed(archive, {
+    // Bound output independently of chunk size. Avoid thousands of callbacks
+    // to the zlib thread pool for a multi-megabyte cluster.
+    chunkSize: 512 * 1024,
     maxOutputLength: MAX_UNPACKED_SEED_BYTES,
   });
   // The first tar path is a file name, never nested compression.

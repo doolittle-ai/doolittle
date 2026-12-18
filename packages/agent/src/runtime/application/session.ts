@@ -2,6 +2,7 @@ import type { AgentRuntime, IAgentRuntime } from "@elizaos/core";
 import type { OwnedAcpProtocolHost } from "../../services/acp/host";
 import type { EnvConfig } from "../../types/runtime/index";
 import { AppContextManager } from "../bootstrap/app-context-manager";
+import type { RuntimeOwnershipObserver } from "../bootstrap/runtime/initialization";
 import type { AppContext, AppContextOptions } from "../bootstrap/types";
 import { createApplicationAcpHost } from "./acp-host";
 import {
@@ -36,21 +37,27 @@ export class ApplicationSession {
       this.currentPhase = "activating";
       try {
         const graph = this.serviceGraph();
-        const { buildAppContext } =
-          process.env.DOOLITTLE_DESKTOP_RUNTIME === "1"
-            ? await (await import("./desktop-activation")).loadDesktopContext(
-                graph,
-              )
-            : await import("../bootstrap/app-context");
-        this.shutdownSignal.throwIfAborted();
-        return await buildAppContext(graph, {
+        const ownership: RuntimeOwnershipObserver = {
           acquired: (runtime) => {
             this.ownedRuntime = runtime;
           },
           released: (runtime) => {
             if (this.ownedRuntime === runtime) this.ownedRuntime = undefined;
           },
-        });
+        };
+        if (process.env.DOOLITTLE_DESKTOP_RUNTIME === "1") {
+          const { activateDesktopContext } = await import(
+            "./desktop-activation"
+          );
+          return await activateDesktopContext(
+            graph,
+            ownership,
+            this.shutdownSignal,
+          );
+        }
+        const { buildAppContext } = await import("../bootstrap/app-context");
+        this.shutdownSignal.throwIfAborted();
+        return await buildAppContext(graph, ownership);
       } catch (error) {
         // An incomplete rollback retains its owner and blocks replacement.
         if (this.ownedRuntime) this.activationFailure = { error };

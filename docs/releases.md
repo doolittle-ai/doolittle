@@ -42,9 +42,9 @@ frozen graph in a clean checkout before rebuilding.
 
 Choose extra components independently when building the package.
 
-| Build environment variable | Adds |
-| --- | --- |
-| `DOOLITTLE_DESKTOP_BUNDLE_PDF_CANVAS=1` | Native canvas for SDK PDF page rasterization |
+| Build environment variable                   | Adds                                                |
+| -------------------------------------------- | --------------------------------------------------- |
+| `DOOLITTLE_DESKTOP_BUNDLE_PDF_CANVAS=1`      | Native canvas for SDK PDF page rasterization        |
 | `DOOLITTLE_DESKTOP_BUNDLE_SMITHERS_PGLITE=1` | Smithers' separate PGlite driver and socket support |
 
 Setting `SMITHERS_DB_PROVIDER=pglite` at build time also includes the Smithers

@@ -5,6 +5,7 @@ import {
   assertPgliteRepairIdle,
   getPgliteDataDir,
 } from "../bootstrap/env/pglite";
+import type { RuntimeOwnershipObserver } from "../bootstrap/runtime/initialization";
 import { appendBootstrapTrace } from "../bootstrap/trace";
 import type { ApplicationServiceGraph } from "./service-graph";
 
@@ -84,14 +85,23 @@ async function importDesktopContext() {
   }
 }
 
-/** Only an admitted activation can create the database. Drain both operations
- * on failure so a second activation cannot race an unfinished seed. */
-export async function loadDesktopContext(graph: ApplicationServiceGraph) {
-  const [database, code] = await Promise.allSettled([
-    prepareDatabase(graph),
-    importDesktopContext(),
+/** Plugin assembly can overlap extraction. The SDK must wait for publication
+ * before opening SQL, and a failed activation must drain both operations. */
+export async function activateDesktopContext(
+  graph: ApplicationServiceGraph,
+  ownership: RuntimeOwnershipObserver,
+  signal: AbortSignal,
+) {
+  signal.throwIfAborted();
+  const databaseReady = prepareDatabase(graph);
+  const [database, activation] = await Promise.allSettled([
+    databaseReady,
+    importDesktopContext().then(({ buildAppContext }) => {
+      signal.throwIfAborted();
+      return buildAppContext(graph, ownership, { databaseReady, signal });
+    }),
   ]);
   if (database.status === "rejected") throw database.reason;
-  if (code.status === "rejected") throw code.reason;
-  return code.value;
+  if (activation.status === "rejected") throw activation.reason;
+  return activation.value;
 }
