@@ -50,6 +50,7 @@ export class TerminalService {
     value: Promise<ExecutionBackendHealth[]>;
   };
   private readonly buildsInProgress = new Set<string>();
+  private activeCommands = 0;
 
   constructor(
     baseDir: string,
@@ -103,18 +104,13 @@ export class TerminalService {
     options?: { requireCancellation?: boolean; runId?: string },
   ): Promise<TerminalCommandRecord> {
     const buildDirectories = this.productionBuildDirectories(command);
-    if (buildDirectories.length === 0) {
-      return this.commandOrchestrator.run(
-        command,
-        timeoutMs,
-        abortSignal,
-        options,
-      );
+    if (buildDirectories.length) {
+      const blocked = this.preflightProductionBuild(command);
+      if (blocked) throw new Error(blocked);
+      for (const directory of buildDirectories)
+        this.buildsInProgress.add(directory);
     }
-    const blocked = this.preflightProductionBuild(command);
-    if (blocked) throw new Error(blocked);
-    for (const directory of buildDirectories)
-      this.buildsInProgress.add(directory);
+    this.activeCommands++;
     try {
       return await this.commandOrchestrator.run(
         command,
@@ -123,6 +119,7 @@ export class TerminalService {
         options,
       );
     } finally {
+      this.activeCommands--;
       for (const directory of buildDirectories)
         this.buildsInProgress.delete(directory);
     }
@@ -194,6 +191,7 @@ export class TerminalService {
       for (const directory of buildDirectories)
         this.buildsInProgress.add(directory);
     }
+    this.activeCommands++;
     try {
       return await this.commandOrchestrator.runStreamingLocal(
         command,
@@ -202,6 +200,7 @@ export class TerminalService {
         abortSignal,
       );
     } finally {
+      this.activeCommands--;
       for (const directory of buildDirectories)
         this.buildsInProgress.delete(directory);
     }
@@ -274,6 +273,12 @@ export class TerminalService {
     creationId?: string;
   }): InteractiveTerminalSessionSnapshot {
     return this.interactiveSessions.start(options);
+  }
+
+  hasLiveWork(): boolean {
+    return (
+      this.activeCommands > 0 || this.interactiveSessions.hasLiveSessions()
+    );
   }
 
   managedApplicationSessions(): InteractiveTerminalSessionSnapshot[] {

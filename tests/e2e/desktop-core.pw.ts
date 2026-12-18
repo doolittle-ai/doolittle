@@ -265,7 +265,23 @@ test.describe("fresh native desktop", () => {
   });
 
   test("starts with locked saved accounts and preserves them across restart", async () => {
-    const desktop = await launchDesktop(undefined, { lockedAccounts: true });
+    const phases: string[] = [];
+    const desktop = await launchDesktop(undefined, {
+      lockedAccounts: true,
+      async beforeRuntimeRequest(_, page) {
+        phases.push(
+          await page.evaluate(async () => {
+            const status = await window.doolittle.requestAgent({
+              path: "/runtime/status?view=workspace",
+              requestId: crypto.randomUUID(),
+              method: "GET",
+              headers: {},
+            });
+            return JSON.parse(status.body).startup.phases.runtime.status;
+          }),
+        );
+      },
+    });
     const credential = join(
       desktop.profile,
       "runtime/auth/openai-codex/doolittle-legacy-codex.json",
@@ -280,8 +296,11 @@ test.describe("fresh native desktop", () => {
           async () => (await window.doolittle.getBackendState()).phase,
         ),
       ).toBe("ready");
-      expect(desktop.startup.coreReadyMs).toBeLessThanOrEqual(
-        desktop.startup.apiReadyMs,
+      // The private profile can serve history with locked accounts before
+      // the first full status read. Reopen must start the existing SQL store.
+      expect(phases).toEqual(["deferred"]);
+      expect(desktop.startup.apiReadyMs).toBeLessThanOrEqual(
+        desktop.startup.coreReadyMs,
       );
       await desktop.restart();
       expect(
@@ -292,6 +311,7 @@ test.describe("fresh native desktop", () => {
       expect(desktop.startup.coreReadyMs).toBeLessThanOrEqual(
         desktop.startup.apiReadyMs,
       );
+      expect(phases).toEqual(["deferred", "ready"]);
       expect(readFileSync(credential, "utf8")).toBe(before);
     } finally {
       await desktop.dispose();

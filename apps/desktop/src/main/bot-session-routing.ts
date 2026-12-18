@@ -496,6 +496,37 @@ export async function attributeBotSessionResponse(
       }),
     };
   }
+  if (request.method === "GET" && path === "/sessions/messages") {
+    const payload = objectBody(response.body);
+    if (!payload || !Array.isArray(payload.messages))
+      throw new Error("The runtime returned invalid conversation history.");
+    const requestedSessionId = requiredTranscriptId(
+      url.searchParams.get("sessionId"),
+    );
+    const owner = isScopedSessionId(requestedSessionId)
+      ? registry.assertConversationOwner(botId, requestedSessionId)
+      : null;
+    const messages = payload.messages.map((value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        throw new Error("The runtime returned invalid conversation history.");
+      const item = value as Record<string, unknown>;
+      const sessionId = requiredTranscriptId(item.sessionId);
+      if (sessionId !== requestedSessionId)
+        throw new Error(
+          "Runtime history does not match the requested transcript.",
+        );
+      if (owner && item.botId !== undefined && item.botId !== owner.botId)
+        throw new Error("Runtime history bot identity is inconsistent.");
+      return {
+        ...item,
+        ...(owner ? { botId: owner.botId } : {}),
+      };
+    });
+    return {
+      ...response,
+      body: JSON.stringify({ ...payload, messages }),
+    };
+  }
   if (!["/sessions", "/sessions/search", "/sessions/fork"].includes(path))
     return response;
   const payload = objectBody(response.body);

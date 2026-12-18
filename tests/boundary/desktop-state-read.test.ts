@@ -19,7 +19,14 @@ import { BotKnowledgeLedger } from "../../apps/desktop/src/main/bot-knowledge-le
 import { BotTeamCatalog } from "../../apps/desktop/src/main/bot-team-catalog";
 
 const directories: string[] = [];
+const openLedgers: BotConversationLedger[] = [];
+function openConversationLedger(dir: string) {
+  const ledger = new BotConversationLedger(dir);
+  openLedgers.push(ledger);
+  return ledger;
+}
 afterEach(() => {
+  for (const ledger of openLedgers.splice(0)) ledger.close();
   for (const dir of directories.splice(0))
     rmSync(dir, { recursive: true, force: true });
 });
@@ -28,7 +35,7 @@ const ledgers = [
     name: "conversation-owners",
     limit: 4_000_000,
     empty: { version: 1, conversations: [] },
-    open: (dir: string) => new BotConversationLedger(dir),
+    open: (dir: string) => openConversationLedger(dir),
   },
   {
     name: "acp-session-owners",
@@ -130,15 +137,16 @@ it("loads matching ownership copies and still rejects invalid matching copies", 
   const matching = JSON.stringify({ version: 1, conversations: [owner] });
   writeFileSync(f.primary, matching);
   writeFileSync(f.backup, matching);
-  expect(new BotConversationLedger(f.dir).get(owner.sessionId)).toEqual(owner);
+  expect(openConversationLedger(f.dir).get(owner.sessionId)).toEqual(owner);
 
   const duplicate = JSON.stringify({
     version: 1,
     conversations: [owner, owner],
   });
-  writeFileSync(f.primary, duplicate);
-  writeFileSync(f.backup, duplicate);
-  expect(() => new BotConversationLedger(f.dir)).toThrow(
+  const invalid = fixture("conversation-owners");
+  writeFileSync(invalid.primary, duplicate);
+  writeFileSync(invalid.backup, duplicate);
+  expect(() => openConversationLedger(invalid.dir)).toThrow(
     "could not be recovered",
   );
 });
@@ -161,18 +169,20 @@ it("preserves the scoped owner across an interrupted save and rejects a conflict
     f.backup,
     JSON.stringify({ version: 1, conversations: [scopedOwner] }),
   );
-  expect(new BotConversationLedger(f.dir).get(owner.sessionId)).toEqual(
+  expect(openConversationLedger(f.dir).get(owner.sessionId)).toEqual(
     scopedOwner,
   );
 
+  const conflict = fixture("conversation-owners");
+  writeFileSync(conflict.backup, readFileSync(f.backup));
   writeFileSync(
-    f.primary,
+    conflict.primary,
     JSON.stringify({
       version: 1,
       conversations: [{ ...owner, botId: "other" }],
     }),
   );
-  expect(() => new BotConversationLedger(f.dir)).toThrow("copies disagree");
+  expect(() => openConversationLedger(conflict.dir)).toThrow("copies disagree");
 });
 
 it("uses the newer team catalog when a mirrored write was interrupted", () => {

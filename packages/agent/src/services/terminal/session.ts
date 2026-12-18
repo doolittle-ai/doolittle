@@ -377,6 +377,13 @@ export class InteractiveTerminalSessionManager {
     };
   }
 
+  hasLiveSessions(): boolean {
+    for (const { snapshot, managedKillTimer } of this.sessions.values()) {
+      if (snapshot.state === "running" || managedKillTimer) return true;
+    }
+    return false;
+  }
+
   listManaged(): InteractiveTerminalSessionSnapshot[] {
     const origin = currentConversationWorkspace()?.sessionId;
     return [...this.sessions.values()]

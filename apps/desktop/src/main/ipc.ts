@@ -16,6 +16,7 @@ import {
   desktopIpcChannels,
 } from "../shared/ipc-channels";
 import { handleBotApiRequest } from "./bot-api";
+import { readPassiveSessionMessagesPage } from "./bot-process/passive-history";
 import {
   assertBotSessionRequest,
   attributeBotSessionResponse,
@@ -436,7 +437,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
       return { ...importRecordedAudio({ ...request, botId }), botId };
     },
   );
-  registerTerminalIpcHandlers({
+  const disposeTerminals = registerTerminalIpcHandlers({
     backend,
     bots,
     registerHandler,
@@ -588,6 +589,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
       }
       const controller = new AbortController();
       const active = { controller, botId };
+      let releaseNamedActivity: () => void = () => undefined;
       activeAgentRequests.set(key, active);
       const stopTrackingSender = trackSenderCleanup(event.sender, () => {
         controller.abort(
@@ -616,12 +618,18 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
         const passiveRunRead =
           request.method === "GET" &&
           (pathname === "/chat/runs" || pathname.startsWith("/chat/runs/"));
+        const named = bots && botId !== "default" && !bots.get(botId).isDefault;
         const passiveNamedSessionList =
+          named && request.method === "GET" && pathname === "/sessions";
+        const passiveNamedHistory =
+          named &&
           request.method === "GET" &&
-          pathname === "/sessions" &&
-          botId !== "default" &&
-          bots !== undefined &&
-          !bots.get(botId).isDefault;
+          pathname === "/sessions/messages";
+        const passive =
+          passiveRunRead || passiveNamedSessionList || passiveNamedHistory;
+        // History and status polling must not keep idle workers alive forever.
+        if (bots && named && !passive)
+          releaseNamedActivity = bots.retainNamedActivity(botId);
         const directWrite = isWorkspaceTransportMutation(
           request.method,
           pathname,
@@ -644,7 +652,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
         try {
           controller.signal.throwIfAborted();
           const targetBackend = bots
-            ? passiveRunRead || passiveNamedSessionList
+            ? passive
               ? bots.readyBackendFor(botId)
               : await waitForRuntimeBackend(
                   bots.backendFor(botId),
@@ -652,6 +660,13 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
                 )
             : backend;
           if (!targetBackend) {
+            if (passiveNamedHistory && bots) {
+              return readPassiveSessionMessagesPage(
+                bots,
+                botId,
+                new URL(request.path, "http://desktop.local").searchParams,
+              );
+            }
             throw new Error(
               passiveNamedSessionList
                 ? "The local runtime is not live; conversation inventory is unavailable."
@@ -672,6 +687,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
           directWrite?.release();
         }
       } finally {
+        releaseNamedActivity();
         stopTrackingSender();
         if (activeAgentRequests.get(key) === active) {
           activeAgentRequests.delete(key);
@@ -754,8 +770,11 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
         }
       };
       let stopTrackingSender: () => void = () => undefined;
+      const releaseNamedActivity = bots?.retainNamedActivity(botId);
       const cleanup = () => {
-        activeChats.delete(key);
+        if (activeChats.get(key)?.controller === controller)
+          activeChats.delete(key);
+        releaseNamedActivity?.();
         stopTrackingSender();
         if (!controller.signal.aborted) {
           controller.abort();
@@ -957,8 +976,11 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
       }
       const controller = new AbortController();
       let stopTrackingSender: () => void = () => undefined;
+      const releaseNamedActivity = bots?.retainNamedActivity(botId);
       const cleanup = () => {
-        activeChats.delete(key);
+        if (activeChats.get(key)?.controller === controller)
+          activeChats.delete(key);
+        releaseNamedActivity?.();
         stopTrackingSender();
         if (!controller.signal.aborted) controller.abort();
       };
@@ -1096,6 +1118,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
   );
 
   return () => {
+    disposeTerminals();
     unsubscribeBackend();
     unsubscribeWorkspace();
     disposeDesktopControls?.();

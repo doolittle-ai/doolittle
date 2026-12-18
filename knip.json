@@ -1,4 +1,5 @@
 {
+  "ignoreBinaries": ["vmmap"],
   "workspaces": {
     "packages/ui": {
       "entry": [

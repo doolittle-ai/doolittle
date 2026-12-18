@@ -29,8 +29,12 @@ import {
   type RegisterIpcDependencies,
   registerIpc,
 } from "../../apps/desktop/src/main/ipc";
+import type { SessionMessagesResponse } from "../../apps/desktop/src/shared/contracts";
 import { desktopIpcChannels } from "../../apps/desktop/src/shared/ipc-channels";
 import { readWorkerBotProfile } from "../../packages/agent/src/runtime/bootstrap/bot-profile";
+import { NodeSessionDatabase } from "../../packages/agent/src/services/session/database";
+import { SessionMessageStore } from "../../packages/agent/src/services/session/messages";
+import { migrateSessionDatabase } from "../../packages/agent/src/services/session/schema";
 import { writeJsonAtomicSync } from "../../packages/storage/src/index";
 
 const directories: string[] = [];
@@ -205,8 +209,15 @@ function desktopIpcFixture(
     currentPath: runtime.getWorkspaceDirectory(),
     recentPaths: [],
   };
+  const sent: Array<{ channel: string; payload: unknown }> = [];
   const sender = {
-    sender: Object.assign(new EventEmitter(), { id: 1 }),
+    sender: Object.assign(new EventEmitter(), {
+      id: 1,
+      isDestroyed: () => false,
+      send: (channel: string, payload: unknown) => {
+        sent.push({ channel, payload });
+      },
+    }),
   } as unknown as IpcMainInvokeEvent;
   const handlers = new Map<string, Parameters<IpcMain["handle"]>[1]>();
   const dispose = registerIpc({
@@ -227,7 +238,7 @@ function desktopIpcFixture(
       subscribe: () => () => undefined,
     },
   });
-  return { dispose, handlers, sender };
+  return { dispose, handlers, sender, sent };
 }
 
 it("validates and routes composer attachment imports through trusted desktop IPC", async () => {
@@ -427,6 +438,320 @@ it("refuses a stale conversation inventory read without activating a stopped nam
     expect(activate).not.toHaveBeenCalled();
   } finally {
     dispose();
+  }
+});
+
+it("serves owner-verified paged named-bot history without activating a stopped worker", async () => {
+  const { runtime, target } = runtimeFixture();
+  const bots = new BotProcessRegistry(
+    target,
+    target.repoRoot,
+    runtime,
+    target.repoRoot,
+  );
+  const named = bots.create({
+    name: "Archived worker",
+    persona: "Own saved history.",
+    model: { provider: "offline", model: "offline" },
+  });
+  const other = bots.create({
+    name: "Other worker",
+    persona: "Must not read another bot's history.",
+    model: { provider: "offline", model: "offline" },
+  });
+  const scope = bots.bindConversationWorkspace(named.id, "owned-history");
+  const dataDir = bots.dataDirectory(named.id);
+  mkdirSync(dataDir, { recursive: true });
+  const database = new NodeSessionDatabase(join(dataDir, "state.db"));
+  migrateSessionDatabase(database);
+  const messages = new SessionMessageStore(database, new EventEmitter());
+  for (const [index, text] of ["first", "second", "third"].entries()) {
+    messages.storeMessage({
+      id: `message-${index + 1}`,
+      sessionId: scope.sessionId,
+      roomId: scope.sessionId,
+      entityId: index === 1 ? "assistant" : "user",
+      role: index === 1 ? "assistant" : "user",
+      text,
+      createdAt: new Date(1_700_000_000_000 + index * 1_000).toISOString(),
+    });
+    if (index === 1) {
+      messages.recordRunTerminalBoundary(
+        "before-third",
+        scope.sessionId,
+        "complete",
+      );
+      bots.bindRun(named.id, scope.sessionId, "before-third");
+    }
+  }
+  bots.bindRun(named.id, scope.sessionId, "missing-boundary");
+  const alternate = bots.bindConversationWorkspace(
+    named.id,
+    "alternate-history",
+  );
+  bots.bindRun(named.id, alternate.sessionId, "alternate-run");
+  database.close();
+  const activate = vi.spyOn(bots, "activate");
+  const { dispose, handlers, sender } = desktopIpcFixture(runtime, bots);
+  try {
+    const invoke = handlers.get(desktopIpcChannels.invoke.agentRequest);
+    if (!invoke) throw new Error("Agent transport IPC handler is missing.");
+    const first = await invoke(sender, {
+      requestId: "passive-history-first",
+      botId: named.id,
+      path: `/sessions/messages?sessionId=${encodeURIComponent(scope.sessionId)}&limit=2&offset=0`,
+      method: "GET",
+      headers: {},
+    });
+    expect(first.status).toBe(200);
+    const firstPage: SessionMessagesResponse = JSON.parse(first.body);
+    expect(firstPage).toMatchObject({
+      hasEarlier: true,
+      nextOffset: 2,
+      totalMessages: 3,
+    });
+    expect(
+      firstPage.messages.map((row) => [row.id, row.text, row.botId]),
+    ).toEqual([
+      ["message-2", "second", named.id],
+      ["message-3", "third", named.id],
+    ]);
+    const older = await invoke(sender, {
+      requestId: "passive-history-older",
+      botId: named.id,
+      path: `/sessions/messages?sessionId=${encodeURIComponent(scope.sessionId)}&limit=2&offset=2`,
+      method: "GET",
+      headers: {},
+    });
+    expect(JSON.parse(older.body)).toMatchObject({
+      messages: [{ id: "message-1", text: "first", botId: named.id }],
+      hasEarlier: false,
+      nextOffset: 3,
+      totalMessages: 3,
+    });
+    const through = (runId: string) =>
+      invoke(sender, {
+        requestId: "passive-bounded-history",
+        botId: named.id,
+        path: `/sessions/messages?sessionId=${encodeURIComponent(scope.sessionId)}&throughRunId=${runId}`,
+        method: "GET",
+        headers: {},
+      });
+    const bounded = await through("before-third");
+    expect(JSON.parse(bounded.body)).toMatchObject({
+      messages: [{ text: "first" }, { text: "second" }],
+      terminalStatus: "complete",
+      throughRunId: "before-third",
+    });
+    await expect(through("missing-boundary")).resolves.toMatchObject({
+      status: 410,
+    });
+    await expect(through("alternate-run")).rejects.toThrow("this conversation");
+    await expect(through("invalid%2Frun")).rejects.toThrow("Unsupported query");
+    await expect(
+      through("before-third&throughRunId=alternate-run"),
+    ).rejects.toThrow("Unsupported query");
+    await expect(
+      invoke(sender, {
+        requestId: "passive-history-denied",
+        botId: other.id,
+        path: `/sessions/messages?sessionId=${encodeURIComponent(scope.sessionId)}&limit=2`,
+        method: "GET",
+        headers: {},
+      }),
+    ).rejects.toThrow("different bot");
+    // Profiles saved before the activity index must be readable without
+    // starting a runtime or quietly migrating the worker's database.
+    const legacy = new NodeSessionDatabase(join(dataDir, "state.db"));
+    legacy.exec("DROP TABLE session_message_activity; PRAGMA user_version=0");
+    legacy.close();
+    const previous = await invoke(sender, {
+      requestId: "passive-legacy-history",
+      botId: named.id,
+      path: `/sessions/messages?sessionId=${encodeURIComponent(scope.sessionId)}&limit=2&offset=0`,
+      method: "GET",
+      headers: {},
+    });
+    expect(JSON.parse(previous.body)).toEqual(firstPage);
+    const saved = new NodeSessionDatabase(join(dataDir, "state.db"), {
+      readOnly: true,
+    });
+    try {
+      expect(saved.query("PRAGMA user_version").get()).toMatchObject({
+        user_version: 0,
+      });
+      expect(
+        saved
+          .query(
+            "SELECT 1 FROM sqlite_schema WHERE name = 'session_message_activity'",
+          )
+          .get(),
+      ).toBeUndefined();
+    } finally {
+      saved.close();
+    }
+    expect(activate).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it("warms a named bot before accepting a chat send while preserving ownership checks", async () => {
+  const { runtime, target } = runtimeFixture();
+  const { runtime: worker } = runtimeFixture();
+  const order: string[] = [];
+  const ready = {
+    phase: "ready" as const,
+    message: "Fixture",
+    url: "http://127.0.0.1:3211",
+  };
+  vi.spyOn(worker, "start").mockImplementation(async () => {
+    order.push("activate");
+    return ready;
+  });
+  vi.spyOn(worker, "getState").mockReturnValue(ready);
+  const bots = new BotProcessRegistry(
+    target,
+    target.repoRoot,
+    runtime,
+    target.repoRoot,
+    { createBackend: () => worker },
+  );
+  const named = bots.create({
+    name: "Intent worker",
+    persona: "Start only for a send.",
+    model: { provider: "offline", model: "offline" },
+  });
+  const other = bots.create({
+    name: "Foreign worker",
+    persona: "Cannot use another bot's chat.",
+    model: { provider: "offline", model: "offline" },
+  });
+  const scope = bots.bindConversationWorkspace(named.id, "intent-chat");
+  const backendFor = vi.spyOn(bots, "backendFor");
+  const fetchRuntime = vi.fn<typeof fetch>(async (input) => {
+    const url = String(input);
+    order.push(url.includes("/events?") ? "events" : "submit");
+    expect(backendFor).toHaveBeenCalledWith(named.id);
+    if (url.endsWith("/chat/runs")) {
+      return Response.json({ run_id: "intent-run", bot_id: named.id });
+    }
+    return new Response('event: response.completed\ndata: {"event_id":1}\n\n', {
+      status: 200,
+      headers: { "content-type": "text/event-stream" },
+    });
+  });
+  const { dispose, handlers, sender, sent } = desktopIpcFixture(runtime, bots, {
+    sensitiveActionDependencies: {
+      confirm: async () => true,
+      fetch: fetchRuntime,
+    },
+  });
+  try {
+    const invoke = handlers.get(desktopIpcChannels.invoke.chatStart);
+    if (!invoke) throw new Error("Chat start IPC handler is missing.");
+    await invoke(sender, {
+      requestId: "intent-run",
+      botId: named.id,
+      roomId: scope.sessionId,
+      message: "hello",
+      workspacePath: scope.workspacePath,
+      projectId: scope.projectId,
+    });
+    expect(order.slice(0, 2)).toEqual(["activate", "submit"]);
+    expect(
+      sent.some(
+        ({ payload }) =>
+          typeof payload === "object" &&
+          payload !== null &&
+          (payload as { event?: unknown }).event === "response.completed",
+      ),
+    ).toBe(true);
+    await expect(
+      invoke(sender, {
+        requestId: "foreign-run",
+        botId: other.id,
+        roomId: scope.sessionId,
+        message: "hello",
+        workspacePath: scope.workspacePath,
+      }),
+    ).rejects.toThrow();
+    expect(worker.start).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+    await bots.stopAll();
+  }
+});
+
+it("cancels a pending cold chat before submit without letting another worker cancel it", async () => {
+  const { runtime, target } = runtimeFixture();
+  const { runtime: worker } = runtimeFixture();
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const state = {
+    phase: "ready" as const,
+    message: "Ready",
+    url: "http://127.0.0.1:3211",
+  };
+  vi.spyOn(worker, "getState").mockReturnValue(state);
+  const start = vi.spyOn(worker, "start").mockImplementation(async () => {
+    await ready;
+    return state;
+  });
+  const bots = new BotProcessRegistry(
+    target,
+    target.repoRoot,
+    runtime,
+    target.repoRoot,
+    {
+      createBackend: () => worker,
+    },
+  );
+  const bot = bots.create({
+    name: "Delayed",
+    persona: "Wait for startup.",
+    model: { provider: "offline", model: "offline" },
+  });
+  const scope = bots.bindConversationWorkspace(bot.id, "pending-chat");
+  const submit = vi.fn<typeof fetch>();
+  const { dispose, handlers, sender, sent } = desktopIpcFixture(runtime, bots, {
+    sensitiveActionDependencies: { confirm: async () => true, fetch: submit },
+  });
+  try {
+    const invoke = handlers.get(desktopIpcChannels.invoke.chatStart);
+    const cancel = handlers.get(desktopIpcChannels.invoke.chatCancel);
+    if (!invoke || !cancel) throw new Error("Chat handlers are missing.");
+    const pending = invoke(sender, {
+      requestId: "pending-run",
+      botId: bot.id,
+      roomId: scope.sessionId,
+      message: "hello",
+      workspacePath: scope.workspacePath,
+    });
+    await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+    await expect(cancel(sender, "pending-run", "default")).rejects.toThrow(
+      "different bot",
+    );
+    await cancel(sender, "pending-run", bot.id);
+    await pending;
+    expect(sent).toContainEqual(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          event: "cancelled",
+          requestId: "pending-run",
+        }),
+      }),
+    );
+    started();
+    await bots.activate(bot.id);
+    expect(submit).not.toHaveBeenCalled();
+    expect(bots.conversations.getRun("pending-run")).toBeNull();
+  } finally {
+    started();
+    dispose();
+    await bots.stopAll();
   }
 });
 

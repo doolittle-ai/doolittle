@@ -22,6 +22,18 @@ export async function handleRuntimeStatusRoutes(
   const local = await handleLocalControl(context, request, url);
   if (local) return local;
   if (request.method === "GET" && url.pathname === "/runtime/status") {
+    if (url.searchParams.get("view") === "idle") {
+      // Only named workers can be retired. The lead owns connectors and
+      // scheduling. Keep run details, terminal output and approvals local.
+      const { runController, terminal, executionApprovals } = context.services;
+      return json({
+        idle:
+          process.env.DOOLITTLE_BOT_RUNTIME === "worker" &&
+          runController.listReceiptStatuses(0).length === 0 &&
+          !terminal.hasLiveWork() &&
+          executionApprovals.list("pending").length === 0,
+      });
+    }
     const catalog = getNativePluginCatalog(context.config);
     if (url.searchParams.get("view") === "workspace")
       return json(workspaceStatus(context, catalog));

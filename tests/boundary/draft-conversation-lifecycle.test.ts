@@ -21,7 +21,14 @@ import {
 import type { AgentTransportRequest } from "../../apps/desktop/src/shared/contracts";
 
 const directories: string[] = [];
+const ledgers: BotConversationLedger[] = [];
+function openLedger(dir: string) {
+  const ledger = new BotConversationLedger(dir);
+  ledgers.push(ledger);
+  return ledger;
+}
 afterEach(() => {
+  for (const ledger of ledgers.splice(0)) ledger.close();
   for (const dir of directories.splice(0)) {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -47,6 +54,7 @@ function fixture(runtimeFetch?: typeof fetch) {
     dir,
     { runtimeFetch },
   );
+  ledgers.push(registry.conversations);
   const bot = registry.create({
     name: "Draft owner",
     persona: "Keep draft ownership private.",
@@ -90,7 +98,7 @@ it("keeps an unsent confirmed draft out of durable inventory while navigation st
   expect(payload.conversation?.workspacePath).toBeTruthy();
   expect(registry.conversations.isProvisional(sessionId)).toBe(true);
   expect(registry.listConversations(lead.id)).toEqual([]);
-  expect(new BotConversationLedger(dir).get(sessionId)).toBeNull();
+  expect(openLedger(dir).get(sessionId)).toBeNull();
 
   const ui = new NativeUiBackend({
     registry,
@@ -103,7 +111,7 @@ it("keeps an unsent confirmed draft out of durable inventory while navigation st
   const uiTarget = await ui.createConversation(lead.id);
   expect(registry.conversations.isProvisional(uiTarget.sessionId)).toBe(true);
   expect(registry.listConversations(lead.id)).toEqual([]);
-  expect(new BotConversationLedger(dir).get(uiTarget.sessionId)).toBeNull();
+  expect(openLedger(dir).get(uiTarget.sessionId)).toBeNull();
 
   await expect(
     assertBotSessionRequest(registry, messagesRequest(sessionId), lead.id),
@@ -123,7 +131,7 @@ it("promotes a provisional conversation and persists it at the first sent run", 
   expect(
     registry.listConversations(bot.id).map((row) => row.sessionId),
   ).toEqual([sessionId]);
-  const restarted = new BotConversationLedger(dir);
+  const restarted = openLedger(dir);
   expect(restarted.get(sessionId)).toMatchObject({ botId: bot.id, sessionId });
   expect(restarted.getRun(runId)).toMatchObject({ botId: bot.id, sessionId });
 });
@@ -189,12 +197,7 @@ it("does not delete legacy workspace grants or probe every conversation at start
   const leadId = "9f21e797-127f-0eba-b547-92f9b113fb1e";
   // A saved grant without a local run might be a fork or a legacy chat.
   // Even a zero-message summary cannot prove the grant is disposable.
-  const owner = new BotConversationLedger(dir).bind(
-    leadId,
-    sessionId,
-    undefined,
-    dir,
-  );
+  const owner = openLedger(dir).bind(leadId, sessionId, undefined, dir);
   const runtimeFetch = vi.fn(async () =>
     Response.json({ summary: { sessionId, messageCount: 0 } }),
   );
@@ -211,7 +214,8 @@ it("does not delete legacy workspace grants or probe every conversation at start
     dir,
     { runtimeFetch },
   );
+  ledgers.push(migrated.conversations);
   expect(runtimeFetch).not.toHaveBeenCalled();
   expect(migrated.resolveSavedConversationOwner(sessionId)).toEqual(owner);
-  expect(new BotConversationLedger(dir).get(sessionId)).toEqual(owner);
+  expect(openLedger(dir).get(sessionId)).toEqual(owner);
 });

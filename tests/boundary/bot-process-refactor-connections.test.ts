@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
@@ -13,6 +13,8 @@ import {
   BotProcessRegistry,
   type BotProcessRegistryOptions,
 } from "../../apps/desktop/src/main/bot-process-registry";
+
+import { DesktopExecutionAdmission } from "../../apps/desktop/src/main/execution-admission";
 
 const directories: string[] = [];
 afterEach(() => {
@@ -364,4 +366,285 @@ it("does not publish a worker when its credential resolves after Stop", async ()
   resolveToken("late-token");
   await expect(starting).rejects.toBeInstanceOf(BotActivationCancelledError);
   expect(f.createBackend).not.toHaveBeenCalled();
+});
+
+it("retires a quiescent named worker and restarts it once on later intent", async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture({
+      runtimeFetch: async () => Response.json({ idle: true }),
+    });
+    const bot = f.registry.create({
+      name: "Idle worker",
+      persona: "Sleep when no work remains.",
+      model: { provider: "offline", model: "offline" },
+    });
+    await f.registry.activate(bot.id);
+    expect(f.createBackend).toHaveBeenCalledOnce();
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(f.backend.stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.waitFor(() => expect(f.backend.stop).toHaveBeenCalledOnce());
+    expect(f.registry.summary(bot.id).state).toBe("stopped");
+
+    await f.registry.activate(bot.id);
+    expect(f.createBackend).toHaveBeenCalledTimes(2);
+    expect(f.backend.stop).toHaveBeenCalledOnce();
+    await f.registry.stopAll();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not retire a worker with an active run", async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture({
+      idleTimeoutMs: 50,
+      runtimeFetch: async () => Response.json({ idle: true }),
+    });
+    const bot = f.registry.create({
+      name: "Busy worker",
+      persona: "Stay warm while work is in flight.",
+      model: { provider: "offline", model: "offline" },
+    });
+    await f.registry.activate(bot.id);
+
+    f.registry.beginRun(bot.id, "active-run");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(f.backend.stop).not.toHaveBeenCalled();
+    f.registry.endRun(bot.id, "active-run");
+    await vi.advanceTimersByTimeAsync(50);
+    await vi.waitFor(() => expect(f.backend.stop).toHaveBeenCalledOnce());
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a worker warm until every concurrent host RPC releases", async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture({
+      idleTimeoutMs: 50,
+      runtimeFetch: async () => Response.json({ idle: true }),
+    });
+    const bot = f.registry.create({
+      name: "RPC worker",
+      persona: "Stay warm while host work is in flight.",
+      model: { provider: "offline", model: "offline" },
+    });
+    const project = {
+      id: "project-1",
+      name: "Project",
+      workspacePath: realpathSync(f.dir),
+    };
+    await f.registry.activate(bot.id);
+    f.registry.bindConversationWorkspace(bot.id, "rpc-chat", project);
+    let finishFirst!: (value: typeof project) => void;
+    let finishSecond!: (value: typeof project) => void;
+    const firstProject = new Promise<typeof project>((resolve) => {
+      finishFirst = resolve;
+    });
+    const secondProject = new Promise<typeof project>((resolve) => {
+      finishSecond = resolve;
+    });
+    vi.spyOn(f.registry, "readLeadProject")
+      .mockImplementationOnce(async () => firstProject)
+      .mockImplementationOnce(async () => secondProject);
+    const handler = f.workerOptions()?.workerHostHandler;
+    if (!handler) throw new Error("Worker host handler is missing.");
+    const signal = new AbortController().signal;
+    const first = handler(
+      { operation: "workspace.resolve", payload: { sessionId: "rpc-chat" } },
+      signal,
+    );
+    const second = handler(
+      { operation: "workspace.resolve", payload: { sessionId: "rpc-chat" } },
+      signal,
+    );
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(f.backend.stop).not.toHaveBeenCalled();
+    finishFirst(project);
+    await first;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(f.backend.stop).not.toHaveBeenCalled();
+    finishSecond(project);
+    await second;
+    await vi.advanceTimersByTimeAsync(49);
+    expect(f.backend.stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.waitFor(() => expect(f.backend.stop).toHaveBeenCalledOnce());
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a named worker while admission is pending or granted and retries after release", async () => {
+  vi.useFakeTimers();
+  try {
+    const admission = new DesktopExecutionAdmission({ maxConcurrent: 1 });
+    const poll = vi.fn<typeof fetch>(async () => Response.json({ idle: true }));
+    const { registry, backend } = fixture({
+      idleTimeoutMs: 50,
+      admission,
+      runtimeFetch: poll,
+    });
+    const bot = registry.create({
+      name: "Admission",
+      persona: "Wait for dispatch.",
+      model: { provider: "offline", model: "offline" },
+    });
+    await registry.activate(bot.id);
+    const lead = admission.claim({
+      botId: "default",
+      sessionId: "lead",
+      runId: "lead",
+      kind: "foreground",
+    });
+    if (!lead.accepted) throw new Error("Lead admission failed.");
+    const queued = admission.acquire({
+      botId: bot.id,
+      sessionId: "session",
+      runId: "work",
+      kind: "foreground",
+    });
+    await vi.advanceTimersByTimeAsync(75);
+    expect(backend.stop).not.toHaveBeenCalled();
+    admission.release({
+      botId: "default",
+      runId: "lead",
+      leaseId: lead.leaseId,
+    });
+    const active = await queued;
+    if (!active.accepted) throw new Error("Named admission failed.");
+    await vi.advanceTimersByTimeAsync(75);
+    expect(backend.stop).not.toHaveBeenCalled();
+    expect(poll).not.toHaveBeenCalled();
+    admission.release({
+      botId: bot.id,
+      runId: "work",
+      leaseId: active.leaseId,
+    });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(backend.stop).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("invalidates stale idle checks on fresh activity, rejects uncertain checks and cleans up on stop", async () => {
+  vi.useFakeTimers();
+  try {
+    let finish!: (response: Response) => void;
+    const first = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const poll = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(() => first)
+      .mockResolvedValueOnce(Response.json({ idle: false }))
+      .mockRejectedValueOnce(new Error("poll unavailable"))
+      .mockResolvedValueOnce(Response.json({ idle: true }));
+    const { registry, backend } = fixture({
+      idleTimeoutMs: 50,
+      runtimeFetch: poll,
+    });
+    const bot = registry.create({
+      name: "Polling",
+      persona: "Recover safely.",
+      model: { provider: "offline", model: "offline" },
+    });
+    await registry.activate(bot.id);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(poll).toHaveBeenCalledOnce();
+    expect(poll.mock.calls[0][0]).toBe(
+      "http://127.0.0.1:9/runtime/status?view=idle",
+    );
+    const release = registry.retainNamedActivity(bot.id);
+    expect(poll.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    finish(Response.json({ idle: true }));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(backend.stop).not.toHaveBeenCalled();
+    release();
+    await vi.advanceTimersByTimeAsync(125);
+    expect(backend.stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(25);
+    expect(backend.stop).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("evicts the oldest idle worker at the warm limit and ignores a previous generation's release", async () => {
+  vi.useFakeTimers();
+  try {
+    const { registry, backend } = fixture({
+      idleTimeoutMs: 50,
+      runtimeFetch: async () => Response.json({ idle: true }),
+    });
+    const create = (name: string) =>
+      registry.create({
+        name,
+        persona: "Hold.",
+        model: { provider: "offline", model: "offline" },
+      });
+    const a = create("A");
+    const b = create("B");
+    await registry.activate(a.id);
+    await vi.advanceTimersByTimeAsync(10);
+    await registry.activate(b.id);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(registry.readyBackendFor(a.id)).toBeNull();
+    expect(registry.readyBackendFor(b.id)).toBe(backend);
+    const stale = registry.retainNamedActivity(b.id);
+    const stopping = registry.stop(b.id);
+    expect(registry.readyBackendFor(b.id)).toBeNull();
+    const release = registry.retainNamedActivity(b.id);
+    const next = registry.backendFor(b.id);
+    await stopping;
+    await expect(next).resolves.toBe(backend);
+    stale();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(registry.readyBackendFor(b.id)).toBe(backend);
+    release();
+    await registry.stopAll();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("does not evict an activating worker while every older worker is busy", async () => {
+  vi.useFakeTimers();
+  try {
+    const { registry, backend } = fixture({
+      idleTimeoutMs: 50,
+      runtimeFetch: async () => Response.json({ idle: true }),
+    });
+    const create = (name: string) =>
+      registry.create({
+        name,
+        persona: "Hold.",
+        model: { provider: "offline", model: "offline" },
+      });
+    const a = create("A");
+    const b = create("B");
+    await registry.activate(a.id);
+    const release = registry.retainNamedActivity(a.id);
+    await registry.activate(b.id);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(registry.readyBackendFor(a.id)).toBe(backend);
+    expect(registry.readyBackendFor(b.id)).toBe(backend);
+    release();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(registry.readyBackendFor(b.id)).toBeNull();
+    await registry.stopAll();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

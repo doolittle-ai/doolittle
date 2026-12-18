@@ -124,7 +124,7 @@ function terminalKey(event: IpcMainInvokeEvent, requestId: string): string {
 
 export function registerTerminalIpcHandlers(
   context: TerminalIpcRegistrationContext,
-): void {
+): () => void {
   const {
     backend,
     bots,
@@ -965,11 +965,15 @@ export function registerTerminalIpcHandlers(
         }
         return unconfirmed(false);
       };
+      // The worker’s idle projection sees PTYs even if the renderer disconnects.
+      // Hold a local lease only across activation and creation.
+      const releaseStart = bots.retainNamedActivity(botId);
       currentAttempt.pending = execute();
       try {
         return await currentAttempt.pending;
       } finally {
         currentAttempt.pending = undefined;
+        releaseStart();
       }
     },
   );
@@ -994,9 +998,12 @@ export function registerTerminalIpcHandlers(
         "POST",
         { sessionId: request.sessionId, data: request.data },
       );
-      return validateInteractiveTerminalSession(
+      const session = validateInteractiveTerminalSession(
         isRecord(payload) ? payload.session : undefined,
       );
+      if (session.id !== request.sessionId)
+        throw new Error("The runtime returned a different terminal session.");
+      return session;
     },
   );
   registerHandler(
@@ -1024,9 +1031,12 @@ export function registerTerminalIpcHandlers(
           rows: request.rows,
         },
       );
-      return validateInteractiveTerminalSession(
+      const session = validateInteractiveTerminalSession(
         isRecord(payload) ? payload.session : undefined,
       );
+      if (session.id !== request.sessionId)
+        throw new Error("The runtime returned a different terminal session.");
+      return session;
     },
   );
   registerHandler(
@@ -1047,9 +1057,12 @@ export function registerTerminalIpcHandlers(
         "POST",
         { sessionId },
       );
-      return validateInteractiveTerminalSession(
+      const session = validateInteractiveTerminalSession(
         isRecord(payload) ? payload.session : undefined,
       );
+      if (session.id !== sessionId)
+        throw new Error("The runtime returned a different terminal session.");
+      return session;
     },
   );
   registerHandler(
@@ -1073,6 +1086,8 @@ export function registerTerminalIpcHandlers(
       const session = validateInteractiveTerminalSession(
         isRecord(payload) ? payload.session : undefined,
       );
+      if (session.id !== sessionId)
+        throw new Error("The runtime returned a different terminal session.");
       return session;
     },
   );
@@ -1159,4 +1174,8 @@ export function registerTerminalIpcHandlers(
       }
     },
   );
+  return () => {
+    creationAttempts.clear();
+    terminalOwners.clear();
+  };
 }

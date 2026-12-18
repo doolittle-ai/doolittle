@@ -113,7 +113,7 @@ it("refuses a pretty-printed ACP update before replacing the last readable ledge
 });
 
 for (const copy of ["primary", "backup"]) {
-  it(`recovers a full compact legacy conversation ${copy} without an oversized repair`, async () => {
+  it(`migrates a full compact legacy conversation ${copy} without rewriting the old copy`, async () => {
     const { BotConversationLedger } = await import(
       "../../apps/desktop/src/main/bot-conversation-ledger"
     );
@@ -143,9 +143,15 @@ for (const copy of ["primary", "backup"]) {
     expect(ledger.get("session-0")?.botId).toBe("bot");
     expect(ledger.get("session-24999")?.botId).toBe("bot");
     expect(existsSync(missing)).toBe(false);
-    expect(() => ledger.bind("bot", "new-session")).toThrow(/full/);
-    expect(ledger.get("new-session")).toBeNull();
+    const added = ledger.bind("bot", "new-session");
+    ledger.close();
     expect(readFileSync(source, "utf8")).toBe(raw);
-    expect(new BotConversationLedger(dir).get("session-0")?.botId).toBe("bot");
+    const reopened = new BotConversationLedger(dir);
+    try {
+      expect(reopened.get("session-0")?.botId).toBe("bot");
+      expect(reopened.get("new-session")).toEqual(added);
+    } finally {
+      reopened.close();
+    }
   });
 }

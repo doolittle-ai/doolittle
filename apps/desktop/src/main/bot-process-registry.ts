@@ -64,7 +64,14 @@ export interface BotProcessRegistryOptions {
     runtimeFetch: typeof fetch,
     options: BackendManagerOptions,
   ) => RuntimeEndpoint;
+  /** Quiescent named workers are retired after this much host-observed idle time. */
+  idleTimeoutMs?: number;
+  /** Idle workers are evicted oldest-first beyond this warm fleet bound. */
+  maxWarmNamedBots?: number;
 }
+
+const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60_000;
+const DEFAULT_MAX_WARM_NAMED_BOTS = 1;
 
 export class BotActivationCancelledError extends Error {
   constructor() {
@@ -103,6 +110,16 @@ export class BotProcessRegistry {
   // Grant checks precede runtime creation. Expose their real lifecycle without
   // persisting startup failures or manufacturing a ready backend.
   private readonly activationStates = new Map<string, "starting" | "error">();
+  private readonly activityLeases = new Map<string, Set<symbol>>();
+  private readonly lastActivity = new Map<string, number>();
+  private activitySequence = 0;
+  private readonly idleRetirementTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
+  private readonly retirements = new Map<string, AbortController>();
+  private readonly idleTimeoutMs: number;
+  private readonly maxWarmNamedBots: number;
   private readonly tokenResolver: TokenResolver;
   private readonly subscriptionStatus: SubscriptionStatusReader;
   private readonly invokeClaudeCli: BotProcessRegistryOptions["invokeClaudeCli"];
@@ -165,6 +182,17 @@ export class BotProcessRegistry {
     this.invokeClaudeCli = options.invokeClaudeCli;
     this.runtimeFetch = options.runtimeFetch ?? fetch;
     this.admission = options.admission;
+    this.idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
+    this.maxWarmNamedBots =
+      options.maxWarmNamedBots ?? DEFAULT_MAX_WARM_NAMED_BOTS;
+    if (
+      !Number.isSafeInteger(this.idleTimeoutMs) ||
+      this.idleTimeoutMs > 2_147_483_647 ||
+      this.idleTimeoutMs < 0 ||
+      !Number.isSafeInteger(this.maxWarmNamedBots) ||
+      this.maxWarmNamedBots < 1
+    )
+      throw new Error("Named worker idle retirement limits are invalid.");
     this.usesSharedEngine = !options.createBackend;
     this.createBackend =
       options.createBackend ??
@@ -755,8 +783,7 @@ export class BotProcessRegistry {
 
   bindRun(botId: string, sessionId: string, runId: string): void {
     const owner = this.assertConversationOwner(botId, sessionId);
-    this.conversations.bindRun(owner.botId, sessionId, runId);
-    this.conversations.touch(owner.botId, sessionId);
+    this.conversations.bindRun(owner.botId, sessionId, runId, { touch: true });
   }
 
   assertAcpWorkspace(botId: string, workspacePath: string): string {
@@ -1062,7 +1089,181 @@ export class BotProcessRegistry {
     await Promise.all(Array.from({ length: Math.min(8, bots.length) }, poll));
     for (const [botId, active] of receipts) {
       if (active.size > 0) this.activeRuns.set(botId, active);
-      else this.activeRuns.delete(botId);
+      else if (this.activeRuns.delete(botId) && this.backends.has(botId))
+        this.noteNamedActivity(botId);
+    }
+  }
+
+  /** A release from a stopped worker must never affect its replacement. */
+  retainNamedActivity(botId: string): () => void {
+    const definition = this.get(botId);
+    if (definition.isDefault) return () => undefined;
+    const id = definition.id;
+    const leases = this.activityLeases.get(id) ?? new Set<symbol>();
+    const token = Symbol();
+    leases.add(token);
+    this.activityLeases.set(id, leases);
+    this.clearIdleRetirementTimer(id);
+    return () => {
+      if (
+        !leases.delete(token) ||
+        leases.size ||
+        this.activityLeases.get(id) !== leases
+      )
+        return;
+      this.activityLeases.delete(id);
+      this.noteNamedActivity(id);
+      this.enforceWarmWorkerBound();
+    };
+  }
+
+  private noteNamedActivity(id: string): void {
+    if (this.backends.get(id)?.getState().phase !== "ready") return;
+    this.lastActivity.set(id, ++this.activitySequence);
+    this.scheduleIdleRetirement(id);
+  }
+
+  private clearIdleRetirementTimer(botId: string): void {
+    const timer = this.idleRetirementTimers.get(botId);
+    if (timer) clearTimeout(timer);
+    this.idleRetirementTimers.delete(botId);
+    this.retirements.get(botId)?.abort();
+    this.retirements.delete(botId);
+  }
+
+  private hasBrokerActivity(botId: string): boolean {
+    try {
+      if (
+        this.automations.ledger
+          .list()
+          .some(
+            (fire) =>
+              fire.targetBotId === botId &&
+              !["complete", "cancelled", "error"].includes(fire.status),
+          )
+      )
+        return true;
+    } catch {
+      // A ledger recovery failure is not proof of quiescence.
+      return true;
+    }
+    try {
+      return this.consultations.ledger.activeForBot(botId).length > 0;
+    } catch {
+      return true;
+    }
+  }
+
+  private hasAdmissionActivity(botId: string): boolean {
+    const status = this.admission?.snapshot().bots[botId];
+    return Boolean(status && (status.active > 0 || status.pending > 0));
+  }
+
+  private isQuiescentNamedWorker(botId: string): boolean {
+    const backend = this.backends.get(botId);
+    if (backend?.getState().phase !== "ready") return false;
+    return (
+      (this.activeRuns.get(botId)?.size ?? 0) === 0 &&
+      !this.activityLeases.has(botId) &&
+      !this.fleetStop &&
+      !this.executionStop &&
+      !this.activations.has(botId) &&
+      !this.hasBrokerActivity(botId) &&
+      !this.hasAdmissionActivity(botId) &&
+      !this.stops.has(botId)
+    );
+  }
+
+  private scheduleIdleRetirement(botId: string): void {
+    this.clearIdleRetirementTimer(botId);
+    if (
+      this.idleTimeoutMs === 0 ||
+      this.fleetStop ||
+      this.stops.has(botId) ||
+      this.backends.get(botId)?.getState().phase !== "ready" ||
+      this.activityLeases.has(botId)
+    )
+      return;
+    // Broker work or admission may end without another foreground callback.
+    // Keep a retry scheduled even when they currently block retirement.
+    const timer = setTimeout(() => {
+      if (this.idleRetirementTimers.get(botId) !== timer) return;
+      this.idleRetirementTimers.delete(botId);
+      void this.retireIdleBot(botId);
+    }, this.idleTimeoutMs);
+    timer.unref?.();
+    this.idleRetirementTimers.set(botId, timer);
+  }
+
+  private async retireIdleBot(botId: string): Promise<void> {
+    if (this.retirements.has(botId)) return;
+    const backend = this.backends.get(botId);
+    const url = backend?.getState().url;
+    if (!backend || !url || !this.isQuiescentNamedWorker(botId)) {
+      this.scheduleIdleRetirement(botId);
+      return;
+    }
+    this.clearIdleRetirementTimer(botId);
+    const controller = new AbortController();
+    this.retirements.set(botId, controller);
+    try {
+      // Local counts can lag detached runs, approvals and worker-owned PTYs.
+      // A failed or obsolete poll never authorizes retiring the runtime.
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(5_000),
+      ]);
+      const response = await this.runtimeFetch(
+        `${url}/runtime/status?view=idle`,
+        { signal },
+      );
+      if (!response.ok) return;
+      const payload: unknown = JSON.parse(
+        await readBoundedResponseText(response, 1_024, signal),
+      );
+      if (
+        !payload ||
+        typeof payload !== "object" ||
+        !("idle" in payload) ||
+        payload.idle !== true ||
+        signal.aborted ||
+        this.backends.get(botId) !== backend ||
+        backend.getState().url !== url ||
+        !this.isQuiescentNamedWorker(botId)
+      )
+        return;
+      await this.stop(botId);
+    } catch {
+      // Failed checks retry on the next idle interval.
+    } finally {
+      if (this.retirements.get(botId) === controller) {
+        this.retirements.delete(botId);
+        this.scheduleIdleRetirement(botId);
+      }
+    }
+  }
+
+  private enforceWarmWorkerBound(): void {
+    if (
+      this.backends.size <= this.maxWarmNamedBots ||
+      this.fleetStop ||
+      this.executionStop
+    )
+      return;
+    const idle = [...this.backends.keys()].filter(
+      (id) => !this.retirements.has(id) && this.isQuiescentNamedWorker(id),
+    );
+    let excess = idle.length - this.maxWarmNamedBots;
+    if (excess <= 0) return;
+    idle.sort(
+      (left, right) =>
+        (this.lastActivity.get(left) ?? 0) -
+        (this.lastActivity.get(right) ?? 0),
+    );
+    for (const id of idle) {
+      if (excess <= 0) break;
+      void this.retireIdleBot(id);
+      excess--;
     }
   }
 
@@ -1071,6 +1272,10 @@ export class BotProcessRegistry {
     const active = this.activeRuns.get(bot.id) ?? new Set<string>();
     active.add(runId);
     this.activeRuns.set(bot.id, active);
+    if (!bot.isDefault) {
+      this.lastActivity.set(bot.id, ++this.activitySequence);
+      this.clearIdleRetirementTimer(bot.id);
+    }
   }
 
   endRun(botId: string, runId: string): void {
@@ -1078,6 +1283,10 @@ export class BotProcessRegistry {
     const active = this.activeRuns.get(id);
     active?.delete(runId);
     if (active?.size === 0) this.activeRuns.delete(id);
+    if (this.catalog.get(id)?.isDefault === false) {
+      this.noteNamedActivity(id);
+      this.enforceWarmWorkerBound();
+    }
   }
 
   summary(botId: string): BotSummary {
@@ -1150,6 +1359,9 @@ export class BotProcessRegistry {
     const pending = this.activations.get(id);
     if (pending) return pending;
     if (!definition.isDefault) this.activationStates.set(id, "starting");
+    const releaseActivity = definition.isDefault
+      ? () => undefined
+      : this.retainNamedActivity(id);
     const activation = this.activateRuntime(id)
       .then((summary) => {
         if (generation !== (this.activationGeneration.get(id) ?? 0))
@@ -1174,6 +1386,7 @@ export class BotProcessRegistry {
       .finally(() => {
         if (this.activations.get(id) === activation)
           this.activations.delete(id);
+        releaseActivity();
       });
     this.activations.set(id, activation);
     return activation;
@@ -1271,18 +1484,29 @@ export class BotProcessRegistry {
   async backendFor(botId?: string): Promise<RuntimeEndpoint> {
     const definition = this.get(botId);
     if (definition.isDefault) return this.defaultBackend;
-    if (this.backends.get(definition.id)?.getState().phase !== "ready") {
+    if (
+      this.stops.has(definition.id) ||
+      this.fleetStop ||
+      this.executionStop ||
+      this.backends.get(definition.id)?.getState().phase !== "ready"
+    ) {
       await this.activate(definition.id);
     }
     const backend = this.backends.get(definition.id);
     if (backend?.getState().phase !== "ready")
       throw new Error("The named bot could not become ready.");
+    this.noteNamedActivity(definition.id);
     return backend;
   }
 
   /** Inspect an already-running bot without activating a stopped worker. */
   readyBackendFor(botId?: string): RuntimeEndpoint | null {
     const definition = this.get(botId);
+    if (
+      !definition.isDefault &&
+      (this.fleetStop || this.stops.has(definition.id))
+    )
+      return null;
     const backend = definition.isDefault
       ? this.defaultBackend
       : this.backends.get(definition.id);
@@ -1296,8 +1520,12 @@ export class BotProcessRegistry {
       throw new Error("The lead runtime stays owned by the desktop host.");
     }
     this.invalidateActivation(definition.id);
+    this.clearIdleRetirementTimer(definition.id);
     const pending = this.stops.get(definition.id);
     if (pending) return pending;
+    // Detach the stopping generation now. A request arriving during shutdown
+    // can retain a lease while it waits for the replacement worker.
+    this.activityLeases.delete(definition.id);
     const stopping = this.stopRuntime(definition).finally(() => {
       if (this.stops.get(definition.id) === stopping)
         this.stops.delete(definition.id);
@@ -1320,6 +1548,8 @@ export class BotProcessRegistry {
       // once the backend is gone, even when broker bookkeeping failed.
       this.activations.delete(definition.id);
       this.activeRuns.delete(definition.id);
+      this.lastActivity.delete(definition.id);
+      this.clearIdleRetirementTimer(definition.id);
     }
     return this.summary(definition.id);
   }
@@ -1333,9 +1563,12 @@ export class BotProcessRegistry {
   }
 
   async stopAll(): Promise<void> {
-    for (const bot of this.catalog.list(this.backends).bots)
+    for (const bot of this.catalog.list(this.backends).bots) {
       this.invalidateActivation(bot.id);
+      this.clearIdleRetirementTimer(bot.id);
+    }
     if (this.fleetStop) return this.fleetStop;
+    this.activityLeases.clear();
     const stopping = this.stopAllRuntimes().finally(() => {
       this.activations.clear();
       if (this.fleetStop === stopping) this.fleetStop = null;
@@ -1355,6 +1588,12 @@ export class BotProcessRegistry {
       );
       this.backends.clear();
       this.activeRuns.clear();
+      this.lastActivity.clear();
+      for (const check of this.retirements.values()) check.abort();
+      this.retirements.clear();
+      for (const timer of this.idleRetirementTimers.values())
+        clearTimeout(timer);
+      this.idleRetirementTimers.clear();
     }
   }
 

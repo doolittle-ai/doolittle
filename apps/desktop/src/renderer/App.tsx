@@ -478,22 +478,17 @@ export function App() {
   }, []);
   const [codeEditingLocked, setCodeEditingLocked] = useState(false);
 
-  const [chatSelection, setChatSelection] = useState({
-    sessionId: initialConversation,
-    interactiveSelection: false,
-  });
-  const selectedSession = chatSelection.sessionId;
+  const [selectedSession, setChatSelection] = useState(initialConversation);
   const [nativeSelectionRestored, setNativeSelectionRestored] = useState(
     () => !window.doolittle.ui,
   );
   const chatSelectionRevision = useRef(0);
-  const lastCredentialWarmup = useRef<typeof chatSelection | null>(null);
   const [showGroupList, setShowGroupList] = useState(false);
   const setSelectedSession = useCallback((sessionId: string) => {
     chatSelectionRevision.current++;
     setNativeSelectionRestored(true);
     setShowGroupList(false);
-    setChatSelection({ sessionId, interactiveSelection: true });
+    setChatSelection(sessionId);
   }, []);
   const [selectedBotId, setSelectedBotId] = useState("");
   const [pendingCreatedBot, setPendingCreatedBot] = useState<BotSummary | null>(
@@ -2470,10 +2465,7 @@ export function App() {
             bindSessionBot(target.sessionId, target.botId);
             captureSessionProject(target.sessionId, target.projectId ?? null);
             setSelectedBotId(target.botId);
-            setChatSelection({
-              sessionId: target.sessionId,
-              interactiveSelection: false,
-            });
+            setChatSelection(target.sessionId);
           },
           reveal(target) {
             revealNativeSurface(target);
@@ -2575,35 +2567,6 @@ export function App() {
   );
 
   const navigationView = primaryViewForView(view);
-  const foregroundNamedBotId =
-    nativeSelectionRestored && renderedView === "chat" && !botCreationOpen
-      ? bots.find((bot) => bot.id === selectedSessionOwner && !bot.isDefault)
-          ?.id
-      : undefined;
-  const warmForegroundBot = useEffectEvent(
-    (botId: string, selection: typeof chatSelection) => {
-      if (document.documentElement.dataset.nativeInterfaceVisible === "false")
-        return;
-      const bot = bots.find((entry) => entry.id === botId);
-      if (!bot) return;
-      if (bot.model.provider !== "offline") {
-        // A selection authorizes one warm-up. Remounts and engine restarts
-        // must not retry a credential read made for an earlier selection.
-        if (
-          !selection.interactiveSelection ||
-          lastCredentialWarmup.current === selection
-        )
-          return;
-        lastCredentialWarmup.current = selection;
-      }
-      if (bot.state === "stopped") void activateBot(botId, false);
-    },
-  );
-  useEffect(() => {
-    if (backend.phase === "ready" && foregroundNamedBotId)
-      warmForegroundBot(foregroundNamedBotId, chatSelection);
-    // A catalog refresh after an explicit Stop must not start the bot again.
-  }, [backend.phase, foregroundNamedBotId, chatSelection]);
   const activeSection = navigation.find((section) =>
     section.items.some((item) => item.id === view),
   );

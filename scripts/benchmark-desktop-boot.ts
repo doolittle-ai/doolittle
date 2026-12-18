@@ -13,6 +13,7 @@ const { values, positionals } = parseArgs({
     runs: { type: "string", default: "5" },
     history: { type: "boolean" },
     resources: { type: "boolean" },
+    footprint: { type: "boolean" },
     idle: { type: "boolean" },
     warm: { type: "boolean" },
     profile: { type: "string" },
@@ -40,6 +41,25 @@ if (
   !["darwin", "linux"].includes(process.platform)
 ) {
   throw new Error("--resources needs macOS or Linux ps.");
+}
+
+if (
+  values.footprint &&
+  (process.platform !== "darwin" || !(values.resources || values.idle))
+)
+  throw new Error("--footprint needs --resources or --idle on macOS.");
+
+function physicalMiB(pid: number): number {
+  const summary = execFileSync("vmmap", ["-summary", String(pid)], {
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+  const match = /^Physical footprint:\s+([0-9.]+)([KMG])/m.exec(summary);
+  if (!match) throw new Error("Missing physical memory measurement.");
+  return (
+    Number(match[1]) *
+    (match[2] === "G" ? 1024 : match[2] === "K" ? 1 / 1024 : 1)
+  );
 }
 
 // Use process IDs only. Chromium can share pages, so summed RSS is an
@@ -70,7 +90,19 @@ function sampleTree(root: number | undefined) {
   }
   if (!rssKiB || !Number.isFinite(cpuSeconds))
     throw new Error("Incomplete process tree sample");
-  return { rssKiB, cpuSeconds, processes: family.size };
+  return {
+    rssKiB,
+    cpuSeconds,
+    processes: family.size,
+    ...(values.footprint
+      ? {
+          physicalMiB: [...family].reduce(
+            (sum, pid) => sum + physicalMiB(pid),
+            0,
+          ),
+        }
+      : {}),
+  };
 }
 
 const targets = (positionals.length ? positionals : [undefined]).map(
@@ -134,9 +166,33 @@ for (let round = 0; round < runs; round++) {
                 throw new Error(
                   "Could not browse history before the first agent request.",
                 );
-              return Date.now();
+              const readStatus = (path: string) =>
+                window.doolittle.requestAgent({
+                  requestId: crypto.randomUUID(),
+                  path,
+                  method: "GET",
+                  headers: {},
+                });
+              // Pre-projection builds allow only the full status route.
+              const lean = await readStatus(
+                "/runtime/status?view=workspace",
+              ).catch(() => null);
+              const status =
+                lean?.status === 200
+                  ? lean
+                  : await readStatus("/runtime/status");
+              const body = JSON.parse(status.body);
+              if (status.status !== 200 || !body.provider || !body.model)
+                throw new Error("Incomplete workspace status");
+              return {
+                at: Date.now(),
+                statusBytes: new TextEncoder().encode(status.body).length,
+                inventoryBytes: new TextEncoder().encode(inventory.body).length,
+                workspaceView: status === lean,
+              };
             });
             await delay(1000);
+            const dwellMs = Date.now() - profileRead.at;
             const metrics = sampleTree(app.process().pid);
             console.log(
               JSON.stringify({
@@ -144,7 +200,10 @@ for (let round = 0; round < runs; round++) {
                 run: round + 1,
                 browsing: stage,
                 ...metrics,
-                dwellMs: Date.now() - profileRead,
+                statusBytes: profileRead.statusBytes,
+                inventoryBytes: profileRead.inventoryBytes,
+                workspaceView: profileRead.workspaceView,
+                dwellMs,
               }),
             );
           }

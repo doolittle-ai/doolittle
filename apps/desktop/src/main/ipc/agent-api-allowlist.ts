@@ -209,8 +209,10 @@ export const API_ALLOWLIST: Record<HttpMethod, AllowedApiPath[]> = {
     {
       exact: "/sessions/messages",
       allowAllQueries: false,
-      allowedQueries: ["sessionId", "limit", "offset"],
+      allowedQueries: ["sessionId", "limit", "offset", "throughRunId"],
       validateQuery: (query) =>
+        (!query.has("throughRunId") ||
+          /^[a-zA-Z0-9:_-]{1,128}$/u.test(query.get("throughRunId") ?? "")) &&
         validateTextQuery(query, "sessionId", {
           maxLength: 512,
           required: true,

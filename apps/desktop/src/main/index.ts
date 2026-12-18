@@ -1089,16 +1089,21 @@ const handleDesktopQuit = createDesktopQuitHandler({
     quitting = value;
   },
   afterStopped: async () => {
-    const captureBridge = await browserRenderStartup;
-    await captureBridge?.dispose();
-    tray?.destroy();
-    tray = null;
-    disposeUpdateChecks?.();
-    disposeUpdateChecks = null;
-    disposeUiWorkspace?.();
-    uiInterfaces?.dispose();
-    uiBackend?.dispose();
-    disposeIpc?.();
+    try {
+      const captureBridge = await browserRenderStartup;
+      await captureBridge?.dispose();
+      tray?.destroy();
+      tray = null;
+      disposeUpdateChecks?.();
+      disposeUpdateChecks = null;
+      disposeUiWorkspace?.();
+      uiInterfaces?.dispose();
+      uiBackend?.dispose();
+      disposeIpc?.();
+    } finally {
+      // Only final quit owns the ledger. A failed install can restart workers.
+      bots?.conversations.close();
+    }
   },
   quit: () => app.quit(),
   onStopTimeout: () => {
