@@ -22,7 +22,7 @@
     "./steer": "./src/steer.ts"
   },
   "dependencies": {
-    "@elizaos/core": "workspace:2.0.5",
+    "@elizaos/core": "2.0.5",
     "zod": "^4.6.7"
   },
   "scripts": {

@@ -6,7 +6,7 @@
  * from the main checkout. Workspace links inside (`@doolittle/agent` ->
  * `../../packages/agent`) then resolve to the MAIN checkout's packages, so
  * cross-package imports in worktree verification exercise stale code. Nested
- * workspace installs (`packages/agent/node_modules`, vendor packages) vanish
+ * workspace installs such as `packages/agent/node_modules` vanish
  * entirely, so version-conflicted dependencies resolve to the wrong copy.
  *
  * This script replaces the whole-directory symlink with a real overlaid tree:
@@ -40,7 +40,6 @@ export interface OverlayStats {
   sharedPackages: number;
   mirroredLinks: number;
   copiedFiles: number;
-  vendorPrepared: number;
   warnings: string[];
 }
 
@@ -188,57 +187,6 @@ export function isOverlayDir(nodeModules: string): boolean {
 export interface OverlayOptions {
   /** Replace an existing non-overlay node_modules directory. */
   force?: boolean;
-  /**
-   * Extract digest-verified upstream SDK packages into the worktree when its
-   * vendor tree is unprepared (default true). Vendor bytes are gitignored
-   * generated content, so a fresh worktree ships only package.json stubs and
-   * verbatim vendor links dangle until preparation runs.
-   */
-  prepareVendor?: boolean;
-}
-
-/** Vendor packages whose extracted content has not been generated yet. */
-export function unpreparedVendorPackages(worktreeRoot: string): string[] {
-  const parent = resolve(worktreeRoot, "vendor/elizaos/packages");
-  if (!existsSync(parent)) return [];
-  const missing: string[] = [];
-  for (const entry of readdirSync(parent, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith(".prepare-")) continue;
-    const contents = readdirSync(resolve(parent, entry.name)).filter(
-      (name) => name !== "package.json" && name !== "node_modules",
-    );
-    if (contents.length === 0) missing.push(entry.name);
-  }
-  return missing.sort();
-}
-
-function prepareVendorPackages(
-  worktreeRoot: string,
-  stats: OverlayStats,
-): void {
-  const script = resolve(worktreeRoot, "scripts/prepare-eliza-source.ts");
-  const missing = unpreparedVendorPackages(worktreeRoot);
-  if (missing.length === 0) return;
-  if (!existsSync(script)) {
-    stats.warnings.push(
-      `vendor SDK packages are not extracted in the worktree (${missing.length} missing) and scripts/prepare-eliza-source.ts is unavailable.`,
-    );
-    return;
-  }
-  // The prepare script extracts the tracked, digest-verified upstream
-  // archives; it targets the worktree because its root is script-relative.
-  const result = spawnSync(process.execPath, [script], {
-    cwd: worktreeRoot,
-    stdio: "pipe",
-    encoding: "utf8",
-  });
-  if (result.status !== 0) {
-    stats.warnings.push(
-      `vendor SDK preparation failed: ${(result.stderr || result.stdout || "").trim().split("\n").pop()}`,
-    );
-    return;
-  }
-  stats.vendorPrepared = missing.length;
 }
 
 /**
@@ -265,16 +213,9 @@ export function overlayWorktreeNodeModules(
     sharedPackages: 0,
     mirroredLinks: 0,
     copiedFiles: 0,
-    vendorPrepared: 0,
     warnings: [],
   };
   const context: MirrorContext = { sourceRoot, worktreeRoot, stats };
-
-  // Vendor extraction replaces whole package directories, so it must run
-  // before mirroring; otherwise it would destroy freshly overlaid nested
-  // installs inside vendor packages.
-  if (options.prepareVendor !== false)
-    prepareVendorPackages(worktreeRoot, stats);
 
   const dirs = findNodeModuleDirs(sourceRoot);
   if (!dirs.includes("node_modules")) dirs.unshift("node_modules");
@@ -508,11 +449,7 @@ function main(): void {
   for (const warning of stats.warnings) console.error(`warning: ${warning}`);
   console.log(
     `Overlaid ${stats.directories} node_modules directories into ${worktree}: ` +
-      `${stats.sharedPackages} shared packages, ${stats.mirroredLinks} mirrored links, ${stats.copiedFiles} files` +
-      (stats.vendorPrepared
-        ? `, ${stats.vendorPrepared} vendor SDK packages extracted`
-        : "") +
-      ".",
+      `${stats.sharedPackages} shared packages, ${stats.mirroredLinks} mirrored links, ${stats.copiedFiles} files.`,
   );
   if (stats.warnings.length) process.exitCode = 1;
 }

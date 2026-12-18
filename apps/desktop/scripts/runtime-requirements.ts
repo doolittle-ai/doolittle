@@ -72,7 +72,7 @@ export function runtimePackageForSource(
 type PackageLicenseManifest = RuntimeDependencyInventoryEntry & {
   license?: unknown;
   licenses?: unknown;
-  doolittleSourceBuild?: { repository?: string; commit?: string };
+  gitHead?: string;
 };
 
 const STRONG_COPYLEFT_LICENSE = /(?:^|\b)(?:AGPL|GPL)-/iu;
@@ -180,7 +180,7 @@ function licenseFile(
   directory: string,
   packageKey: string,
   metadataLicense: string | undefined,
-  sourceBuild?: PackageLicenseManifest["doolittleSourceBuild"],
+  gitHead?: string,
 ): { displayName: string; path: string } | undefined {
   const packageIdentity = packageKey.replace("\u0000", "@");
   if (REVIEWED_ELIZAOS_STABLE_LICENSE_PACKAGES.has(packageIdentity)) {
@@ -198,8 +198,9 @@ function licenseFile(
   // This root license was verified byte-for-byte at the pinned source commit.
   if (
     !metadataLicense &&
-    sourceBuild?.repository === "https://github.com/elizaos/eliza" &&
-    sourceBuild.commit === "c094a549fee09f6e06911b8486b9789b536401aa"
+    packageIdentity.startsWith("@elizaos/") &&
+    packageIdentity.endsWith("@2.0.5") &&
+    gitHead === "c094a549fee09f6e06911b8486b9789b536401aa"
   )
     return {
       displayName: "LICENSE (verified upstream source commit)",
@@ -279,7 +280,7 @@ export function runtimeThirdPartyNoticesText(
         source.directory,
         key,
         metadataLicense,
-        manifest.doolittleSourceBuild,
+        manifest.gitHead,
       );
       if (!licenseFileEntry) {
         throw new Error(

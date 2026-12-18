@@ -38,7 +38,7 @@ Use the Node version in [`.node-version`](.node-version) and Nub version in
 [`package.json`](package.json). From the repository root:
 
 ```sh
-nub run deps:install -- --frozen-lockfile --ignore-scripts
+nub install --frozen-lockfile --ignore-scripts
 nub run bootstrap
 nub run desktop:runtime:install
 nub run desktop:dev
@@ -54,7 +54,7 @@ Start with the [developer handbook](docs/README.md).
 - [Development](docs/development.md): CLI and desktop feedback loops.
 - [Testing](docs/testing.md): focused tests, native journeys, and verification boundaries.
 - [Interface](docs/interface.md): UI implementation and interaction conventions.
-- [SDK dependencies](docs/sdk.md): pinned ElizaOS source builds and upgrades.
+- [SDK dependencies](docs/sdk.md): pinned ElizaOS packages and upgrades.
 - [Evaluations](docs/evaluations.md): task suites, reports, and comparisons.
 - [Security](docs/security.md): developer security boundaries and local checks.
 - [Releases](docs/releases.md): packaging, provenance, and release checks.
@@ -81,9 +81,6 @@ sources instead of copying their inventories.
 | Character definitions | [packages/characters](packages/characters/README.md)                |
 | Shared state I/O      | [packages/storage](packages/storage/README.md)                      |
 | Solana compatibility  | [packages/solana-layouts](packages/solana-layouts/README.md)        |
-
-Upstream SDK packages under `vendor/elizaos` are qualified artifacts; use the
-[source-build tools guide](tooling/eliza-source/README.md) when changing them.
 
 Read [Contributing](CONTRIBUTING.md) before changing the workspace, and
 [Security](SECURITY.md) for private vulnerability reporting.

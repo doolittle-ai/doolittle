@@ -54,7 +54,7 @@ nub run audit:production:high
 
 The audit commands query current dependency advisory data. Their exit status is
 specific to the configured threshold; it is not a complete application security
-review. SDK integrity checks compare source archives and installed provenance;
+review. SDK integrity checks verify registry receipts and installed package versions;
 they do not establish the safety of every upstream behavior.
 
 Add regression cases under `tests/boundary/` for permission admission, cross-bot

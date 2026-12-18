@@ -50,7 +50,7 @@ jobs:
             .github/workflows/ci.yml .gitattributes .node-version .npmrc package.json nub.lock
             ':(glob)apps/**/package.json' ':(glob)packages/**/package.json'
             tsconfig.json tsconfig.base.json vitest.config.ts
-            scripts/prepare-eliza-source.ts scripts/eliza-source-policy.ts tooling/eliza-source vendor
+            scripts/check-eliza-sdk-release.ts scripts/eliza-sdk-version-policy.ts
           )
           changed native "${shared[@]}" \
             .env.example .gitignore AGENTS.md LICENSE apps/cli apps/desktop packages \
@@ -78,7 +78,7 @@ jobs:
           cache-dependency-path: nub.lock
 
       - name: Install dependencies
-        run: nub run deps:install -- --frozen-lockfile --ignore-scripts
+        run: nub install --frozen-lockfile --ignore-scripts
 
       - name: Check formatting and lint
         run: nub run lint:check
@@ -122,7 +122,7 @@ jobs:
           bun-version: 1.4.2
 
       - name: Install dependencies
-        run: nub run deps:install -- --frozen-lockfile --ignore-scripts
+        run: nub install --frozen-lockfile --ignore-scripts
 
       - name: Install isolated browser fixture
         run: nubx playwright install --with-deps chromium
@@ -157,7 +157,7 @@ jobs:
           bun-version: 1.4.2
 
       - name: Install dependencies
-        run: nub run deps:install -- --frozen-lockfile --ignore-scripts
+        run: nub install --frozen-lockfile --ignore-scripts
 
       - name: Install Electron runtime
         run: nub run desktop:runtime:install
@@ -198,6 +198,6 @@ jobs:
           node-version-file: .node-version
           cache: false
       - name: Install dependencies
-        run: nub run deps:install -- --frozen-lockfile --ignore-scripts
+        run: nub install --frozen-lockfile --ignore-scripts
       - name: Verify provider process trees and capture budgets on Windows
         run: nub run test:scope tests/boundary/provider-command.test.ts

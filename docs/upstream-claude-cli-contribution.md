@@ -38,17 +38,10 @@ name, but that should be confirmed before opening any upstream PR.
 
 ## Evidence inspected
 
-Doolittle's SDK contract pins stable ElizaOS `2.0.5` in
-`package.json:5-48`. The vendored Anthropic source receipt in
-`vendor/elizaos/source-builds.json:223-234` identifies:
-
-- artifact: `vendor/elizaos/elizaos-plugin-anthropic-2.0.5-c094a549.tgz`
-- upstream commit: `c094a549fee09f6e06911b8486b9789b536401aa`
-- upstream package path: `plugins/plugin-anthropic`
-- recorded SHA-256: `24f189f69c68699ba06010095c5033260175d06a3206fb4dd54b828ebfca6543`
-
-The local archive digest was recomputed with `shasum -a 256` and matched that
-record exactly. The upstream API identifies `c094a549` as the 2.0.5 stable
+At the time of this review the Anthropic package was built from
+`plugins/plugin-anthropic` at `c094a549fee09f6e06911b8486b9789b536401aa`.
+The published dependency and its integrity receipt now live in the lockfile.
+The upstream API identifies `c094a549` as the 2.0.5 stable
 release preparation merge dated 2026-11-11T15:31:53Z.
 
 Live upstream was inspected without installing or executing its lifecycle

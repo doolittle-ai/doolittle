@@ -198,8 +198,7 @@ skills remain in an explicit catalog outside default discovery.
 
 Keep normal SDK persistence and lifecycle ownership upstream. Product state must
 surface corrupt or unreadable data rather than replacing it with fabricated
-empty state. `vendor/elizaos` contains qualified upstream artifacts;
-`tooling/eliza-source` defines how those artifacts are produced. See
+empty state. The frozen lockfile pins the upstream SDK packages. See
 [SDK maintenance](sdk.md), [development](development.md), and [testing](testing.md)
 for the relevant workflows.
 

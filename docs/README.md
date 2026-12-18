@@ -9,7 +9,7 @@ This handbook explains how to build, change, test, and release Doolittle.
 | [Development](development.md)   | CLI and Electron development loops.                                  |
 | [Testing](testing.md)           | Scoped tests, native acceptance, and local checks.                   |
 | [Interface](interface.md)       | Desktop components, state ownership, accessibility, and motion.      |
-| [SDK dependencies](sdk.md)      | Source archives, vendor workspaces, and upstream upgrades.           |
+| [SDK dependencies](sdk.md)      | Package integrity, public exports, and upstream upgrades.           |
 | [Evaluations](evaluations.md)   | Task suites, private evidence, and report comparison.                |
 | [Security](security.md)         | Trust boundaries, secrets, and developer checks.                     |
 | [Releases](releases.md)         | Artifact preparation, provenance, and distribution.                  |

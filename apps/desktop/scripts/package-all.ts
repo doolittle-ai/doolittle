@@ -51,9 +51,7 @@ type DesktopManifest = { version: string };
 type RuntimeManifest = { nativePackages?: string[] };
 
 export const allPlatformInstallArgs = [
-  "run",
-  "deps:install",
-  "--",
+  "install",
   "--frozen-lockfile",
   "--ignore-scripts",
   "--os",

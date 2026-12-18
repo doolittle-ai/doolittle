@@ -2,11 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import ts from "typescript-legacy";
-import {
-  readElizaSourceBuilds,
-  sourceTreeDigest,
-  sourceWorkspaceDirectory,
-} from "./eliza-source-policy";
+import { isOfficialElizaPackage } from "./eliza-sdk-version-policy";
 import {
   readWorkspaces,
   type Workspace,
@@ -96,24 +92,51 @@ function exported(manifest: WorkspaceManifest, specifier: string): boolean {
   });
 }
 
-/** Parse modules without mistaking generated code or quoted examples for imports. */
-export function importedModules(file: string, text: string): string[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const modules = new Set<string>();
+/** Parse each file once. A runtime reference takes precedence over type-only use. */
+export function moduleReferences(file: string, text: string) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
+  const modules = new Map<string, "type" | "runtime">();
+  function add(specifier: string, typeOnly: boolean) {
+    if (!typeOnly || !modules.has(specifier))
+      modules.set(specifier, typeOnly ? "type" : "runtime");
+  }
   function visit(node: ts.Node) {
     if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier)
+    ) {
+      const clause = node.importClause;
+      const bindings = clause?.namedBindings;
+      add(
+        node.moduleSpecifier.text,
+        clause?.isTypeOnly === true ||
+          (!!bindings &&
+            ts.isNamedImports(bindings) &&
+            !clause?.name &&
+            bindings.elements.length > 0 &&
+            bindings.elements.every((element) => element.isTypeOnly)),
+      );
+    } else if (
+      ts.isExportDeclaration(node) &&
       node.moduleSpecifier &&
       ts.isStringLiteral(node.moduleSpecifier)
-    )
-      modules.add(node.moduleSpecifier.text);
-    if (
+    ) {
+      const bindings = node.exportClause;
+      add(
+        node.moduleSpecifier.text,
+        node.isTypeOnly ||
+          (!!bindings &&
+            ts.isNamedExports(bindings) &&
+            bindings.elements.length > 0 &&
+            bindings.elements.every((element) => element.isTypeOnly)),
+      );
+    } else if (
       ts.isImportTypeNode(node) &&
       ts.isLiteralTypeNode(node.argument) &&
       ts.isStringLiteral(node.argument.literal)
     )
-      modules.add(node.argument.literal.text);
-    if (
+      add(node.argument.literal.text, true);
+    else if (
       ts.isCallExpression(node) &&
       (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) &&
@@ -121,47 +144,34 @@ export function importedModules(file: string, text: string): string[] {
       node.arguments[0] &&
       ts.isStringLiteral(node.arguments[0])
     )
-      modules.add(node.arguments[0].text);
+      add(node.arguments[0].text, false);
     ts.forEachChild(node, visit);
   }
   visit(source);
-  return [...modules];
+  return modules;
 }
 
-export function typeOnlyImportedModules(file: string, text: string): string[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const modules = new Set<string>();
-  function visit(node: ts.Node) {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      const clause = ts.isImportDeclaration(node)
-        ? node.importClause
-        : undefined;
-      const exportTypeOnly =
-        ts.isExportDeclaration(node) && node.isTypeOnly === true;
-      const wholeTypeOnly = clause?.isTypeOnly === true || exportTypeOnly;
-      const specifiersOnlyType =
-        clause?.namedBindings &&
-        ts.isNamedImports(clause.namedBindings) &&
-        clause.namedBindings.elements.length > 0 &&
-        clause.namedBindings.elements.every((element) => element.isTypeOnly) &&
-        !clause.name;
-      if (wholeTypeOnly || specifiersOnlyType)
-        modules.add(node.moduleSpecifier.text);
-    }
-    if (
-      ts.isImportTypeNode(node) &&
-      ts.isLiteralTypeNode(node.argument) &&
-      ts.isStringLiteral(node.argument.literal)
-    )
-      modules.add(node.argument.literal.text);
-    ts.forEachChild(node, visit);
-  }
-  visit(source);
-  return [...modules];
+export function importedModules(file: string, text: string): string[] {
+  return [...moduleReferences(file, text).keys()];
+}
+
+/** Resolve ESM and wildcard exports using the importing workspace's install. */
+function resolvesSdkExport(file: string, specifier: string, typeOnly: boolean) {
+  const result = ts.resolveModuleName(
+    specifier,
+    file,
+    {
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      allowJs: true,
+      noDtsResolution: !typeOnly,
+    },
+    ts.sys,
+    undefined,
+    undefined,
+    ts.ModuleKind.ESNext,
+  );
+  return result.resolvedModule !== undefined;
 }
 
 export function typesShadowPackage(name: string): string {
@@ -196,22 +206,10 @@ export function checkMonorepo(root: string): string[] {
         !path.startsWith("..\\")
       );
     });
-  let upstreamSources: ReturnType<typeof readElizaSourceBuilds> | undefined;
   for (const workspace of workspaces) {
     const { manifest, directory } = workspace;
-    if (directory.startsWith("vendor/elizaos/packages/")) {
-      upstreamSources ??= readElizaSourceBuilds(root);
-      const source = upstreamSources[manifest.name];
-      if (
-        !source ||
-        directory !== sourceWorkspaceDirectory(manifest.name) ||
-        sourceTreeDigest(resolve(root, directory)) !== source.treeSha256
-      )
-        failures.push(
-          `${directory}: upstream bytes differ from the qualified source archive.`,
-        );
-      continue;
-    }
+    if (isOfficialElizaPackage(manifest.name))
+      failures.push(`${directory}: reserved SDK namespace ${manifest.name}.`);
     if (!/^(?:apps|packages)\//u.test(directory))
       failures.push(
         `${directory}: workspace belongs under apps/ or packages/.`,
@@ -254,12 +252,9 @@ export function checkMonorepo(root: string): string[] {
     validateExports(manifest.exports);
   }
   failures.push(
-    ...workspaceCycles(
-      workspaces.filter(
-        (workspace) =>
-          !workspace.directory.startsWith("vendor/elizaos/packages/"),
-      ),
-    ).map((cycle) => `Workspace dependency cycle: ${cycle}`),
+    ...workspaceCycles(workspaces).map(
+      (cycle) => `Workspace dependency cycle: ${cycle}`,
+    ),
   );
   const files = [
     ...sourceFiles(resolve(root, "apps")),
@@ -273,8 +268,7 @@ export function checkMonorepo(root: string): string[] {
     const dependencies = workspaceDependencies(manifest);
     const label = relative(root, file);
     const text = readFileSync(file, "utf8");
-    const typeOnlySpecifiers = typeOnlyImportedModules(file, text);
-    for (const specifier of importedModules(file, text)) {
+    for (const [specifier, usage] of moduleReferences(file, text)) {
       if (specifier.startsWith(".")) {
         const target = owner(resolve(dirname(file), specifier));
         if (workspace && target && target !== workspace)
@@ -291,13 +285,18 @@ export function checkMonorepo(root: string): string[] {
         continue;
       }
       const name = packageName(specifier);
-      const typeOnly = typeOnlySpecifiers.includes(specifier);
+      const typeOnly = usage === "type";
       if (
         name !== manifest.name &&
         !Object.hasOwn(dependencies, name) &&
         !(typeOnly && Object.hasOwn(dependencies, typesShadowPackage(name)))
       )
         failures.push(`${label}: undeclared dependency ${name}.`);
+      if (
+        isOfficialElizaPackage(name) &&
+        !resolvesSdkExport(file, specifier, typeOnly)
+      )
+        failures.push(`${label}: missing SDK ${usage} export ${specifier}.`);
       const target = byName.get(name);
       if (target && !exported(target.manifest, specifier))
         failures.push(

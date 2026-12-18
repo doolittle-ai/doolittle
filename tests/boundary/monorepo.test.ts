@@ -57,6 +57,42 @@ describe("monorepo ownership", () => {
     ).toEqual(["@fixture/cli", "@fixture/core", "@fixture/adapter"]);
     expect(checkMonorepo(root)).toEqual([]);
   });
+  it("resolves public SDK exports and rejects a types-only replacement for runtime code", () => {
+    core({ "@elizaos/core": "2.0.5" });
+    write("node_modules/@elizaos/core/package.json", {
+      name: "@elizaos/core",
+      version: "2.0.5",
+      exports: { "./*": { types: "./dist/*.d.ts", import: "./dist/*.js" } },
+    });
+    write(
+      "node_modules/@elizaos/core/dist/chat.d.ts",
+      "export type Chat = string;",
+    );
+    write(
+      "packages/core/src/chat.ts",
+      'export type { Chat } from "@elizaos/core/chat";',
+    );
+    expect(checkMonorepo(root)).toEqual([]);
+    write(
+      "packages/core/src/chat.ts",
+      'import type { Chat } from "@elizaos/core/chat"; import "@elizaos/core/chat";',
+    );
+    expect(checkMonorepo(root).join("\n")).toContain(
+      "missing SDK runtime export @elizaos/core/chat",
+    );
+    write(
+      "node_modules/@elizaos/core/dist/chat.js",
+      "export const chat = true;",
+    );
+    expect(checkMonorepo(root)).toEqual([]);
+  });
+  it("rejects local workspaces in the upstream SDK namespace", () => {
+    write("packages/clone/package.json", {
+      name: "@elizaos/core",
+      type: "module",
+    });
+    expect(checkMonorepo(root).join("\n")).toContain("reserved SDK namespace");
+  });
   it("rejects circular dependencies and libraries depending on applications", () => {
     core({ "@fixture/cli": "workspace:*" });
     const failures = checkMonorepo(root).join("\n");

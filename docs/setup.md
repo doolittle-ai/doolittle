@@ -7,8 +7,8 @@ from its root unless a command explicitly selects a workspace.
 
 Use the Node version in [`.node-version`](../.node-version) and the Nub version
 in the root [`package.json`](../package.json). The source installer can provision
-the repository's Nub toolchain. Git and `tar` are required to materialize the
-checked ElizaOS source archives.
+the repository's Nub toolchain. The frozen lockfile pins the published
+ElizaOS packages and their integrity hashes.
 
 Electron development requires a graphical desktop. Native packaging and
 signing have additional platform requirements described in [releases](releases.md).
@@ -38,13 +38,15 @@ before developing or packaging the desktop app.
 For an existing toolchain, install the exact dependency graph directly:
 
 ```sh
-nub run deps:install -- --frozen-lockfile --ignore-scripts
+nub install --frozen-lockfile --ignore-scripts
 nub run bootstrap
 ```
 
 Bootstrap creates `.env` from `.env.example` when needed and keeps any existing
-configuration. The dependency command verifies the checked SDK archives,
-unpacks their workspaces, and installs the lockfile with lifecycle scripts disabled.
+configuration. The frozen install verifies the published packages against the
+lockfile and disables lifecycle scripts. If upgrading an existing checkout
+leaves stale versions, move the old `node_modules` directories aside, repeat
+the frozen install, and run `nub run check:install`.
 
 Inspect bootstrap prerequisites without applying onboarding changes:
 
@@ -139,5 +141,5 @@ nub run test:scope tests/boundary/project-access.test.ts
 
 Use [testing](testing.md) to select further coverage for the work you are doing.
 Re-run dependency installation after changing manifests or pulling a lockfile
-change. An SDK integrity failure requires checking the source receipts and
-materialized workspaces, rather than editing installed SDK files.
+change. For an SDK integrity failure, check the registry receipts in `nub.lock`
+and verify the installed manifests against the [SDK contract](sdk.md).

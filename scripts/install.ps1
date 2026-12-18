@@ -113,10 +113,6 @@ $env:Path = "$(Split-Path -Parent $Nub);$env:Path"
 
 if (-not $Check) {
   Write-Section "Installing workspace dependencies..."
-  & $Nub scripts/prepare-eliza-source.ts
-  if ($LASTEXITCODE -ne 0) {
-    throw "SDK preparation failed with exit code $LASTEXITCODE."
-  }
   & $Nub install --frozen-lockfile --ignore-scripts
   if ($LASTEXITCODE -ne 0) {
     throw "Dependency installation failed with exit code $LASTEXITCODE."

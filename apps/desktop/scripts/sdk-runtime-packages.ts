@@ -1,5 +1,4 @@
 import {
-  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -14,6 +13,7 @@ import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { nodeFileTrace, resolve as resolveDependency } from "@vercel/nft";
 import { transformSync } from "esbuild";
 import { CODEX_ACP_PACKAGE, codexRuntimeFiles } from "./codex-runtime-files";
+import { createRuntimeFileCopier } from "./deduplicate-runtime";
 import {
   type RuntimeDependencyLicenseSource,
   runtimePackageForSource,
@@ -46,16 +46,20 @@ export async function copySdkRuntimePackages(
   const agentRequire = createRequire(
     resolve(repoRoot, "packages/agent/package.json"),
   );
-  const sdkRoots = new Map<string, string>(
-    SDK_RUNTIME_PACKAGES.map((name) => [
-      name,
-      resolve(
-        repoRoot,
-        "vendor/elizaos/packages",
-        name.slice("@elizaos/".length),
-      ),
-    ]),
-  );
+  const sdkRoots = new Map<string, string>();
+  function sdkPath(name: string): string {
+    const directory = sdkRoots.get(name);
+    if (directory) return resolve(directory, "package.json");
+    const owner = runtimePackageForSource(
+      repoRoot,
+      relative(repoRoot, agentRequire.resolve(name)),
+    );
+    if (owner?.name !== name)
+      throw new Error(`Cannot locate installed SDK package: ${name}`);
+    sdkRoots.set(name, owner.directory);
+    return resolve(owner.directory, "package.json");
+  }
+  for (const name of SDK_RUNTIME_PACKAGES) sdkPath(name);
   for (const specifier of sdkImports) {
     const owner = runtimePackageForSource(
       repoRoot,
@@ -67,21 +71,9 @@ export async function copySdkRuntimePackages(
   }
   const entries = SDK_RUNTIME_PACKAGES.filter(
     (name) => name !== "@elizaos/agent",
-  ).map((name) =>
-    createRequire(
-      resolve(
-        repoRoot,
-        "vendor/elizaos/packages",
-        name.slice("@elizaos/".length),
-        "package.json",
-      ),
-    ).resolve(name),
-  );
+  ).map((name) => createRequire(sdkPath(name)).resolve(name));
   const orchestratorRequire = createRequire(
-    resolve(
-      repoRoot,
-      "vendor/elizaos/packages/plugin-agent-orchestrator/package.json",
-    ),
+    sdkPath("@elizaos/plugin-agent-orchestrator"),
   );
   entries.push(...nativePackages.map((name) => repoRequire.resolve(name)));
   // The adapter forks Codex's published Node launcher, whose native binary is
@@ -95,9 +87,7 @@ export async function copySdkRuntimePackages(
   // The SDK also invokes this published CJS package through createRequire.
   entries.push(orchestratorRequire.resolve("git-workspace-service"));
   // MCP validates untrusted tool schemas in a worker that loads Ajv by path.
-  const mcpRequire = createRequire(
-    resolve(repoRoot, "vendor/elizaos/packages/plugin-mcp/package.json"),
-  );
+  const mcpRequire = createRequire(sdkPath("@elizaos/plugin-mcp"));
   entries.push(mcpRequire.resolve("ajv"), mcpRequire.resolve("ajv/dist/2020"));
   entries.push(...bundleEntries);
   const bundledFiles = new Set(bundleEntries);
@@ -142,18 +132,7 @@ export async function copySdkRuntimePackages(
       const sdk = SDK_RUNTIME_PACKAGES.find(
         (name) => id === name || id.startsWith(`${name}/`),
       );
-      if (sdk)
-        return resolveDependency(
-          id,
-          resolve(
-            repoRoot,
-            "vendor/elizaos/packages",
-            sdk.slice("@elizaos/".length),
-            "package.json",
-          ),
-          job,
-          isCjs,
-        );
+      if (sdk) return resolveDependency(id, sdkPath(sdk), job, isCjs);
       // Analyze external imports against their original first-party owner.
       const owner =
         bundledFiles.has(parent) && !id.startsWith(".")
@@ -228,7 +207,7 @@ export async function copySdkRuntimePackages(
       addAssets(directory);
     }
   }
-  const { files, licenseSources } = copyRuntimeTrace(
+  const { files, licenseSources, shared } = copyRuntimeTrace(
     repoRoot,
     outputDir,
     traced.fileList,
@@ -246,7 +225,7 @@ export async function copySdkRuntimePackages(
     files.add(relative(outputDir, destination));
   }
   console.log(
-    `Copied ${files.size} traced SDK runtime files without source rewrites (${traced.warnings.size} conservative trace diagnostics).`,
+    `Copied ${files.size} traced SDK runtime files without source rewrites, sharing ${shared.sharedBytes} bytes across ${shared.linkedFiles} duplicates (${traced.warnings.size} conservative trace diagnostics).`,
   );
   return {
     files: [...files].sort((a, b) => a.localeCompare(b)),
@@ -264,6 +243,7 @@ export function copyRuntimeTrace(
 ) {
   const base = realpathSync(repoRoot);
   const outputRoot = resolve(base, relative(repoRoot, outputDir));
+  const { copy, stats } = createRuntimeFileCopier(outputRoot);
   function packagedPath(source: string) {
     const path = relative(base, source);
     if (path.startsWith("..") || isAbsolute(path))
@@ -286,9 +266,11 @@ export function copyRuntimeTrace(
       continue;
     }
     const destination = packagedPath(actual);
+    const asset = relative(outputRoot, destination);
+    if (files.has(asset)) continue;
     mkdirSync(dirname(destination), { recursive: true });
-    copyFileSync(actual, destination);
-    files.add(relative(outputRoot, destination));
+    copy(actual, destination);
+    files.add(asset);
     const owner = runtimePackageForSource(base, relative(base, actual));
     if (owner) {
       packages.set(`${owner.name}@${owner.version}`, owner);
@@ -299,7 +281,7 @@ export function copyRuntimeTrace(
       const manifestAsset = relative(outputRoot, packagedManifest);
       if (!files.has(manifestAsset)) {
         mkdirSync(dirname(packagedManifest), { recursive: true });
-        copyFileSync(manifest, packagedManifest);
+        copy(manifest, packagedManifest);
         files.add(manifestAsset);
       }
     }
@@ -318,5 +300,5 @@ export function copyRuntimeTrace(
     );
     files.add(relative(outputRoot, destination));
   }
-  return { files, licenseSources: [...packages.values()] };
+  return { files, licenseSources: [...packages.values()], shared: stats };
 }

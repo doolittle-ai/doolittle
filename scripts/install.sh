@@ -221,7 +221,7 @@ ensure_nub
 
 if [[ "$CHECK_ONLY" -eq 0 ]]; then
   printf "%s\n" "${amber}Installing workspace dependencies…${reset}"
-  "$NUB_COMMAND" scripts/prepare-eliza-source.ts --install --frozen-lockfile --ignore-scripts
+  "$NUB_COMMAND" install --frozen-lockfile --ignore-scripts
   if [[ "$LAUNCH_DESKTOP" -eq 1 || "$PACKAGE_INSTALLER" -eq 1 ]]; then
     printf "%s\n" "${amber}Installing the Electron runtime…${reset}"
     "$NUB_COMMAND" run desktop:runtime:install

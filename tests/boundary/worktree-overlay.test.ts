@@ -76,14 +76,14 @@ function installFiles(base: string) {
   });
   link(base, "node_modules/@registry/local", "../../packages/alpha");
   link(base, "node_modules/.bin/reactool", "../react/bin/tool.js");
-  write(base, "node_modules/dotenv/package.json", {
-    name: "dotenv",
-    version: "17.0.0",
+  write(base, "node_modules/@elizaos/core/package.json", {
+    name: "@elizaos/core",
+    version: "2.0.5",
   });
   // Nested workspace install: a version-conflicted copy plus workspace links.
-  write(base, "packages/beta/node_modules/dotenv/package.json", {
-    name: "dotenv",
-    version: "18.0.0",
+  write(base, "packages/beta/node_modules/@elizaos/core/package.json", {
+    name: "@elizaos/core",
+    version: "2.0.3-beta.7",
   });
   link(base, "packages/beta/node_modules/@doolittle/alpha", "../../../alpha");
 }
@@ -160,10 +160,6 @@ describe("worktree node_modules overlay", () => {
     expect(realpathSync(resolve(scope, "leftpad"))).toBe(
       resolve(main, "node_modules/@registry/leftpad"),
     );
-    // A workspace-style link sharing the scope resolves into the worktree.
-    expect(realpathSync(resolve(scope, "local"))).toBe(
-      resolve(worktree, "packages/alpha"),
-    );
     // A workspace link inside the same scope resolves into the worktree.
     expect(realpathSync(resolve(scope, "local"))).toBe(
       resolve(worktree, "packages/alpha"),
@@ -187,13 +183,13 @@ describe("worktree node_modules overlay", () => {
     const require = createRequire(
       resolve(worktree, "packages/beta/src/index.ts"),
     );
-    const dotenv = require.resolve("dotenv/package.json");
-    expect(dotenv).toBe(
-      `${realpathSync(resolve(nested, "dotenv"))}/package.json`,
+    const nestedSdk = require.resolve("@elizaos/core/package.json");
+    expect(nestedSdk).toBe(
+      realpathSync(resolve(nested, "@elizaos/core/package.json")),
     );
     expect(
-      JSON.parse(readFileSync(dotenv, "utf8")) as { version: string },
-    ).toMatchObject({ version: "18.0.0" });
+      JSON.parse(readFileSync(nestedSdk, "utf8")) as { version: string },
+    ).toMatchObject({ version: "2.0.3-beta.7" });
   });
 
   it("passes its own check and refreshes idempotently", () => {

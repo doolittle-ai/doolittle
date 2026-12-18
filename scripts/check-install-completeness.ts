@@ -3,7 +3,7 @@
  * Verify that every statically imported package is physically present in the
  * install. `check:monorepo` proves imports are DECLARED; this audit proves the
  * local checkout's install actually materialized them — the distinction behind
- * repeated factory-round confusion where overrides entries (`workspace:2.0.5`)
+ * repeated factory-round confusion where overrides entries
  * were mistaken for install edges, and where symlinked or partial worktree
  * node_modules hid nested installs entirely.
  *
@@ -17,11 +17,7 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
 import { dirname, resolve } from "node:path";
-import {
-  importedModules,
-  typeOnlyImportedModules,
-  typesShadowPackage,
-} from "./check-monorepo";
+import { moduleReferences, typesShadowPackage } from "./check-monorepo";
 
 const builtins = new Set(
   builtinModules.flatMap((name) => [name, `node:${name}`]),
@@ -91,8 +87,7 @@ export function findInstallGaps(root: string): InstallGap[] {
   ];
   for (const file of files) {
     const text = readFileSync(file, "utf8");
-    const typeOnlySpecifiers = typeOnlyImportedModules(file, text);
-    for (const specifier of importedModules(file, text)) {
+    for (const [specifier, usage] of moduleReferences(file, text)) {
       if (specifier.startsWith(".") || builtins.has(specifier)) continue;
       if (/^(?:@\/|@plugins\/|@characters\/)/u.test(specifier)) continue;
       const name = packageName(specifier);
@@ -101,7 +96,7 @@ export function findInstallGaps(root: string): InstallGap[] {
       // shadow, matching TypeScript resolution — types-only packages like
       // hast have no runtime artifact to install.
       if (
-        typeOnlySpecifiers.includes(specifier) &&
+        usage === "type" &&
         physicallyReachable(file, typesShadowPackage(name))
       )
         continue;

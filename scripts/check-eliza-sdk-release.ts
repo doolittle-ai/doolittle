@@ -1,254 +1,222 @@
 #!/usr/bin/env nub
 
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { findPackageJSON } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { parse } from "yaml";
 import {
   expectedElizaPackageVersion,
-  officialElizaDependencyVersion,
+  isOfficialElizaPackage,
 } from "./eliza-sdk-version-policy";
-import {
-  readElizaSourceBuilds,
-  type SourceBuild,
-  sourceBuildMatches,
-  sourceTreeDigest,
-  sourceWorkspaceDirectory,
-} from "./eliza-source-policy";
 import { findDoolittleWorkspaceVersionMismatch } from "./workspace-version-policy";
+import { readWorkspaces, type WorkspaceManifest } from "./workspaces";
 
-type PackageJson = {
-  name?: string;
-  version?: string;
+interface Manifest extends WorkspaceManifest {
   elizaSdk?: {
-    channel?: string;
-    sourceBuilds?: string;
-    version?: string;
+    channel: string;
+    commit: string;
+    version: string;
     packageVersions?: Record<string, string>;
   };
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-  optionalDependencies?: Record<string, string>;
-  peerDependencies?: Record<string, string>;
-  overrides?: Record<string, unknown>;
-  exports?: string | Record<string, unknown>;
-  doolittleSourceBuild?: Partial<SourceBuild>;
-};
-
-const ROOT = process.cwd();
-const SKIPPED_DIRECTORIES = new Set([
-  ".git",
-  "coverage",
-  "build",
-  "dist",
-  "node_modules",
-  "release",
-]);
-
-function readPackageJson(path: string): PackageJson {
-  return JSON.parse(readFileSync(path, "utf8")) as PackageJson;
+  overrides?: Record<string, string>;
+  gitHead?: string;
+  main?: string;
 }
 
-function isOfficialElizaPackage(name: string): boolean {
-  // npm/nub parent-scoped override keys use `parent>dependency` syntax and
-  // are policy entries, not Eliza package manifests with an SDK version.
-  return (
-    !name.includes(">") && (name === "elizaos" || name.startsWith("@elizaos/"))
-  );
+const sections = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+] as const;
+type Edges<T> = Partial<Record<(typeof sections)[number], Record<string, T>>>;
+interface Lock {
+  overrides: Record<string, string>;
+  importers: Record<string, Edges<{ specifier: string; version: string }>>;
+  packages: Record<string, { resolution?: { integrity?: string } }>;
+  snapshots: Record<string, Edges<string>>;
 }
 
-function packageJsonPaths(directory: string): string[] {
-  const results: string[] = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.name === "package.json") {
-      results.push(join(directory, entry.name));
-      continue;
-    }
-    if (!entry.isDirectory() || SKIPPED_DIRECTORIES.has(entry.name)) {
-      continue;
-    }
-    results.push(...packageJsonPaths(join(directory, entry.name)));
-  }
-  return results;
-}
-
-const rootPackagePath = join(ROOT, "package.json");
-const rootPackage = readPackageJson(rootPackagePath);
-const sourceBuilds =
-  rootPackage.elizaSdk?.sourceBuilds === "vendor/elizaos/source-builds.json"
-    ? readElizaSourceBuilds(ROOT)
-    : {};
-const expectedVersion = rootPackage.elizaSdk?.version;
-const expectedPackageVersion = (name: string) =>
-  expectedElizaPackageVersion(
-    name,
-    expectedVersion ?? "",
-    rootPackage.elizaSdk?.packageVersions,
-  );
-const productVersion = rootPackage.version;
-const channel = rootPackage.elizaSdk?.channel;
-if (!expectedVersion || (channel !== "beta" && channel !== "stable")) {
-  throw new Error(
-    "package.json must declare elizaSdk.channel=beta or stable and an exact elizaSdk.version.",
-  );
-}
-if (!productVersion) {
-  throw new Error(
-    "package.json must declare a Doolittle product version independently of elizaSdk.version.",
-  );
-}
-
-const packagePaths = [
-  rootPackagePath,
-  ...packageJsonPaths(join(ROOT, "packages")),
-  ...packageJsonPaths(join(ROOT, "apps")),
-];
-const mismatches: string[] = [];
-const externalPackages = new Set<string>();
-const installedPackages = new Map<string, { name: string; owner: string }>();
-for (const [name, source] of Object.entries(sourceBuilds)) {
-  const pin = `workspace:${source.version}`;
-  if (rootPackage.overrides?.[name] !== pin)
-    mismatches.push(`Root source override ${name} must pin ${pin}`);
-  const installed = readPackageJson(
-    join(ROOT, sourceWorkspaceDirectory(name), "package.json"),
-  );
-  if (!sourceBuildMatches(source, installed))
-    mismatches.push(`Upstream SDK workspace ${name} has invalid provenance`);
-  if (
-    sourceTreeDigest(join(ROOT, sourceWorkspaceDirectory(name))) !==
-    source.treeSha256
-  )
-    mismatches.push(
-      `Upstream SDK workspace ${name} differs from its qualified archive; run sdk:source:prepare.`,
-    );
-}
-for (const path of packagePaths) {
-  const manifest = readPackageJson(path);
-  const relativePath = relative(ROOT, path).replaceAll("\\", "/");
-  const workspaceVersionMismatch = findDoolittleWorkspaceVersionMismatch(
-    manifest,
-    productVersion,
-  );
-  if (workspaceVersionMismatch) {
-    mismatches.push(
-      `${relativePath} version=${workspaceVersionMismatch.actual}; expected ${workspaceVersionMismatch.expected}`,
-    );
-  }
-
-  if (
-    manifest.name &&
-    isOfficialElizaPackage(manifest.name) &&
-    path !== rootPackagePath
-  ) {
-    mismatches.push(
-      `${relativePath} claims reserved SDK namespace ${manifest.name}; use the published package.`,
-    );
-  }
-
-  for (const [section, dependencies] of Object.entries({
-    dependencies: manifest.dependencies,
-    devDependencies: manifest.devDependencies,
-    optionalDependencies: manifest.optionalDependencies,
-    overrides: manifest.overrides,
-    peerDependencies: manifest.peerDependencies,
-  })) {
-    for (const [name, version] of Object.entries(dependencies ?? {})) {
-      if (section === "overrides" && version === "-") continue;
-      if (
-        isOfficialElizaPackage(name) &&
-        typeof version === "string" &&
-        version.startsWith("workspace:") &&
-        version !== `workspace:${sourceBuilds[name]?.version}`
-      )
-        mismatches.push(
-          `${relativePath} declares an unqualified SDK workspace ${name}=${version}`,
-        );
-      if (
-        isOfficialElizaPackage(name) &&
-        ["dependencies", "devDependencies", "optionalDependencies"].includes(
-          section,
-        )
-      ) {
-        installedPackages.set(`${path}:${name}`, { name, owner: path });
-      }
-      const declaredVersion = officialElizaDependencyVersion(name, version);
-      if (!declaredVersion) {
-        continue;
-      }
-      externalPackages.add(name);
-      const source = sourceBuilds[name];
-      const qualifiedSourcePin =
-        source &&
-        declaredVersion.startsWith("file:") &&
-        resolve(dirname(path), declaredVersion.slice(5)) ===
-          resolve(ROOT, source.artifact);
-      if (
-        !qualifiedSourcePin &&
-        declaredVersion !== expectedPackageVersion(name)
-      ) {
-        mismatches.push(
-          `${relative(ROOT, path)} ${section}.${name}=${declaredVersion}`,
-        );
-      }
-    }
-  }
-}
-
-for (const { name, owner } of installedPackages.values()) {
-  let manifestPath: string;
+function installedPackage(owner: string, name: string, optional: boolean) {
+  // Several official SDKs do not export package.json. Resolve relative to the
+  // importer, including a worktree overlay or a nested installation.
+  let manifest: string | undefined;
   try {
-    const resolver = createRequire(owner);
-    try {
-      manifestPath = resolver.resolve(`${name}/package.json`);
-    } catch {
-      let directory = dirname(resolver.resolve(name));
-      while (
-        !existsSync(join(directory, "package.json")) ||
-        readPackageJson(join(directory, "package.json")).name !== name
-      ) {
-        const parent = dirname(directory);
-        if (parent === directory)
-          throw new Error(`Package root missing: ${name}`);
-        directory = parent;
-      }
-      manifestPath = join(directory, "package.json");
-    }
-  } catch {
-    mismatches.push(
-      `${relative(ROOT, owner)} cannot resolve installed ${name}`,
-    );
-    continue;
+    manifest = findPackageJSON(name, owner);
+  } catch (error) {
+    if (
+      optional &&
+      (error as NodeJS.ErrnoException).code === "ERR_MODULE_NOT_FOUND"
+    )
+      return;
+    throw error;
   }
-  const installed = readPackageJson(manifestPath);
-  const installedVersion = installed.version;
-  const source = sourceBuilds[name];
+  if (!manifest)
+    throw new Error(`Cannot resolve installed ${name} from ${owner}`);
+  const path = realpathSync(manifest);
   if (
-    source &&
-    realpathSync(dirname(manifestPath)) !==
-      realpathSync(join(ROOT, sourceWorkspaceDirectory(name)))
+    !path.replaceAll("\\", "/").endsWith(`/node_modules/${name}/package.json`)
   )
-    mismatches.push(`${name} resolves outside its verified upstream workspace`);
-  if (source && !sourceBuildMatches(source, installed)) {
-    mismatches.push(
-      `node_modules/${name} source provenance differs from its qualified archive`,
-    );
-  }
-  if (installedVersion !== expectedPackageVersion(name)) {
-    mismatches.push(
-      `node_modules/${name}=${installedVersion ?? "unknown"} (installed)`,
-    );
-  }
+    throw new Error(`${name} resolves outside a registry install: ${path}`);
+  return path;
 }
 
-if (mismatches.length > 0) {
-  throw new Error(
-    [
-      `ElizaOS SDK release skew detected; expected ${expectedVersion}:`,
-      ...mismatches.map((mismatch) => `- ${mismatch}`),
-    ].join("\n"),
-  );
+export function checkElizaSdkRelease(root: string) {
+  const path = resolve(root, "package.json");
+  const manifest: Manifest = JSON.parse(readFileSync(path, "utf8"));
+  const sdk = manifest.elizaSdk;
+  if (!manifest.version) throw new Error("Missing Doolittle product version.");
+  if (
+    !sdk ||
+    !["beta", "stable"].includes(sdk.channel) ||
+    !/^[a-f0-9]{40}$/u.test(sdk.commit)
+  )
+    throw new Error(
+      "Declare elizaSdk.channel, an exact version and the full upstream commit.",
+    );
+  const { commit } = sdk;
+  const baseline = expectedElizaPackageVersion("baseline", sdk.version);
+  const expected = (name: string) =>
+    expectedElizaPackageVersion(name, baseline, sdk.packageVersions);
+  const lock: Lock = parse(readFileSync(join(root, "nub.lock"), "utf8"));
+  const errors = new Set<string>();
+  const checked = new Set<string>();
+  const registry = new Set<string>();
+
+  function checkPin(name: string) {
+    const pin = expected(name);
+    if (manifest.overrides?.[name] !== pin || lock.overrides[name] !== pin)
+      errors.add(`Root and locked overrides must pin ${name} to ${pin}`);
+    return pin;
+  }
+
+  for (const name of Object.keys(sdk.packageVersions ?? {})) {
+    if (!isOfficialElizaPackage(name))
+      errors.add(`Invalid SDK exception: ${name}`);
+    checkPin(name);
+  }
+
+  // Nub verifies archive bytes during installation. Require a SHA-512 receipt
+  // for every SDK package and reject URL, directory and git substitutions.
+  for (const [id, entry] of Object.entries(lock.packages)) {
+    const at = id.lastIndexOf("@");
+    const name = id.slice(0, at);
+    if (!isOfficialElizaPackage(name)) continue;
+    const resolution = entry.resolution;
+    if (
+      id !== `${name}@${checkPin(name)}` ||
+      !resolution ||
+      Object.keys(resolution).length !== 1 ||
+      !/^sha512-[A-Za-z0-9+/]{86}==$/u.test(resolution.integrity ?? "")
+    )
+      errors.add(
+        `${id} requires the pinned registry version and SHA-512 integrity`,
+      );
+    registry.add(name);
+  }
+
+  function checkEdge(owner: string, name: string, version: string | undefined) {
+    const pin = checkPin(name);
+    // Peer contexts are part of snapshot identity, following the exact version.
+    if (
+      version?.split("(", 1)[0] !== pin ||
+      !registry.has(name) ||
+      !Object.hasOwn(lock.snapshots, `${name}@${version}`)
+    )
+      errors.add(
+        `${owner} must resolve ${name}@${pin} through a locked registry snapshot`,
+      );
+  }
+
+  for (const [id, snapshot] of Object.entries(lock.snapshots)) {
+    for (const section of sections)
+      for (const [name, version] of Object.entries(snapshot[section] ?? {}))
+        if (isOfficialElizaPackage(name)) checkEdge(id, name, version);
+  }
+
+  // Resolve each edge from its actual consumer. Hoisting can hide a second
+  // copy underneath an SDK package even when all workspace imports look right.
+  function checkInstalled(
+    owner: string,
+    name: string,
+    version: string,
+    optional = false,
+  ) {
+    const file = installedPackage(owner, name, optional);
+    if (!file || checked.has(file)) return;
+    checked.add(file);
+    const pin = expected(name);
+    const installed: Manifest = JSON.parse(readFileSync(file, "utf8"));
+    if (installed.name !== name || installed.version !== pin)
+      errors.add(`${file} must contain ${name}@${pin}`);
+    if (pin === baseline && installed.gitHead !== commit)
+      errors.add(`${name}@${pin} gitHead differs from elizaSdk.commit`);
+    if (installed.main && !existsSync(resolve(dirname(file), installed.main)))
+      errors.add(
+        `${name}@${pin} missing installed entry point ${installed.main}`,
+      );
+    const snapshot = lock.snapshots[`${name}@${version}`];
+    if (!snapshot) return;
+    for (const section of ["dependencies", "optionalDependencies"] as const)
+      for (const [child, childVersion] of Object.entries(
+        snapshot[section] ?? {},
+      ))
+        if (isOfficialElizaPackage(child))
+          checkInstalled(
+            file,
+            child,
+            childVersion,
+            section === "optionalDependencies",
+          );
+  }
+
+  for (const workspace of [
+    { directory: ".", path, manifest },
+    ...readWorkspaces(root),
+  ]) {
+    const { directory, path: owner } = workspace;
+    const pkg: Manifest = workspace.manifest;
+    const mismatch = findDoolittleWorkspaceVersionMismatch(
+      pkg,
+      manifest.version,
+    );
+    if (mismatch)
+      errors.add(
+        `${directory} version=${mismatch.actual}; expected ${mismatch.expected}`,
+      );
+    if (isOfficialElizaPackage(pkg.name))
+      errors.add(`${directory} claims reserved SDK namespace ${pkg.name}`);
+
+    for (const section of [
+      ...sections,
+      "peerDependencies",
+      "overrides",
+    ] as const) {
+      for (const [key, version] of Object.entries(pkg[section] ?? {})) {
+        const scoped = section === "overrides" && key.includes(">");
+        if (scoped && version === "-") continue;
+        const name = scoped ? key.slice(key.lastIndexOf(">") + 1) : key;
+        if (!isOfficialElizaPackage(name)) continue;
+        const pin = checkPin(name);
+        if (version !== pin)
+          errors.add(`${directory} ${section}.${key} must pin ${pin}`);
+        if (section === "overrides" || section === "peerDependencies") continue;
+        const edge = lock.importers[directory]?.[section]?.[name];
+        if (edge?.specifier !== pin)
+          errors.add(
+            `${directory} lockfile specifier for ${name} must be ${pin}`,
+          );
+        checkEdge(directory, name, edge?.version);
+        if (edge) checkInstalled(owner, name, edge.version);
+      }
+    }
+  }
+
+  if (!checked.size) errors.add("No installed SDK dependencies verified.");
+  if (errors.size)
+    throw new Error(
+      `ElizaOS SDK release skew detected:\n- ${[...errors].join("\n- ")}`,
+    );
+  return `ElizaOS SDK verified: ${registry.size} locked registry packages, ${checked.size} verified installs, ${sdk.channel}@${baseline} plus explicit package versions.`;
 }
 
-console.log(
-  `ElizaOS SDK verified: ${externalPackages.size} official packages with ${channel}@${expectedVersion} and explicit package exceptions; no local SDK compatibility packages.`,
-);
+if (import.meta.main) console.log(checkElizaSdkRelease(process.cwd()));

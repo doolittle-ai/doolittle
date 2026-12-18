@@ -77,6 +77,5 @@
         "@elizaos/skills"
       ]
     }
-  },
-  "ignoreWorkspaces": ["vendor/elizaos/packages/*"]
+  }
 }

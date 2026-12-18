@@ -1,36 +1,19 @@
 # SDK maintenance
 
-The [root `elizaSdk` contract](../package.json) records the selected ElizaOS source
-baseline and explicit published-package exceptions. Treat that manifest, the
-lockfile, and the source receipts as authoritative; avoid repeating pinned
-versions in guides.
-
-## Source and published packages
-
-`vendor/elizaos` contains qualified source-build archives and
-[source receipts](../vendor/elizaos/source-builds.json). The
-[source configuration](../tooling/eliza-source/source.json) pins the upstream
-commit, selected packages, and tool versions. The isolated build manifest and
-lockfile live beside it under `tooling/eliza-source`.
-
-Normal installation verifies and materializes the archives into upstream
-workspaces before resolving dependencies:
+The [root `elizaSdk` contract](../package.json) records the upstream release,
+its commit and any package-specific exceptions. Nub installs the published
+packages directly. Commit manifest and lockfile changes together.
 
 ```sh
-nub run deps:install -- --frozen-lockfile --ignore-scripts
+nub install --frozen-lockfile --ignore-scripts
 ```
 
-This consumes checked artifacts without fetching upstream Git or rebuilding the
-SDK. To materialize source workspaces alone, run:
-
-```sh
-nub run sdk:source:prepare
-```
-
-Keep both `vendor` and `tooling`: the first is the installation input, and the
-second defines how it was produced. Unpacked implementation is generated;
-tracked workspace manifests, archive hashes, tree hashes, and receipts establish
-its provenance. Do not edit SDK implementation under `vendor` or `node_modules`.
+The client does not use the UI package's native iOS runtime or the general
+agent's optional coding-tools plugin. The root overrides omit those two
+dependency edges. Doolittle registers coding actions through the orchestrator
+and its own execution policy. Revisit these exclusions before enabling a new
+platform or the generic remote coding runner. Keep Nub’s restriction on
+exotic subdependencies enabled.
 
 Published packages can move independently when their public exports work with
 the selected source baseline. Record each exception explicitly in `elizaSdk`
@@ -54,12 +37,10 @@ Upgrade the wallet graph together when adopting the rebuilt 3.x API.
 ## Qualifying an upgrade
 
 1. Inspect the candidate's public exports and the Doolittle consumers that need them.
-2. Update the pinned source configuration or explicit published-package exception.
-3. For a source change, run `nub run sdk:source:build` deliberately. It fetches
-   upstream into `var/`, uses upstream build scripts, and produces archives and receipts.
-4. Materialize the resulting archives, update workspace dependencies and overrides,
-   and refresh the lockfile through the existing installation flow.
-5. Run the integrity and boundary checks, then tests for the changed consumers.
+2. Update the release commit, dependency pins, overrides and exceptions.
+3. Refresh the lockfile with `nub install --no-frozen-lockfile --ignore-scripts`.
+4. Verify a clean frozen install. Check package integrity, the actual imported
+   exports and the relevant worker and packaged desktop journeys.
 
 ```sh
 nub run check:eliza-sdk
@@ -67,17 +48,6 @@ nub run check:monorepo
 nub run check:plugin-boundaries
 nub run typecheck
 ```
-
-The builder uses an isolated home and explicit environment, rejects upstream
-implementation edits, removes development metadata from packed artifacts, and
-records the build inputs. Preserve these checks when extending the package set.
-Keep Nub's exotic-subdependency restriction enabled.
-
-`nub run sdk:source:build -- --verify` performs a strict archive-byte comparison.
-Some upstream CommonJS output embeds temporary build paths, so verified
-provenance does not imply that every archive is reproducible byte for byte.
-Doolittle qualifies the Node ESM entrypoints it actually runs. See the
-[source-build implementation notes](../tooling/eliza-source/README.md) for details.
 
 ## Runtime and packaging boundaries
 
@@ -105,5 +75,5 @@ TanStack Query owning scoped request caching. Avoid changing upstream
 implementation to make the aggregate UI package fit the client.
 
 Use [testing](testing.md) for scope selection and [releases](releases.md) for the
-complete artifact checks. Typechecking or archive integrity alone does not prove
+complete artifact checks. Typechecking or lockfile integrity alone does not prove
 that a model, connector, worker, or packaged desktop journey works.

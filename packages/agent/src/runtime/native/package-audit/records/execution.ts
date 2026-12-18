@@ -57,7 +57,7 @@ export const NATIVE_EXECUTION_PACKAGE_AUDIT_RECORDS: NativePackageAuditRecord[] 
       latestTagVersion: "2.0.5",
       betaTagVersion: "2.0.3-beta.7",
       compatibility: "aligned",
-      note: "The official orchestrator provides native delegation through the source build.",
+      note: "The official orchestrator provides native delegation through its published package.",
     },
     {
       packageName: "@doolittle/plugin-planning",

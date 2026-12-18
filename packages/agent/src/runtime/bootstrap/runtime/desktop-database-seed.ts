@@ -58,7 +58,7 @@ export function desktopPgliteRuntimeDigest(manifestPath: string): string {
     }
   }
 
-  // The manifests attest versions and the SQL package's pinned source build.
+  // The manifests attest versions and the SQL package's upstream revision.
   return createHash("sha256")
     .update(readRegularFileSync(manifests[0], 256 * 1024))
     .update("\n")

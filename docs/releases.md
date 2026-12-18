@@ -12,7 +12,7 @@ and published-package exceptions; SDK versions need not match the product versio
 Update manifests and the lockfile together, then install the frozen graph:
 
 ```sh
-nub run deps:install -- --frozen-lockfile --ignore-scripts
+nub install --frozen-lockfile --ignore-scripts
 nub run desktop:runtime:install
 nubx playwright install chromium
 ```

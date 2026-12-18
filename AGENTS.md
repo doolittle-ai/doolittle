@@ -23,8 +23,8 @@ behavioral — never a log or memory dump.
   (chat-turn, services, providers), API and gateway. `packages/plugins/*` — Doolittle provider bridges and `doolittle-plugin` source.
   `packages/{acp,contracts,characters,skills}` — supporting workspaces.
 - Runtime: prefer the newest usable ElizaOS packages. The root `elizaSdk`
-  contract records the pinned upstream source baseline and explicit published
-  package exceptions. Verify source archive receipts and exports when upgrading;
+  contract records the pinned upstream commit and explicit package
+  exceptions. Verify registry receipts and exports when upgrading;
   do not hold usable releases back to keep every package on one train.
 
 ## Developer loop

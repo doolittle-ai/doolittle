@@ -36,7 +36,7 @@ jobs:
           cache-dependency-path: nub.lock
 
       - name: Install dependencies
-        run: nub run deps:install -- --frozen-lockfile --ignore-scripts
+        run: nub install --frozen-lockfile --ignore-scripts
 
       - name: Require zero production dependency advisories
         run: nub run check:runtime-advisory-policy
@@ -79,7 +79,7 @@ jobs:
           node-version-file: .node-version
 
       - name: Install dependencies
-        run: nub run deps:install -- --frozen-lockfile --ignore-scripts
+        run: nub install --frozen-lockfile --ignore-scripts
 
       - name: Download all native release artifacts
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4

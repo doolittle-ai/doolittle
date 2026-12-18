@@ -86,12 +86,10 @@ function bundledPackageLicenseSources(
 function thirdPartyRuntimeLicenseSources(
   sources: readonly RuntimeDependencyLicenseSource[],
 ): RuntimeDependencyLicenseSource[] {
-  return sources.filter(
-    (source) =>
-      relative(repoRoot, source.directory).startsWith("node_modules/") ||
-      relative(repoRoot, source.directory).startsWith(
-        "vendor/elizaos/packages/",
-      ),
+  return sources.filter((source) =>
+    relative(repoRoot, source.directory)
+      .split(/[\\/]/u)
+      .includes("node_modules"),
   );
 }
 
