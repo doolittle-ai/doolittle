@@ -41,15 +41,19 @@ export function installSessionActivitySchema(db: SessionDatabase): void {
     CREATE INDEX idx_session_message_activity_recency
       ON session_message_activity (ended_at DESC, session_id);
 
-    CREATE INDEX idx_messages_global_created_at ON messages (created_at DESC);
+  `);
+  installSessionActivityTriggers(db);
+}
 
-    CREATE TRIGGER project_session_activity_on_insert AFTER INSERT ON messages
+export function installSessionActivityTriggers(db: SessionDatabase): void {
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS project_session_activity_on_insert AFTER INSERT ON messages
     BEGIN ${addActivity} END;
 
-    CREATE TRIGGER project_session_activity_on_delete AFTER DELETE ON messages
+    CREATE TRIGGER IF NOT EXISTS project_session_activity_on_delete AFTER DELETE ON messages
     BEGIN ${removeActivity} END;
 
-    CREATE TRIGGER project_session_activity_on_move
+    CREATE TRIGGER IF NOT EXISTS project_session_activity_on_move
     AFTER UPDATE OF session_id, created_at ON messages
     WHEN OLD.session_id IS NOT NEW.session_id OR OLD.created_at IS NOT NEW.created_at
     BEGIN ${removeActivity} ${addActivity} END;

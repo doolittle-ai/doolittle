@@ -1,9 +1,17 @@
-import { installSessionActivitySchema } from "./activity-schema";
+import {
+  installSessionActivitySchema,
+  installSessionActivityTriggers,
+} from "./activity-schema";
 import type { SessionDatabase } from "./database";
 import { installTranscriptCheckpointSchema } from "./messages/checkpoint";
+import {
+  installMessageIndexes,
+  installTranscriptSearchSchema,
+  migrateTranscriptSearchStorage,
+} from "./messages/fts-schema";
 
 // Older Doolittle profiles left the SQLite user version at zero.
-const SESSION_SCHEMA_VERSION = 2;
+const SESSION_SCHEMA_VERSION = 3;
 
 function readVersion(db: SessionDatabase): number {
   return (db.query("PRAGMA user_version").get() as { user_version: number })
@@ -12,8 +20,20 @@ function readVersion(db: SessionDatabase): number {
 
 export function migrateSessionDatabase(db: SessionDatabase): void {
   if (readVersion(db) >= SESSION_SCHEMA_VERSION) return;
-  db.exec("BEGIN IMMEDIATE");
+
+  const foreignKeys = db.query("PRAGMA foreign_keys").get() as
+    | { foreign_keys: number }
+    | undefined;
+  const restoreForeignKeys = foreignKeys?.foreign_keys === 1;
+  // Rebuilding the messages table must not run implicit parent-table deletes
+  // while message_origins still references it. SQLite only honors this pragma
+  // outside a transaction; the rebuild itself remains fully transactional.
+  if (restoreForeignKeys) db.exec("PRAGMA foreign_keys = OFF");
+
+  let transactionOpen = false;
   try {
+    db.exec("BEGIN IMMEDIATE");
+    transactionOpen = true;
     // Another connection may have finished the upgrade before we got the lock.
     const version = readVersion(db);
     if (version < SESSION_SCHEMA_VERSION) {
@@ -21,20 +41,26 @@ export function migrateSessionDatabase(db: SessionDatabase): void {
         installSessionSchema(db);
         installSessionActivitySchema(db);
       }
+      migrateTranscriptSearchStorage(db);
+      installSessionActivityTriggers(db);
       installTranscriptCheckpointSchema(db);
       db.exec(`PRAGMA user_version = ${SESSION_SCHEMA_VERSION}`);
     }
     db.exec("COMMIT");
+    transactionOpen = false;
   } catch (error) {
-    db.exec("ROLLBACK");
+    if (transactionOpen) db.exec("ROLLBACK");
     throw error;
+  } finally {
+    if (restoreForeignKeys) db.exec("PRAGMA foreign_keys = ON");
   }
 }
 
 function installSessionSchema(db: SessionDatabase): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS messages (
-      id TEXT PRIMARY KEY,
+      rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
       session_id TEXT NOT NULL,
       room_id TEXT NOT NULL,
       entity_id TEXT NOT NULL,
@@ -42,15 +68,6 @@ function installSessionSchema(db: SessionDatabase): void {
       text TEXT NOT NULL,
       attachments_json TEXT,
       created_at TEXT NOT NULL
-    );
-
-    CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
-      session_id,
-      room_id,
-      entity_id,
-      role,
-      text,
-      created_at
     );
 
     CREATE TABLE IF NOT EXISTS session_metadata (
@@ -137,15 +154,6 @@ function installSessionSchema(db: SessionDatabase): void {
     CREATE INDEX IF NOT EXISTS idx_session_projects_project_id
       ON session_projects (project_id, updated_at DESC);
 
-    CREATE INDEX IF NOT EXISTS idx_messages_session_created_at
-      ON messages (session_id, created_at DESC);
-
-    CREATE INDEX IF NOT EXISTS idx_messages_session_role_created_at
-      ON messages (session_id, role, created_at DESC);
-
-    CREATE INDEX IF NOT EXISTS idx_messages_room_created_at
-      ON messages (room_id, created_at DESC);
-
     CREATE INDEX IF NOT EXISTS idx_session_lineage_parent
       ON session_lineage (parent_session_id, created_at DESC);
 
@@ -159,6 +167,8 @@ function installSessionSchema(db: SessionDatabase): void {
       ON session_imports (source_application, source_session_id, imported_at DESC);
 
   `);
+  installMessageIndexes(db);
+  installTranscriptSearchSchema(db);
 
   const messageColumns = db
     .query("PRAGMA table_info(messages)")

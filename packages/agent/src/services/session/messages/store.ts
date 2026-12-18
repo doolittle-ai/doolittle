@@ -70,7 +70,6 @@ export class SessionRunBoundaryUnavailableError extends Error {
 
 export class SessionMessageStore {
   private insertMessageStatement?: SessionStatement;
-  private insertSearchStatement?: SessionStatement;
   private recentMessagesStatement?: SessionStatement;
 
   constructor(
@@ -107,13 +106,6 @@ export class SessionMessageStore {
         .query(
           `DELETE FROM message_origins WHERE message_id IN (
             SELECT id FROM messages WHERE session_id = ?1
-          )`,
-        )
-        .run(sessionId);
-      this.db
-        .query(
-          `DELETE FROM messages_fts WHERE rowid IN (
-            SELECT rowid FROM messages WHERE session_id = ?1
           )`,
         )
         .run(sessionId);
@@ -251,19 +243,6 @@ export class SessionMessageStore {
       message.createdAt,
     );
     if (insert.changes === 0) return false;
-
-    this.insertSearchStatement ??= this.db.query(`
-      INSERT INTO messages_fts (rowid, session_id, room_id, entity_id, role, text, created_at)
-      VALUES (last_insert_rowid(), ?1, ?2, ?3, ?4, ?5, ?6)
-    `);
-    this.insertSearchStatement.run(
-      message.sessionId,
-      message.roomId,
-      message.entityId,
-      message.role,
-      message.text,
-      message.createdAt,
-    );
 
     return true;
   }
@@ -638,27 +617,6 @@ export class SessionMessageStore {
           serializeAttachments(copy.attachments),
           copy.createdAt,
         );
-      const row = this.db
-        .query("SELECT rowid FROM messages WHERE id = ?1")
-        .get(copy.id) as { rowid: number };
-      this.db
-        .query(
-          `
-            INSERT INTO messages_fts (
-              rowid, session_id, room_id, entity_id, role, text, created_at
-            )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-          `,
-        )
-        .run(
-          row.rowid,
-          copy.sessionId,
-          copy.roomId,
-          copy.entityId,
-          copy.role,
-          copy.text,
-          copy.createdAt,
-        );
       this.db
         .query(
           `
@@ -753,9 +711,6 @@ export class SessionMessageStore {
             SELECT id FROM messages WHERE rowid IN (${placeholders})
           )`,
         )
-        .run(...rowIds);
-      this.db
-        .query(`DELETE FROM messages_fts WHERE rowid IN (${placeholders})`)
         .run(...rowIds);
       this.db
         .query(`DELETE FROM messages WHERE rowid IN (${placeholders})`)

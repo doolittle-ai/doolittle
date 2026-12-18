@@ -102,13 +102,13 @@ export function searchLegacyMessages(
 ): ProjectedSearchHit[] {
   const statement = db.query(`
     SELECT messages.id AS messageId, messages.room_id AS roomId,
-      messages_fts.session_id AS sessionId, messages_fts.created_at AS createdAt,
-      messages_fts.role, messages_fts.text, project.project_id AS projectId
+      messages.session_id AS sessionId, messages.created_at AS createdAt,
+      messages.role, messages.text, project.project_id AS projectId
     FROM messages_fts
     JOIN messages ON messages_fts.rowid = messages.rowid
-    LEFT JOIN session_projects project ON project.session_id = messages_fts.session_id
+    LEFT JOIN session_projects project ON project.session_id = messages.session_id
     WHERE messages_fts MATCH ?1 AND (?3 IS NULL OR project.project_id = ?3)
-      AND messages_fts.session_id NOT IN (SELECT value FROM json_each(?4))
+      AND messages.session_id NOT IN (SELECT value FROM json_each(?4))
     ORDER BY rank LIMIT ?2
   `);
   const params = [limit, projectId ?? null, JSON.stringify(coveredSessions)];
