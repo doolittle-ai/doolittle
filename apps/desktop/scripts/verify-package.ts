@@ -18,7 +18,11 @@ import {
 } from "@doolittle/agent/runtime/bootstrap/runtime/desktop-database-seed";
 import { readRegularFileSync } from "@doolittle/storage";
 import { extractFile, listPackage } from "@electron/asar";
-import { CODEX_ACP_PACKAGE, codexRuntimeFiles } from "./codex-runtime-files";
+import {
+  CODEX_ACP_PACKAGE,
+  codexRuntimeFiles,
+  codexRuntimeLauncherFiles,
+} from "./codex-runtime-files";
 import { assertOptionalDependencyEntry } from "./dependency-key";
 import {
   DESKTOP_ARTIFACT_FILES,
@@ -44,6 +48,7 @@ type RuntimeManifest = {
   assets: string[];
   bundles?: Array<{ file: string; sha256: string }>;
   bundledPackages: RuntimeDependencyInventoryEntry[];
+  codexNativeBundled?: boolean;
   tracedPackages?: RuntimeDependencyInventoryEntry[];
   entry: string;
   nativeEntryPackages: string[];
@@ -420,10 +425,9 @@ function inventoryIsStable(
 }
 
 function sameStringSet(left: string[], right: string[]): boolean {
-  return (
-    left.length === right.length &&
-    [...left].sort().every((entry, index) => entry === [...right].sort()[index])
-  );
+  if (left.length !== right.length) return false;
+  const sorted = [...right].sort();
+  return [...left].sort().every((entry, index) => entry === sorted[index]);
 }
 
 /** Validates the portable runtime inventory without invoking package managers. */
@@ -478,6 +482,25 @@ export function validateRuntimeManifest(value: unknown): RuntimeManifest {
     throw new Error(
       "Packaged runtime manifest has an invalid asset inventory.",
     );
+  }
+  if (
+    manifest.codexNativeBundled !== undefined &&
+    typeof manifest.codexNativeBundled !== "boolean"
+  ) {
+    throw new Error(
+      "Packaged runtime manifest has an invalid Codex native mode.",
+    );
+  }
+  if (manifest.codexNativeBundled === false) {
+    const nativePayload = manifest.assets.find((asset) =>
+      /(^|\/)node_modules\/@openai\/codex-[^/]+\/vendor\//u.test(
+        asset.replaceAll("\\", "/"),
+      ),
+    );
+    if (nativePayload)
+      throw new Error(
+        `On-demand desktop runtime contains a bundled Codex native payload: ${nativePayload}`,
+      );
   }
   const pgliteSeed = validateDesktopPgliteSeedReceipt(manifest.pgliteSeed);
   if (pgliteSeed && !manifest.assets.includes(pgliteSeed.file)) {
@@ -674,11 +697,18 @@ export function verifyPackagedNativeRuntime(
   for (const packageName of runtimeManifest.nativeEntryPackages) {
     if (packageName === CODEX_ACP_PACKAGE) {
       // Loading the bin module would spawn an adapter while auditing. Resolve
-      // the executable chain and reject dependencies resolved from outside.
-      const { adapter, launcher, executable } =
-        codexRuntimeFiles(runtimeRequire);
+      // the entry chain and reject dependencies resolved from outside. The
+      // default artifact intentionally carries only the small JS launcher;
+      // full offline bundles opt into the platform executable explicitly.
       const root = realpathSync(runtimeBin);
-      for (const path of [adapter, launcher, executable]) {
+      const entries =
+        runtimeManifest.codexNativeBundled === false
+          ? codexRuntimeLauncherFiles(runtimeRequire)
+          : codexRuntimeFiles(runtimeRequire);
+      const paths = [entries.adapter, entries.launcher];
+      if ("executable" in entries && typeof entries.executable === "string")
+        paths.push(entries.executable);
+      for (const path of paths) {
         const file = relative(root, realpathSync(path));
         if (!runtimeManifest.assets.includes(file))
           throw new Error(

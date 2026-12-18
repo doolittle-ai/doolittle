@@ -20,7 +20,10 @@ import {
 } from "@doolittle/agent/runtime/bootstrap/runtime/desktop-database-seed";
 import { readRegularFileSync } from "@doolittle/storage";
 import { build, type Metafile } from "esbuild";
-import { CODEX_ACP_PACKAGE } from "./codex-runtime-files";
+import {
+  bundleCodexNativeRequested,
+  CODEX_ACP_PACKAGE,
+} from "./codex-runtime-files";
 import {
   assertDesktopDistributionLicensePolicy,
   discoverDynamicCommonJsPackages,
@@ -130,6 +133,9 @@ const runtimeBuild = await build({
   },
   outdir: outputDir,
   entryNames: "[name]",
+  // Dynamic imports can have dotted stems such as index.min. Keep the
+  // portable manifest restricted to simple basenames.
+  chunkNames: "chunk-[hash]",
   outExtension: { ".js": ".mjs" },
   bundle: true,
   splitting: true,
@@ -337,6 +343,7 @@ writeFileSync(
         a.localeCompare(b),
       ),
       pgliteSeed,
+      codexNativeBundled: bundleCodexNativeRequested(),
       bundles: bundles.map(({ file, sha256 }) => ({ file, sha256 })),
       tracedPackages: tracedSdk.packages,
       nativeEntryPackages: [...nativeExternalPackages].sort(),

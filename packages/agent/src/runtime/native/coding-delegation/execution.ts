@@ -82,6 +82,12 @@ export function delegationFailureMessage(
     return "Codex rejected the selected model because the coding adapter runs an older Codex version. Update Doolittle's Codex ACP adapter (or your custom ACP command), then retry. The selected model and account were not changed.";
   if (/model.{0,100}not supported|not supported.{0,100}model/i.test(reason))
     return "Codex cannot use the selected model with this account. Choose a model exposed by the installed Codex CLI in the conversation's model menu, then retry. Doolittle did not switch models or accounts automatically.";
+  if (
+    /pinned Codex native|Codex native CLI is unsupported|another Codex native install/i.test(
+      reason,
+    )
+  )
+    return "Codex could not install or verify the pinned coding worker. Retry online or use a desktop build with the native worker included. Ordinary Codex chat remains available.";
   if (reason.includes("CODING_MODEL_CONFIGURATION_INVALID"))
     return "The Codex coding adapter configuration is invalid. Check the custom CODEX_CONFIG JSON and model settings, then retry. No model or account was substituted.";
   if (reason.includes("CODING_APPROVAL_POLICY_UNSUPPORTED"))

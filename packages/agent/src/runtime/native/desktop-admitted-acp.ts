@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
@@ -26,6 +27,7 @@ import {
   resolveConversationWorkspace,
 } from "../workspace-scope";
 import {
+  bundledCodexAcpAdapterPath,
   bundledCodexAcpCommand,
   bundledCodexAcpEnv,
 } from "./coding-delegation/model";
@@ -119,6 +121,11 @@ function admittedSdkSpawn(options: SpawnOptions): SpawnOptions {
 /** The SDK retains ACP session/process authority; the desktop host owns slots. */
 export class DesktopAdmittedAcpService extends AcpService {
   private pendingAdmissions?: Set<PendingAdmission>;
+  private readonly nativeLaunch = new AsyncLocalStorage<{
+    signal?: AbortSignal;
+    download: boolean;
+    executable?: string;
+  }>();
 
   private abortPending(
     predicate: (pending: PendingAdmission) => boolean,
@@ -304,8 +311,17 @@ export class DesktopAdmittedAcpService extends AcpService {
     // records readable without letting commands reopen or mutate them.
     const requireSession = Reflect.get(this, "requireSession");
     const createNativeClient = Reflect.get(this, "createNativeClient");
+    const attach = Reflect.get(
+      this,
+      "attachNativeClientWithManagedCodexFallback",
+    );
+    const bundledCodex = (session: SessionInfo) =>
+      session.agentType === "codex" &&
+      runtime.getSetting("ELIZA_CODEX_ACP_COMMAND") ===
+        bundledCodexAcpCommand();
     if (
       typeof requireSession !== "function" ||
+      typeof attach !== "function" ||
       typeof createNativeClient !== "function"
     )
       throw new Error("Native ACP session hooks are unavailable.");
@@ -322,16 +338,43 @@ export class DesktopAdmittedAcpService extends AcpService {
           );
         return session;
       },
+      // This SDK boundary follows execution admission, workspace checks and
+      // subscription preflight. Reused live sessions never reach it.
+      attachNativeClientWithManagedCodexFallback: async (options: {
+        session: SessionInfo;
+      }) => {
+        if (!bundledCodex(options.session))
+          return Reflect.apply(attach, this, [options]);
+        const launch = this.nativeLaunch.getStore();
+        const signal = launch?.signal ?? getScopedTurnAbortSignal(runtime);
+        signal?.throwIfAborted();
+        const { ensureCodexNativeCli } = await import(
+          "./coding-delegation/codex-native"
+        );
+        const { executable } = await ensureCodexNativeCli({
+          adapterPath: bundledCodexAcpAdapterPath(),
+          stateDir,
+          signal,
+          allowDownload: launch?.download === true,
+        });
+        signal?.throwIfAborted();
+        return this.nativeLaunch.run(
+          { signal, download: false, executable },
+          () => Reflect.apply(attach, this, [options]),
+        );
+      },
       createNativeClient: (
         session: SessionInfo,
         options: { env?: Record<string, string>; model?: string },
       ) => {
-        if (
-          session.agentType !== "codex" ||
-          runtime.getSetting("ELIZA_CODEX_ACP_COMMAND") !==
-            bundledCodexAcpCommand()
-        )
+        if (!bundledCodex(session))
           return Reflect.apply(createNativeClient, this, [session, options]);
+        const launch = this.nativeLaunch.getStore();
+        launch?.signal?.throwIfAborted();
+        if (!launch?.executable)
+          throw new Error(
+            "The pinned Codex native executable was not prepared.",
+          );
 
         // SDK launch and reattach share this path. Use Codex's sandbox and
         // deny edits/exec requested through the SDK's host tool callbacks.
@@ -348,6 +391,7 @@ export class DesktopAdmittedAcpService extends AcpService {
           reasoningEffort: typeof effort === "string" ? effort : undefined,
           approvalPreset,
           env: options.env,
+          codexPath: launch.executable,
         });
         return runWithAdditionalTurnRuntimeSettings(
           runtime,
@@ -383,8 +427,20 @@ export class DesktopAdmittedAcpService extends AcpService {
       ? await this.admittedLease(parentRunId, undefined, options.workdir)
       : null;
     try {
+      const signal =
+        operation?.signal ?? getScopedTurnAbortSignal(this.runtime);
+      signal?.throwIfAborted();
       operation?.start();
-      const result = await super.spawnSession(options);
+      const result = await this.nativeLaunch.run(
+        {
+          signal,
+          // SDK recovery can re-enter spawnSession. Only a new, explicitly
+          // selected Codex delegation may fetch a missing native payload.
+          download:
+            options.agentType === "codex" && !options.metadata?.reattachedFrom,
+        },
+        () => super.spawnSession(options),
+      );
       if (operation?.signal.aborted) {
         try {
           await super.stopSession(result.sessionId);
@@ -419,7 +475,10 @@ export class DesktopAdmittedAcpService extends AcpService {
     );
     try {
       operation.start();
-      const result = await super.sendPrompt(sessionId, text, options);
+      const result = await this.nativeLaunch.run(
+        { signal: operation.signal, download: false },
+        () => super.sendPrompt(sessionId, text, options),
+      );
       operation.signal.throwIfAborted();
       return result;
     } finally {
@@ -441,7 +500,10 @@ export class DesktopAdmittedAcpService extends AcpService {
     );
     try {
       operation.start();
-      const result = await super.reattachSession(sessionId);
+      const result = await this.nativeLaunch.run(
+        { signal: operation.signal, download: false },
+        () => super.reattachSession(sessionId),
+      );
       operation.signal.throwIfAborted();
       return result;
     } finally {

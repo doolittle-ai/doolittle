@@ -56,6 +56,9 @@ it("keeps bundled Codex MCP sign-in out of the system keychain", () => {
 
   expect(env.CODEX_HOME).toBe("/linked/codex");
   expect(env.CODEX_PATH).toBe("");
+  expect(
+    bundledCodexAcpEnv({ env, codexPath: "/managed/pinned/codex" }).CODEX_PATH,
+  ).toBe("/managed/pinned/codex");
   expect(env.INITIAL_AGENT_MODE).toBe("read-only");
   expect(JSON.parse(env.CODEX_CONFIG ?? "{}")).toEqual({
     mcp_oauth_credentials_store: "file",

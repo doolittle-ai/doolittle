@@ -3,6 +3,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -20,7 +21,10 @@ import {
   isInstalledPackageManifestPath,
   packageNamesFromAsarEntries,
 } from "../../apps/desktop/scripts/package-composition";
-import { verifyPackagedNativeRuntime } from "../../apps/desktop/scripts/verify-package";
+import {
+  validateRuntimeManifest,
+  verifyPackagedNativeRuntime,
+} from "../../apps/desktop/scripts/verify-package";
 
 it("resolves the Codex adapter's own native executable without running an entrypoint", () => {
   const root = mkdtempSync(join(tmpdir(), "doolittle-codex-runtime-"));
@@ -116,6 +120,30 @@ it("fails package verification when a deferred runtime bundle is changed or miss
     );
     const asar = join(root, "app.asar");
     expect(verifyPackagedNativeRuntime(asar)).toEqual([]);
+    const manifest = JSON.parse(
+      readFileSync(join(bin, "runtime-manifest.json"), "utf8"),
+    );
+    for (const separator of ["/", "\\"]) {
+      const payload =
+        "node_modules/@openai/codex-darwin-arm64/vendor/target/bin/codex".replaceAll(
+          "/",
+          separator,
+        );
+      expect(() =>
+        validateRuntimeManifest({
+          ...manifest,
+          assets: [payload],
+          codexNativeBundled: false,
+        }),
+      ).toThrow("bundled Codex native payload");
+      expect(() =>
+        validateRuntimeManifest({
+          ...manifest,
+          assets: [payload],
+          codexNativeBundled: true,
+        }),
+      ).not.toThrow();
+    }
     const chunk = join(bin, bundlePaths[0]);
     writeFileSync(chunk, "/* changed */\n");
     expect(() => verifyPackagedNativeRuntime(asar)).toThrow(

@@ -12,7 +12,12 @@ import { createRequire } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { nodeFileTrace, resolve as resolveDependency } from "@vercel/nft";
 import { transformSync } from "esbuild";
-import { CODEX_ACP_PACKAGE, codexRuntimeFiles } from "./codex-runtime-files";
+import {
+  bundleCodexNativeRequested,
+  CODEX_ACP_PACKAGE,
+  codexRuntimeFiles,
+  codexRuntimeLauncherFiles,
+} from "./codex-runtime-files";
 import { createRuntimeFileCopier } from "./deduplicate-runtime";
 import {
   type RuntimeDependencyLicenseSource,
@@ -76,12 +81,15 @@ export async function copySdkRuntimePackages(
     sdkPath("@elizaos/plugin-agent-orchestrator"),
   );
   entries.push(...nativePackages.map((name) => repoRequire.resolve(name)));
-  // The adapter forks Codex's published Node launcher, whose native binary is
-  // loaded by platform-specific package name rather than a static import.
-  const codex = nativePackages.includes(CODEX_ACP_PACKAGE)
-    ? codexRuntimeFiles(repoRequire)
-    : undefined;
-  if (codex) entries.push(codex.launcher);
+  // Keep the published launcher. The host installs the native component
+  // at first delegation unless an offline distribution includes it.
+  const includesCodex = nativePackages.includes(CODEX_ACP_PACKAGE);
+  const codex =
+    includesCodex && bundleCodexNativeRequested()
+      ? codexRuntimeFiles(repoRequire)
+      : undefined;
+  if (includesCodex)
+    entries.push((codex ?? codexRuntimeLauncherFiles(repoRequire)).launcher);
   // This import lives inside the SDK-generated Bun worker, beyond static JS tracing.
   entries.push(orchestratorRequire.resolve("smthrs"));
   // The SDK also invokes this published CJS package through createRequire.
