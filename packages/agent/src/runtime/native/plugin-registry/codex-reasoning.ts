@@ -5,7 +5,10 @@ import type { GenerateTextParams, IAgentRuntime, Plugin } from "@elizaos/core";
 import type { CodexAuth, CodexBackend } from "@elizaos/plugin-codex-cli";
 import type { CodexGenerateParams } from "@elizaos/plugin-codex-cli/src/codex-backend";
 import { CodexResponsesBackend } from "./codex-responses-backend";
-import type { CodexModelCallMetric } from "./eval-model-metrics";
+import type {
+  CodexModelCallMetric,
+  CodexTransportMetric,
+} from "./eval-model-metrics";
 
 export const CODEX_REASONING_EFFORTS = [
   "none",
@@ -32,12 +35,14 @@ type CodexBackendOptions = {
   userAgent?: string;
   originator?: string;
   jitterMaxMs?: number;
+  maxConcurrentRequests?: number;
   fetchImpl?: typeof fetch;
   loadAuth?: (path: string) => Promise<CodexAuth>;
   refreshAuth?: (currentAuth: CodexAuth, path: string) => Promise<CodexAuth>;
 };
 
 type CodexGenerateResult = {
+  transport?: CodexTransportMetric;
   text: string;
   toolCalls: unknown[];
   finishReason?: string;
@@ -65,8 +70,19 @@ function modelCallMetric(
   result?: CodexGenerateResult,
 ): CodexModelCallMetric {
   const usage = result?.usage;
+  const transport = result?.transport;
   return {
     provider: "codex",
+    ...(transport
+      ? {
+          transport: {
+            queueMs: transport.queueMs,
+            requestBodyBytes: transport.requestBodyBytes,
+            responseHeadersMs: transport.responseHeadersMs,
+            requests: transport.requests,
+          },
+        }
+      : {}),
     completed,
     providerDurationMs: Math.max(0, Math.round(performance.now() - startedAt)),
     firstTextMs:
@@ -158,6 +174,7 @@ export function createCodexReasoningBackend(
       config.jitterMaxMs ??
       (Number.isFinite(runtimeJitterMaxMs) ? runtimeJitterMaxMs : undefined),
     fetchImpl: config.fetchImpl,
+    maxConcurrentRequests: config.maxConcurrentRequests,
     reasoningEffort: () => selectedCodexReasoningEffort(runtime),
     loadAuth: config.loadAuth,
     refreshAuth: config.refreshAuth,

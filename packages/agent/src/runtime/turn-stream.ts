@@ -85,8 +85,20 @@ export async function executeAgentTurnWithProgress(
       admissionKind: handlers?.admissionKind,
       admissionLease: handlers?.admissionLease,
       abortSignal: handlers?.abortSignal,
-      onResponseProgress: async ({ chunk, response, phase }) => {
-        const frame = nextResponseTextFrame(responseAccumulator, response) ?? {
+      onResponseProgress: async (update) => {
+        const { chunk, response, phase } = update;
+        const provenance =
+          "deltaProvenance" in update &&
+          update.deltaProvenance === "typed-delta" &&
+          "previousResponse" in update &&
+          typeof update.previousResponse === "string"
+            ? { typedDelta: chunk, previousResponse: update.previousResponse }
+            : undefined;
+        const frame = nextResponseTextFrame(
+          responseAccumulator,
+          response,
+          provenance,
+        ) ?? {
           delta: resolveDelta(responseAccumulator.text, response, chunk),
           full: response,
         };

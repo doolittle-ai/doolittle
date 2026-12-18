@@ -400,7 +400,12 @@ export async function executeProviderMessageTurn(
               // provisional follow-up text before its structured outcome is
               // available. Run and tool progress still
               // streams; post-provider emits the selected final answer once.
-              onStreamChunk: async (chunk: string) => {
+              onStreamChunk: async (
+                chunk: string,
+                messageId?: string,
+                accumulated?: string,
+                streamRevision?: number,
+              ) => {
                 const scopedResults = getScopedTurnActionResults(
                   input.context.runtime,
                 );
@@ -416,7 +421,12 @@ export async function executeProviderMessageTurn(
                 ) {
                   return;
                 }
-                await input.streamState.onStreamChunk(chunk);
+                await input.streamState.onStreamChunk(
+                  chunk,
+                  messageId,
+                  accumulated,
+                  streamRevision,
+                );
               },
               // Keep committed action evidence if a later planner stage fails.
               onSettledActionResult: (result: ActionResult) => {

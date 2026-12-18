@@ -36,6 +36,11 @@ function isInternalCallbackEventType(value: unknown): boolean {
   return typeof value === "string" && INTERNAL_CALLBACK_EVENT_TYPES.has(value);
 }
 
+function hasInvalidVisibleControlCharacter(text: string): boolean {
+  // Preserve normal whitespace and reject the rest of the C0/C1 controls.
+  return /[^\t\n\r\x20-\x7e\u00a0-\u{10ffff}]/u.test(text);
+}
+
 function parseInternalCallbackEnvelope(
   text: string,
 ): Record<string, unknown> | null {
@@ -74,10 +79,21 @@ function isInternalCallbackContent(
   return isInternalCallbackEventType(envelope?.type);
 }
 
+export type ProviderStreamDeltaProvenance = "typed-delta" | "reconciled";
+
 export type ProviderModelResponseProgress = {
   chunk: string;
   response: string;
   phase: "model";
+  /**
+   * `typed-delta` means a trusted upstream structured extractor supplied both
+   * this exact delta and its accumulated text. Consumers may append it without
+   * another whole-prefix comparison. `reconciled` is compatibility output and
+   * must be reconciled against the full response.
+   */
+  deltaProvenance?: ProviderStreamDeltaProvenance;
+  previousResponse?: string;
+  streamRevision?: number;
 };
 
 export type ProviderStreamProgressHandler = (
@@ -95,7 +111,12 @@ export type ProviderStreamState = {
     content: Content,
     actionName?: string,
   ) => Promise<Memory[]>;
-  onStreamChunk: (chunk: string) => Promise<void>;
+  onStreamChunk: (
+    chunk: string,
+    messageId?: string,
+    accumulated?: string,
+    streamRevision?: number,
+  ) => Promise<void>;
   getResponse: () => string;
   setResponse: (nextResponse: string) => void;
 };
@@ -105,6 +126,8 @@ export function createProviderStreamState(
 ): ProviderStreamState {
   let activeStreamSource: ProviderStreamSource = "unset";
   let response = "";
+  let lastStreamRevision: number | undefined;
+  let blockedRevision: number | undefined;
 
   /**
    * The Eliza message service may emit a response-handler acknowledgement
@@ -150,38 +173,82 @@ export function createProviderStreamState(
       appendIncomingText(chunk);
       return [];
     },
-    onStreamChunk: async (chunk: string) => {
+    onStreamChunk: async (
+      chunk: string,
+      _messageId?: string,
+      accumulated?: string,
+      streamRevision?: number,
+    ) => {
       // Check attribution before claiming the source or accumulating text.
       // Whole-chunk JSON parsing cannot identify split evaluator tokens.
       if (isInternalModelStream()) {
         return;
       }
       // The SDK serializes tool calls, tool results, and evaluator updates
-      // through onStreamChunk. They are not assistant prose.
-      const envelope = chunk ? parseInternalCallbackEnvelope(chunk) : null;
+      // through onStreamChunk. They are not assistant prose. Typed structured
+      // extraction emits only approved reply text; raw complete envelopes
+      // remain blocked here for compatibility producers.
+      if (!chunk) return;
+      const typed =
+        typeof accumulated === "string" &&
+        typeof streamRevision === "number" &&
+        Number.isSafeInteger(streamRevision);
+      if (typed && blockedRevision === streamRevision) return;
+      const envelope = parseInternalCallbackEnvelope(chunk);
       if (
-        !chunk ||
-        isInternalCallbackEventType(envelope?.type) ||
-        !claimStreamSource("onStreamChunk")
+        hasInvalidVisibleControlCharacter(chunk) ||
+        isInternalCallbackEventType(envelope?.type)
       ) {
+        // Later snapshots in this revision would reintroduce rejected bytes.
+        if (typed) blockedRevision = streamRevision;
         return;
       }
       const previousResponse = response;
-      appendIncomingText(chunk);
+      const typedDelta =
+        typed &&
+        (lastStreamRevision === streamRevision ||
+          (!response && accumulated === chunk)) &&
+        response.length + chunk.length === accumulated.length;
+      if (
+        !typedDelta &&
+        typeof accumulated === "string" &&
+        (hasInvalidVisibleControlCharacter(accumulated) ||
+          isInternalCallbackEventType(
+            parseInternalCallbackEnvelope(accumulated)?.type,
+          ))
+      ) {
+        if (typed) blockedRevision = streamRevision;
+        return;
+      }
+      if (!claimStreamSource("onStreamChunk")) return;
+      lastStreamRevision = typed ? streamRevision : undefined;
+      // Within an extractor revision, only expose the validated delta. Rescanning
+      // every prior byte here turns long replies into quadratic work. A new
+      // revision or incompatible length reconciles against the full snapshot.
+      if (typedDelta) response += chunk;
+      else if (typeof accumulated === "string") response = accumulated;
+      else appendIncomingText(chunk);
       if (response === previousResponse) {
         return;
       }
-      const emittedChunk = response.startsWith(previousResponse)
-        ? response.slice(previousResponse.length)
-        : response;
+      const emittedChunk = typedDelta
+        ? chunk
+        : response.startsWith(previousResponse)
+          ? response.slice(previousResponse.length)
+          : response;
       await context.onResponseProgress?.({
         chunk: emittedChunk,
         response,
         phase: "model",
+        ...(typedDelta
+          ? { deltaProvenance: "typed-delta" as const, previousResponse }
+          : {}),
+        ...(typeof streamRevision === "number" ? { streamRevision } : {}),
       });
     },
     getResponse: () => response,
     setResponse: (nextResponse: string) => {
+      lastStreamRevision = undefined;
       response = nextResponse;
     },
   };

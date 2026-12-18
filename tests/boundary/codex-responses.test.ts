@@ -410,6 +410,48 @@ it("uses the modern transport for every registered Codex model even without a re
   expect(generate).toHaveBeenCalledTimes(1);
   expect(legacy).not.toHaveBeenCalled();
 });
+it("carries structured streaming provenance fields from the SDK into the backend request", async () => {
+  const { createDoolittleCodexReasoningPlugin } = await import(
+    "../../packages/agent/src/runtime/native/plugin-registry/codex-reasoning"
+  );
+  const generate = vi.fn().mockResolvedValue({
+    text: "structured",
+    toolCalls: [],
+    finishReason: "stop",
+  });
+  const plugin = createDoolittleCodexReasoningPlugin(
+    {
+      name: "codex-cli",
+      description: "Fixture model provider",
+      models: { TEXT_LARGE: vi.fn() },
+    },
+    { createBackend: () => ({ generate }) },
+  );
+  const handler = plugin.models?.TEXT_LARGE;
+  if (!handler) throw new Error("Codex model registration missing");
+  const responseSkeleton = {
+    spans: [{ kind: "free-string", key: "replyText" }],
+  };
+  const result = await handler(
+    { getSetting: () => undefined } as unknown as Parameters<typeof handler>[0],
+    {
+      prompt: "Hello",
+      stream: true,
+      streamStructured: true,
+      responseSkeleton,
+    } as Parameters<typeof handler>[1],
+  );
+  if (typeof result === "string") throw new Error("Expected streaming result");
+  for await (const _chunk of result.textStream) {
+  }
+  expect(generate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      streamStructured: true,
+      responseSkeleton,
+    }),
+  );
+});
+
 it("preserves the SDK's structured tool output messages", async () => {
   const input = await codexResponsesInput([
     {
@@ -447,4 +489,423 @@ it("pins the credential destination at construction and refuses redirects", asyn
     "https://chatgpt.com/",
   );
   expect(options.fetchImpl.mock.calls[0][1]?.redirect).toBe("error");
+});
+
+function sse(events: Array<Record<string, unknown>>): Response {
+  return new Response(
+    events
+      .map(
+        (event) =>
+          `event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`,
+      )
+      .join(""),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+
+function completedEvent(output: unknown[] = []) {
+  return {
+    type: "response.completed",
+    response: {
+      id: "fixture-response",
+      object: "response",
+      status: "completed",
+      output,
+      usage: { input_tokens: 5, output_tokens: 2, total_tokens: 7 },
+    },
+  };
+}
+
+function handleResponseArgumentStream(
+  deltas: string[],
+  output: unknown[] = [],
+): Response {
+  return sse([
+    {
+      type: "response.output_item.added",
+      output_index: 0,
+      item: {
+        id: "item-handle-response",
+        type: "function_call",
+        call_id: "call-handle-response",
+        name: "HANDLE_RESPONSE",
+        arguments: "",
+      },
+    },
+    {
+      type: "response.function_call_arguments.delta",
+      item_id: "other",
+      output_index: 0,
+      delta: "unrelated item",
+    },
+    {
+      type: "response.function_call_arguments.delta",
+      item_id: "item-handle-response",
+      output_index: 1,
+      delta: "unrelated index",
+    },
+    ...deltas.map((delta) => ({
+      type: "response.function_call_arguments.delta",
+      item_id: "item-handle-response",
+      output_index: 0,
+      delta,
+    })),
+    {
+      type: "response.output_item.added",
+      output_index: 1,
+      item: {
+        id: "item-write-file",
+        type: "function_call",
+        call_id: "call-write-file",
+        name: "WRITE_FILE",
+        arguments: "",
+      },
+    },
+    {
+      type: "response.function_call_arguments.delta",
+      item_id: "item-write-file",
+      output_index: 1,
+      delta: '{"path":"private-fixture',
+    },
+    {
+      type: "response.reasoning_text.delta",
+      item_id: "reasoning-item",
+      output_index: 2,
+      delta: "private reasoning fixture",
+    },
+    completedEvent(output),
+  ]);
+}
+
+it("starts independent requests concurrently without applying blind default jitter", async () => {
+  const random = vi.spyOn(Math, "random").mockReturnValue(1);
+  const resolvers: Array<(value: Response) => void> = [];
+  const fetchImpl = vi.fn<typeof fetch>(
+    () =>
+      new Promise<Response>((resolve) => {
+        resolvers.push(resolve);
+      }),
+  );
+  try {
+    const backend = new CodexResponsesBackend({
+      loadAuth: async () => auth,
+      fetchImpl,
+    });
+    const first = backend.generate({ prompt: "first independent request" });
+    const second = backend.generate({ prompt: "second independent request" });
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
+    expect(resolvers).toHaveLength(2);
+    resolvers[0]?.(response());
+    resolvers[1]?.(response());
+    await expect(first).resolves.toMatchObject({ text: "Verified" });
+    await expect(second).resolves.toMatchObject({ text: "Verified" });
+  } finally {
+    random.mockRestore();
+  }
+});
+
+it("keeps explicit jitter configuration cancellable before dispatch", async () => {
+  vi.useFakeTimers();
+  const random = vi.spyOn(Math, "random").mockReturnValue(1);
+  const fetchImpl = vi.fn<typeof fetch>(async () => response());
+  const controller = new AbortController();
+  try {
+    const backend = new CodexResponsesBackend({
+      jitterMaxMs: 25,
+      loadAuth: async () => auth,
+      fetchImpl,
+    });
+    const pending = backend.generate({
+      prompt: "explicitly delayed",
+      abortSignal: controller.signal,
+    });
+    const rejection = expect(pending).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    controller.abort();
+    await rejection;
+    await vi.advanceTimersByTimeAsync(25);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  } finally {
+    random.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+it("shares one in-flight auth refresh across concurrent unauthorized requests", async () => {
+  let calls = 0;
+  const fetchImpl = vi.fn<typeof fetch>(async () => {
+    calls += 1;
+    return calls <= 2
+      ? new Response('{"error":{"message":"expired fixture"}}', {
+          status: 401,
+          headers: { "content-type": "application/json" },
+        })
+      : response();
+  });
+  const refreshAuth = vi.fn(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return {
+      ...auth,
+      tokens: { ...auth.tokens, access_token: "singleflight-fixture" },
+    };
+  });
+  const backend = new CodexResponsesBackend({
+    loadAuth: async () => auth,
+    refreshAuth,
+    fetchImpl,
+  });
+  const [first, second] = await Promise.all([
+    backend.generate({ prompt: "first expired" }),
+    backend.generate({ prompt: "second expired" }),
+  ]);
+  expect(first.text).toBe("Verified");
+  expect(second.text).toBe("Verified");
+  expect(refreshAuth).toHaveBeenCalledTimes(1);
+});
+
+it("reuses a completed refresh for staggered concurrent unauthorized retries", async () => {
+  let oldTokenCalls = 0;
+  const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
+    const authorization = new Headers(init?.headers).get("authorization");
+    if (authorization === "Bearer fixture-token") {
+      oldTokenCalls += 1;
+      if (oldTokenCalls === 2) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return new Response('{"error":{"message":"expired fixture"}}', {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return response();
+  });
+  const refreshAuth = vi.fn(async () => ({
+    ...auth,
+    tokens: { ...auth.tokens, access_token: "cached-refresh-fixture" },
+  }));
+  const backend = new CodexResponsesBackend({
+    loadAuth: async () => auth,
+    refreshAuth,
+    fetchImpl,
+  });
+  await Promise.all([
+    backend.generate({ prompt: "first staggered expired" }),
+    backend.generate({ prompt: "second staggered expired" }),
+  ]);
+  expect(oldTokenCalls).toBe(2);
+  expect(refreshAuth).toHaveBeenCalledTimes(1);
+  await backend.generate({ prompt: "later independent request" });
+  expect(refreshAuth).toHaveBeenCalledTimes(2);
+});
+
+it("propagates cancellation to an in-flight transport request", async () => {
+  let requestSignal: AbortSignal | undefined;
+  const fetchImpl = vi.fn<typeof fetch>(
+    (_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        requestSignal = init?.signal ?? undefined;
+        requestSignal?.addEventListener(
+          "abort",
+          () => reject(new DOMException("fixture aborted", "AbortError")),
+          { once: true },
+        );
+      }),
+  );
+  const controller = new AbortController();
+  const backend = new CodexResponsesBackend({
+    loadAuth: async () => auth,
+    fetchImpl,
+  });
+  const pending = backend.generate({
+    prompt: "cancel in flight",
+    abortSignal: controller.signal,
+  });
+  await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+  const rejection = expect(pending).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  controller.abort();
+  await rejection;
+  expect(requestSignal?.aborted).toBe(true);
+});
+
+it("cancels a queued independent request without dispatching it", async () => {
+  let releaseFirst: ((value: Response) => void) | undefined;
+  const fetchImpl = vi.fn<typeof fetch>(
+    () =>
+      new Promise<Response>((resolve) => {
+        releaseFirst ??= resolve;
+      }),
+  );
+  const backend = new CodexResponsesBackend({
+    maxConcurrentRequests: 1,
+    loadAuth: async () => auth,
+    fetchImpl,
+  });
+  const first = backend.generate({ prompt: "occupies the only slot" });
+  await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+  const controller = new AbortController();
+  const queued = backend.generate({
+    prompt: "cancel while queued",
+    abortSignal: controller.signal,
+  });
+  const rejection = expect(queued).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  controller.abort();
+  await rejection;
+  releaseFirst?.(response());
+  await expect(first).resolves.toMatchObject({ text: "Verified" });
+  expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+it("applies reactive retry-after throttling only after a rate-limit signal", async () => {
+  vi.useFakeTimers();
+  let fetchCount = 0;
+  const fetchImpl = vi.fn<typeof fetch>(async (_url, _init) => {
+    fetchCount += 1;
+    return fetchCount === 1
+      ? new Response('{"error":{"message":"rate limited fixture"}}', {
+          status: 429,
+          headers: {
+            "content-type": "application/json",
+            "retry-after": "0.05",
+          },
+        })
+      : response();
+  });
+  try {
+    const backend = new CodexResponsesBackend({
+      loadAuth: async () => auth,
+      fetchImpl,
+    });
+    await expect(backend.generate({ prompt: "limited" })).rejects.toThrow(
+      "HTTP 429",
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const second = backend.generate({ prompt: "throttled successor" });
+    await vi.advanceTimersByTimeAsync(49);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    await expect(second).resolves.toMatchObject({ text: "Verified" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("streams only typed HANDLE_RESPONSE argument bytes for approved structured envelopes", async () => {
+  const firstDelta = '{"shouldRespond":"RESPOND","replyText":"Hel';
+  const secondDelta = 'lo there","facts":[]}';
+  const fetchImpl = vi.fn<typeof fetch>(async () =>
+    handleResponseArgumentStream(
+      [firstDelta, secondDelta],
+      [
+        {
+          type: "function_call",
+          call_id: "call-handle-response",
+          name: "HANDLE_RESPONSE",
+          arguments: `${firstDelta}${secondDelta}`,
+        },
+      ],
+    ),
+  );
+  const deltas: string[] = [];
+  const backend = new CodexResponsesBackend({
+    loadAuth: async () => auth,
+    fetchImpl,
+  });
+  const result = await backend.generate({
+    prompt: "stream a structured reply",
+    streamStructured: true,
+    responseSkeleton: {
+      spans: [{ kind: "literal" }, { kind: "free-string", key: "replyText" }],
+    },
+    onTextDelta: (delta) => deltas.push(delta),
+  } as Parameters<CodexResponsesBackend["generate"]>[0]);
+  expect(deltas).toEqual([firstDelta, secondDelta]);
+  expect(deltas.join("")).not.toContain("private-fixture");
+  expect(deltas.join("")).not.toContain("private reasoning");
+  expect(result.toolCalls[0]?.name).toBe("HANDLE_RESPONSE");
+});
+
+it("keeps function arguments sealed without the typed structured envelope contract", async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () =>
+    handleResponseArgumentStream(['{"replyText":"hidden"}']),
+  );
+  const deltas: string[] = [];
+  await new CodexResponsesBackend({
+    loadAuth: async () => auth,
+    fetchImpl,
+  }).generate({
+    prompt: "unstructured compatibility call",
+    onTextDelta: (delta) => deltas.push(delta),
+  });
+  expect(deltas).toEqual([]);
+});
+
+it("counts serialized request bytes and retries only for opted-in measurements", async () => {
+  const bodies: string[] = [];
+  const backend = new CodexResponsesBackend({
+    loadAuth: async () => auth,
+    refreshAuth: async () => auth,
+    fetchImpl: vi.fn<typeof fetch>(async (_, init) => {
+      bodies.push(String(init?.body));
+      return bodies.length === 1
+        ? new Response("{}", { status: 401 })
+        : response();
+    }),
+  });
+  try {
+    vi.stubEnv("DOOLITTLE_EVAL_CAPTURE_MODEL_USAGE", "true");
+    const result = await backend.generate({ prompt: "Données privées" });
+    expect(result.transport).toEqual({
+      queueMs: expect.any(Number),
+      responseHeadersMs: expect.any(Number),
+      requests: 2,
+      requestBodyBytes: Buffer.byteLength(bodies.join("")),
+    });
+    vi.stubEnv("DOOLITTLE_EVAL_CAPTURE_MODEL_USAGE", "false");
+    expect(await backend.generate({ prompt: "unmeasured" })).not.toHaveProperty(
+      "transport",
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("isolates overlapping refreshes across account changes", async () => {
+  const accounts = ["first", "second"];
+  const seen = new Set<string>();
+  const backend = new CodexResponsesBackend({
+    loadAuth: async () => ({
+      ...auth,
+      tokens: { ...auth.tokens, account_id: accounts.shift() ?? "" },
+    }),
+    refreshAuth: async (current) => {
+      const id = current.tokens.account_id;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return {
+        ...current,
+        tokens: { ...current.tokens, access_token: `renewed-${id}` },
+      };
+    },
+    fetchImpl: vi.fn<typeof fetch>(async (_, init) => {
+      const headers = new Headers(init?.headers);
+      const id = headers.get("chatgpt-account-id");
+      if (id && headers.get("authorization") === `Bearer renewed-${id}`) {
+        seen.add(id);
+        return response();
+      }
+      return new Response("{}", { status: 401 });
+    }),
+  });
+  await Promise.all([
+    backend.generate({ prompt: "A" }),
+    backend.generate({ prompt: "B" }),
+  ]);
+  expect(seen).toEqual(new Set(["first", "second"]));
 });

@@ -72,9 +72,19 @@ export function createResponseTextAccumulator(
 export function nextResponseTextFrame(
   accumulator: ResponseTextAccumulator,
   nextText: string,
+  provenance?: { typedDelta: string; previousResponse: string },
 ): ResponseTextFrame | undefined {
   if (nextText === accumulator.text) {
     return undefined;
+  }
+
+  if (
+    provenance?.typedDelta &&
+    provenance.previousResponse === accumulator.text &&
+    accumulator.text.length + provenance.typedDelta.length === nextText.length
+  ) {
+    accumulator.text = nextText;
+    return { delta: provenance.typedDelta, full: nextText };
   }
   if (!nextText) {
     accumulator.text = "";

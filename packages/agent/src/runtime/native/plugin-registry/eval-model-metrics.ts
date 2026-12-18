@@ -1,7 +1,15 @@
 import { appendFileSync, chmodSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+export interface CodexTransportMetric {
+  queueMs: number;
+  requestBodyBytes: number;
+  responseHeadersMs: number;
+  requests: number;
+}
+
 export interface CodexModelCallMetric {
+  transport?: CodexTransportMetric;
   provider: "codex";
   completed: boolean;
   providerDurationMs: number;
@@ -12,7 +20,7 @@ export interface CodexModelCallMetric {
 }
 
 /**
- * Persist only provider timing and reported token counts for isolated evals.
+ * Persist only provider timing, byte and token counts for isolated evals.
  * The file is rooted in Doolittle's data directory and never contains prompts,
  * responses, tool arguments, account identifiers, or credentials.
  */
