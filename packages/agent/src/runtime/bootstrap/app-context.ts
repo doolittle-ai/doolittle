@@ -139,6 +139,7 @@ export async function buildAppContext(
     services,
     config,
     workerBot,
+    runtimeSettings.model.provider,
   )
     .then((assembly) => {
       appendBootstrapTrace(
@@ -184,6 +185,7 @@ export async function buildAppContext(
   appendBootstrapTrace("phase:initializeRuntime:done");
 
   try {
+    nativePluginAssembly.bindProviders(runtime);
     return await configureBootstrapContext({
       config,
       services,

@@ -22,6 +22,7 @@ import {
   isProviderAuthenticatedWebhookRequest,
   remoteTerminalMutationTokenError,
 } from "./server/auth";
+import type { DesktopProfile } from "./server/desktop-profile";
 import { dispatchRuntimePluginRoute } from "./server/plugin-routes";
 import {
   assertDeclaredRequestBodyLimit,
@@ -34,7 +35,10 @@ import { createRequestAbortController } from "./server/request-lifecycle";
 import { json, runResponsePostCommit } from "./server/responses";
 import { dispatchRouteHandlers, onDemandRoute } from "./server/router";
 import { runtimeIdentity } from "./server/routes/runtime/identity";
-import { withDirectConversationWorkspace } from "./server/routes/workspace-scope";
+import {
+  hasDesktopControlCapability,
+  withDirectConversationWorkspace,
+} from "./server/routes/workspace-scope";
 import { isWorkerApiRouteAllowed } from "./server/worker-route-policy";
 
 const INTERACTIVE_TERMINAL_MUTATION_PATHS = new Set([
@@ -224,7 +228,7 @@ export async function stopApiServer(): Promise<void> {
 }
 
 export async function startApiServer(
-  context: AppContext,
+  context: AppContext | DesktopProfile,
   security: ApiServerSecurityOptions = {},
 ): Promise<ApiServerAddress> {
   const address = `${context.config.host}:${context.config.port}`;
@@ -244,7 +248,7 @@ export async function startApiServer(
   activeApiServerInfo = owned.address;
   syncResolvedApiPort(process.env, owned.address.port);
   const workerBot = readWorkerBotProfile();
-  if (workerBot) {
+  if (workerBot && "runtime" in context) {
     notifyEngineWorkerReady({
       url: owned.address.url,
       botId: workerBot.id,
@@ -257,13 +261,15 @@ export async function startApiServer(
 
 /** Independent listener ownership; the CLI profile never dispatches plugins. */
 export async function createApiServer(
-  context: AppContext,
+  context: AppContext | DesktopProfile,
   security: ApiServerSecurityOptions & {
     terminalOnly?: boolean;
     shutdownTimeoutMs?: number;
   } = {},
 ): Promise<OwnedApiServer & { server: Server }> {
   const address = `${context.config.host}:${context.config.port}`;
+  // An emergency stop also cancels work waiting for the first SDK activation.
+  let stopGeneration = 0;
   const inFlight = new Set<Promise<void>>();
   const requestControllers = new Set<AbortController>();
   const connections = new Set<Socket>();
@@ -300,6 +306,7 @@ export async function createApiServer(
         );
         requestControllers.add(requestLifecycle.controller);
         try {
+          const admittedGeneration = stopGeneration;
           const requestPath = new URL(incoming.url ?? "/", "http://localhost")
             .pathname;
           assertDeclaredRequestBodyLimit(
@@ -451,43 +458,74 @@ export async function createApiServer(
               body,
             );
             const url = new URL(request.url);
-            // Provider callbacks authenticate using their own signed payload or
-            // verification token. Route them straight to Doolittle's webhook
-            // handlers so a runtime plugin cannot intercept a public endpoint
-            // or observe a synthetic API authorization result.
-            response = security.terminalOnly
-              ? ((await dispatchTerminalRoute(context, request, url, {
-                  captureOutputRequired: true,
-                  expectedTerminalToken: terminalCapability,
-                })) ?? json({ error: "Not found" }, 404))
-              : providerAuthenticatedWebhook
-                ? ((await providerWebhookRoutes(context, request, url)) ??
-                  json({ error: "Not found" }, 404))
-                : INTERACTIVE_TERMINAL_MUTATION_PATHS.has(requestPath) ||
-                    requestPath === INTERACTIVE_TERMINAL_OUTPUT_PATH
-                  ? (
-                      requestPath === INTERACTIVE_TERMINAL_OUTPUT_PATH
+            const stopAll =
+              method === "POST" &&
+              requestPath === "/runtime/executions/stop-all";
+            if (
+              "activate" in context &&
+              stopAll &&
+              hasDesktopControlCapability(request)
+            )
+              stopGeneration++;
+            const profileRead =
+              "activate" in context &&
+              !security.terminalOnly &&
+              !providerAuthenticatedWebhook
+                ? await (
+                    await import("./server/desktop-profile")
+                  ).readDesktopProfile(context, request, url)
+                : null;
+            if (profileRead) {
+              response = profileRead;
+            } else {
+              const active =
+                "activate" in context ? await context.activate() : context;
+              request.signal.throwIfAborted();
+              if (!stopAll && admittedGeneration !== stopGeneration) {
+                response = json(
+                  { error: "Request cancelled by desktop stop." },
+                  409,
+                );
+              } else {
+                // Provider callbacks authenticate using their own signed payload or
+                // verification token. Route them straight to Doolittle's webhook
+                // handlers so a runtime plugin cannot intercept a public endpoint
+                // or observe a synthetic API authorization result.
+                response = security.terminalOnly
+                  ? ((await dispatchTerminalRoute(active, request, url, {
+                      captureOutputRequired: true,
+                      expectedTerminalToken: terminalCapability,
+                    })) ?? json({ error: "Not found" }, 404))
+                  : providerAuthenticatedWebhook
+                    ? ((await providerWebhookRoutes(active, request, url)) ??
+                      json({ error: "Not found" }, 404))
+                    : INTERACTIVE_TERMINAL_MUTATION_PATHS.has(requestPath) ||
+                        requestPath === INTERACTIVE_TERMINAL_OUTPUT_PATH
+                      ? (
+                          requestPath === INTERACTIVE_TERMINAL_OUTPUT_PATH
+                            ? method === "GET"
+                            : method === "POST"
+                        )
+                        ? ((await interactiveTerminalRoutes(
+                            active,
+                            request,
+                            url,
+                          )) ?? json({ error: "Not found" }, 404))
+                        : json({ error: "Method not allowed" }, 405)
+                      : requestPath === RUNTIME_IDENTITY_PATH
                         ? method === "GET"
-                        : method === "POST"
-                    )
-                    ? ((await interactiveTerminalRoutes(
-                        context,
-                        request,
-                        url,
-                      )) ?? json({ error: "Not found" }, 404))
-                    : json({ error: "Method not allowed" }, 405)
-                  : requestPath === RUNTIME_IDENTITY_PATH
-                    ? method === "GET"
-                      ? runtimeIdentity(context, workerBot?.id)
-                      : json({ error: "Method not allowed" }, 405)
-                    : ((await dispatchRuntimePluginRoute({
-                        runtime: context.runtime,
-                        request,
-                        url,
-                        isAuthorized: () => authorized,
-                      })) ??
-                      (await productRoutes(context, request, url)) ??
-                      json({ error: "Not found" }, 404));
+                          ? runtimeIdentity(active, workerBot?.id)
+                          : json({ error: "Method not allowed" }, 405)
+                        : ((await dispatchRuntimePluginRoute({
+                            runtime: active.runtime,
+                            request,
+                            url,
+                            isAuthorized: () => authorized,
+                          })) ??
+                          (await productRoutes(active, request, url)) ??
+                          json({ error: "Not found" }, 404));
+              }
+            }
           }
           if (security.terminalOnly)
             requestLifecycle.controller.signal.throwIfAborted();
@@ -606,3 +644,8 @@ export async function createApiServer(
     },
   };
 }
+
+export {
+  canDeferDesktopRuntime,
+  desktopProfile,
+} from "./server/desktop-profile";

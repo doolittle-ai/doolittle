@@ -19,85 +19,15 @@ export async function handleRuntimeStatusRoutes(
   request: Request,
   url: URL,
 ): Promise<Response | null> {
-  if (
-    request.method === "POST" &&
-    url.pathname === "/runtime/executions/stop-all"
-  ) {
-    const expected = process.env.DOOLITTLE_DESKTOP_CONTROL_TOKEN;
-    const supplied = request.headers.get("x-doolittle-desktop-control-token");
-    if (
-      process.env.DOOLITTLE_DESKTOP_RUNTIME !== "1" ||
-      !expected ||
-      !supplied ||
-      supplied.length !== expected.length ||
-      !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
-    ) {
-      return json({ error: "Desktop execution control is unavailable." }, 403);
-    }
-    const chatRuns = await context.services.runController.cancelAllActiveRuns();
-    const protocolPrompts = context.services.acp.cancelAllProtocolSessions();
-    context.services.terminal.disposeInteractiveSessions();
-    const admitted = context.runtime.getService("ACP_SUBPROCESS_SERVICE") as
-      | { stopAllAdmittedSessions?: () => Promise<number> }
-      | undefined;
-    const automaticAcpSessions = admitted?.stopAllAdmittedSessions
-      ? await admitted.stopAllAdmittedSessions()
-      : 0;
-    return json({
-      stopped: true,
-      chatRuns,
-      protocolPrompts,
-      automaticAcpSessions,
-    });
-  }
-  if (request.method === "GET" && url.pathname === "/commands/catalog") {
-    return json({
-      commands: getCommandCatalogEntries(
-        currentConversationWorkspace()?.workspacePath ??
-          context.config.workspaceDir,
-      ).map((entry) => {
-        const normalized = normalizeSlashCommandSyntax(entry.command);
-        return {
-          ...entry,
-          aliases:
-            normalized === entry.command
-              ? entry.aliases
-              : [...(entry.aliases ?? []), normalized],
-        };
-      }),
-    });
-  }
-
+  const local = await handleLocalControl(context, request, url);
+  if (local) return local;
   if (request.method === "GET" && url.pathname === "/runtime/status") {
-    const settings = context.services.settings.get();
     const catalog = getNativePluginCatalog(context.config);
-    const catalogEnabled = (id: string): boolean =>
-      catalog.find((entry) => entry.id === id)?.enabled ?? false;
+    if (url.searchParams.get("view") === "workspace")
+      return json(workspaceStatus(context, catalog));
     const ownership = resolveOwnership(context);
     return json({
-      provider: settings.model.provider,
-      model: settings.model.model,
-      ...(settings.model.reasoningEffort
-        ? { reasoningEffort: settings.model.reasoningEffort }
-        : {}),
-      startup: context.services.startupState.getSnapshot(),
-      fallback: {
-        offlineBootstrapMode: context.config.offlineBootstrapMode,
-      },
-      plugins: {
-        openai: Boolean(context.config.openAiApiKey?.trim()),
-        anthropic: Boolean(context.config.anthropicApiKey?.trim()),
-        pdf: true,
-        browser: true,
-        telegram: catalogEnabled("messaging.telegram"),
-        discord: Boolean(context.config.discordBotToken),
-        slack: Boolean(
-          context.config.slackBotToken && context.config.slackAppToken,
-        ),
-        whatsapp: catalogEnabled("messaging.whatsapp"),
-        signal: Boolean(context.config.signalAccountNumber),
-      },
-      gateway: context.services.gatewayConfig,
+      ...workspaceStatus(context, catalog),
       native: {
         catalog,
         grouped: groupNativePluginCatalog(catalog),
@@ -236,4 +166,96 @@ export async function handleRuntimeStatusRoutes(
   }
 
   return null;
+}
+
+export async function handleLocalControl(
+  context: Pick<AppContext, "config" | "services"> &
+    Partial<Pick<AppContext, "runtime">>,
+  request: Request,
+  url: URL,
+): Promise<Response | null> {
+  if (
+    request.method === "POST" &&
+    url.pathname === "/runtime/executions/stop-all"
+  ) {
+    const expected = process.env.DOOLITTLE_DESKTOP_CONTROL_TOKEN;
+    const supplied = request.headers.get("x-doolittle-desktop-control-token");
+    if (
+      process.env.DOOLITTLE_DESKTOP_RUNTIME !== "1" ||
+      !expected ||
+      !supplied ||
+      Buffer.byteLength(supplied) !== Buffer.byteLength(expected) ||
+      !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
+    ) {
+      return json({ error: "Desktop execution control is unavailable." }, 403);
+    }
+    const chatRuns = await context.services.runController.cancelAllActiveRuns();
+    const protocolPrompts = context.services.acp.cancelAllProtocolSessions();
+    context.services.terminal.disposeInteractiveSessions();
+    const admitted = context.runtime?.getService("ACP_SUBPROCESS_SERVICE") as
+      | { stopAllAdmittedSessions?: () => Promise<number> }
+      | undefined;
+    const automaticAcpSessions = admitted?.stopAllAdmittedSessions
+      ? await admitted.stopAllAdmittedSessions()
+      : 0;
+    return json({
+      stopped: true,
+      chatRuns,
+      protocolPrompts,
+      automaticAcpSessions,
+    });
+  }
+  if (request.method === "GET" && url.pathname === "/commands/catalog") {
+    return json({
+      commands: getCommandCatalogEntries(
+        currentConversationWorkspace()?.workspacePath ??
+          context.config.workspaceDir,
+      ).map((entry) => {
+        const normalized = normalizeSlashCommandSyntax(entry.command);
+        return {
+          ...entry,
+          aliases:
+            normalized === entry.command
+              ? entry.aliases
+              : [...(entry.aliases ?? []), normalized],
+        };
+      }),
+    });
+  }
+
+  return null;
+}
+
+export function workspaceStatus(
+  context: Pick<AppContext, "config" | "services">,
+  catalog = getNativePluginCatalog(context.config),
+) {
+  const settings = context.services.settings.get();
+  const catalogEnabled = (id: string): boolean =>
+    catalog.find((entry) => entry.id === id)?.enabled ?? false;
+  return {
+    provider: settings.model.provider,
+    model: settings.model.model,
+    ...(settings.model.reasoningEffort
+      ? { reasoningEffort: settings.model.reasoningEffort }
+      : {}),
+    startup: context.services.startupState.getSnapshot(),
+    fallback: {
+      offlineBootstrapMode: context.config.offlineBootstrapMode,
+    },
+    plugins: {
+      openai: Boolean(context.config.openAiApiKey?.trim()),
+      anthropic: Boolean(context.config.anthropicApiKey?.trim()),
+      pdf: true,
+      browser: true,
+      telegram: catalogEnabled("messaging.telegram"),
+      discord: Boolean(context.config.discordBotToken),
+      slack: Boolean(
+        context.config.slackBotToken && context.config.slackAppToken,
+      ),
+      whatsapp: catalogEnabled("messaging.whatsapp"),
+      signal: Boolean(context.config.signalAccountNumber),
+    },
+    gateway: context.services.gatewayConfig,
+  };
 }

@@ -21,12 +21,15 @@ function setting(runtime: IAgentRuntime, name: string, fallback: string) {
 export async function withOllamaEmbeddingStartupReadiness(
   plugin: Plugin,
   config: Pick<EnvConfig, "ollamaApiEndpoint" | "ollamaEmbeddingModel">,
+  probe?: Awaited<ReturnType<typeof checkOllamaReadiness>>,
 ): Promise<Plugin> {
   if (!plugin.models?.[ModelType.TEXT_EMBEDDING]) return plugin;
-  const availability = await checkOllamaReadiness(
-    config.ollamaApiEndpoint,
-    config.ollamaEmbeddingModel,
-  );
+  const availability =
+    probe ??
+    (await checkOllamaReadiness(
+      config.ollamaApiEndpoint,
+      config.ollamaEmbeddingModel,
+    ));
   if (availability.ready) return plugin;
 
   console.warn(

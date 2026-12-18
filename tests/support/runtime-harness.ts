@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -121,6 +122,26 @@ export async function runtimeHarness() {
     if (state.phase !== "ready")
       throw new Error(`Offline source runtime failed: ${state.detail}`);
     const leadUrl = endpoint(state.url);
+    const reads = await Promise.all(
+      [
+        "/sessions",
+        "/projects",
+        "/chat/runs?view=active",
+        "/runtime/status?view=workspace",
+      ].map(async (path) => {
+        const response = await fetch(leadUrl + path);
+        if (!response.ok)
+          throw new Error(
+            `Profile read ${path} failed with ${response.status}`,
+          );
+        return (await response.json()) as unknown;
+      }),
+    );
+    const beforeActivation = {
+      reads,
+      agentId: state.agentId,
+      hasDatabase: existsSync(resolve(leadData, "pglite")),
+    };
     const projects = [];
     for (const [index, path] of workspaces.entries()) {
       const response = await fetch(`${leadUrl}/projects`, {
@@ -165,6 +186,7 @@ export async function runtimeHarness() {
       root,
       workspaces,
       projects,
+      beforeActivation,
       leadUrl,
       registry,
       admission,

@@ -5,6 +5,10 @@ import type { UiHostEvent } from "@doolittle/contracts/ui-host";
 import { expect, it, onTestFinished, vi } from "vitest";
 import type { BackendManager } from "../../apps/desktop/src/main/backend";
 import { BotProcessRegistry } from "../../apps/desktop/src/main/bot-process-registry";
+import {
+  assertBotSessionRequest,
+  attributeBotSessionResponse,
+} from "../../apps/desktop/src/main/bot-session-routing";
 import { UiExtensionHost } from "../../apps/desktop/src/main/ui-extensions/host";
 import { NativeUiBackend } from "../../apps/desktop/src/main/ui-host-integration";
 import type { AppContext } from "../../packages/agent/src/runtime/bootstrap/index";
@@ -46,6 +50,7 @@ function fixture() {
     {
       getState: () => state,
       getWorkspaceDirectory: () => dir,
+      getRuntimeDataDirectory: () => dir,
     } as unknown as BackendManager,
     dir,
     { runtimeFetch: request },
@@ -517,4 +522,157 @@ it("reads the canonical transcript through the recovered run without exposing a 
   await expect(backend.readTranscript(target, runId)).rejects.toThrow(
     /invalid message/,
   );
+});
+
+const listRuns = {
+  method: "GET",
+  path: "/chat/runs?limit=50&include_updates=true",
+  requestId: "history",
+  headers: {},
+} as const;
+
+async function historyResponse(request: typeof fetch) {
+  const response = await request(`http://localhost${listRuns.path}`);
+  return {
+    status: response.status,
+    statusText: response.statusText,
+    headers: {},
+    body: await response.text(),
+  };
+}
+
+it("reopens lead history without individual receipt or session requests, including project-only sessions", async () => {
+  const { registry, sessions, runs, request } = fixture();
+  const project = sessions.createProject({ name: "Project without messages" });
+  expect(sessions.assignSessionProject("history-127", project.id)).toBe(true);
+  for (let i = 0; i < 128; i++) {
+    const id = `history-${i}`;
+    runs.startTurn({
+      sessionId: id,
+      roomId: id,
+      runId: `run-${i}`,
+      source: "desktop",
+      message: "history",
+      runDepth: "standard",
+      configuredMaxIterations: 15,
+      progressMode: "new",
+    });
+    runs.finishTurn(id, "complete");
+  }
+  const response = await historyResponse(request);
+  request.mockClear();
+  const lists = await Promise.all(
+    ["default", botId, "default"].map((id) =>
+      attributeBotSessionResponse(registry, listRuns, id, response),
+    ),
+  );
+  for (const list of lists) expect(JSON.parse(list.body).runs).toHaveLength(50);
+  expect(registry.conversations.getRun("run-127")).toMatchObject({
+    botId,
+    sessionId: "history-127",
+    projectId: project.id,
+  });
+  expect(registry.conversations.getRun("run-78")).toMatchObject({
+    botId,
+    sessionId: "history-78",
+  });
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    "http://localhost/chat/runs?limit=100&view=inventory",
+  ]);
+});
+
+it("refuses conflicting lead projects and never adopts named history without a ledger binding", async () => {
+  const { registry, request, sessions, runs } = fixture();
+  const project = sessions.createProject({ name: "Other project" });
+  sessions.assignSessionProject("other", project.id);
+  registry.bindConversation(botId, "other", "old-project");
+  runs.startTurn({
+    sessionId: "other",
+    roomId: "other",
+    runId: "other-run",
+    source: "desktop",
+    message: "history",
+    runDepth: "standard",
+    configuredMaxIterations: 15,
+    progressMode: "new",
+  });
+  const response = await historyResponse(request);
+  await expect(
+    attributeBotSessionResponse(registry, listRuns, "default", response),
+  ).rejects.toThrow(/project/);
+  expect(registry.conversations.getRun("other-run")).toBeNull();
+  const named = registry.create({
+    name: "Named",
+    persona: "Help.",
+    model: { provider: "offline", model: "offline" },
+  });
+  await expect(
+    attributeBotSessionResponse(registry, listRuns, named.id, response),
+  ).rejects.toThrow(/bot identity/);
+  const payload = JSON.parse(response.body);
+  payload.runs = [
+    {
+      ...payload.runs[0],
+      botId: named.id,
+      runId: "unbound",
+      sessionId: "unbound-session",
+    },
+  ];
+  await expect(
+    attributeBotSessionResponse(registry, listRuns, named.id, {
+      ...response,
+      body: JSON.stringify(payload),
+    }),
+  ).rejects.toThrow(/named run/);
+  expect(registry.conversations.getRun("unbound")).toBeNull();
+});
+
+it.each(["conversation", "runtime", "identity", "duplicate"])(
+  "rejects conflicting %s evidence before adopting a history page",
+  async (conflict) => {
+    const { registry, request, state } = fixture();
+    const row = { botId, sessionId: "legacy", runId: "legacy-run" };
+    const response = {
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      body: JSON.stringify({ runs: [row] }),
+    };
+    request.mockImplementationOnce(async () => {
+      if (conflict === "runtime") state.url = "http://other";
+      return Response.json({
+        botId: conflict === "identity" ? "other" : botId,
+        runs:
+          conflict === "duplicate"
+            ? [row, row]
+            : [
+                {
+                  ...row,
+                  sessionId: conflict === "conversation" ? "other" : "legacy",
+                },
+              ],
+      });
+    });
+    await expect(
+      attributeBotSessionResponse(registry, listRuns, "default", response),
+    ).rejects.toThrow(/inventory|conversation/);
+    expect(registry.conversations.getRun(row.runId)).toBeNull();
+    expect(registry.resolveSavedConversationOwner(row.sessionId)).toBeNull();
+  },
+);
+
+it("checks the run owner before steering a restored run", async () => {
+  const { registry } = fixture();
+  const named = registry.create({
+    name: "Named",
+    persona: "Help.",
+    model: { provider: "offline", model: "offline" },
+  });
+  await expect(
+    assertBotSessionRequest(
+      registry,
+      { ...listRuns, path: "/chat/runs/run/steer", method: "POST" },
+      named.id,
+    ),
+  ).rejects.toThrow(/different bot/);
 });

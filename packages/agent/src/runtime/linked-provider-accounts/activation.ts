@@ -1,6 +1,7 @@
 import type { LinkedModelProviderId } from "@doolittle/contracts/model-route";
 import type { AgentExecutionContext } from "../chat";
 import { clearMaterializedAccountPoolApiCredentials } from "../native/account-pool/index";
+import { ensureDoolittleProvider } from "../native/plugin-registry/providers";
 import { getRuntimeProviderAccountsSnapshot } from "../native/provider-accounts";
 import { normalizeElizaCloudBaseUrl } from "./messages";
 import {
@@ -9,15 +10,16 @@ import {
   syncProviderSettings,
 } from "./model-settings";
 
-export function activateLinkedProvider(
+export async function activateLinkedProvider(
   context: AgentExecutionContext,
   provider: LinkedModelProviderId,
-): {
+): Promise<{
   provider: LinkedModelProviderId;
   model: string;
   baseUrl: string;
   accounts: ReturnType<typeof getRuntimeProviderAccountsSnapshot>;
-} {
+}> {
+  await ensureDoolittleProvider(context.runtime, provider);
   const settings = context.services.settings.get();
   const nextModel =
     settings.model.provider === provider && settings.model.model.trim()

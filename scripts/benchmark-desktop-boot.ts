@@ -13,6 +13,7 @@ const { values, positionals } = parseArgs({
     runs: { type: "string", default: "5" },
     history: { type: "boolean" },
     resources: { type: "boolean" },
+    idle: { type: "boolean" },
     warm: { type: "boolean" },
     profile: { type: "string" },
   },
@@ -34,7 +35,10 @@ if (profile !== "fresh" && profile !== "reopened" && profile !== "both") {
 if (values.history && profile === "fresh") {
   throw new Error("--history needs a reopened profile.");
 }
-if (values.resources && !["darwin", "linux"].includes(process.platform)) {
+if (
+  (values.resources || values.idle) &&
+  !["darwin", "linux"].includes(process.platform)
+) {
   throw new Error("--resources needs macOS or Linux ps.");
 }
 
@@ -111,7 +115,40 @@ function record(
 // Alternate launch order so one artifact doesn't always inherit warmer caches.
 for (let round = 0; round < runs; round++) {
   for (const target of round % 2 === 0 ? targets : [...targets].reverse()) {
+    let opening = 0;
     const desktop = await launchDesktop(target.executable, {
+      beforeRuntimeRequest: values.idle
+        ? async (app, page) => {
+            const stage = opening++ === 0 ? "fresh" : "reopened";
+            const profileRead = await page.evaluate(async () => {
+              const inventory = await window.doolittle.requestAgent({
+                requestId: crypto.randomUUID(),
+                path: "/sessions?limit=20",
+                method: "GET",
+                headers: {},
+              });
+              if (
+                inventory.status !== 200 ||
+                !Array.isArray(JSON.parse(inventory.body).sessions)
+              )
+                throw new Error(
+                  "Could not browse history before the first agent request.",
+                );
+              return Date.now();
+            });
+            await delay(1000);
+            const metrics = sampleTree(app.process().pid);
+            console.log(
+              JSON.stringify({
+                target: target.label,
+                run: round + 1,
+                browsing: stage,
+                ...metrics,
+                dwellMs: Date.now() - profileRead,
+              }),
+            );
+          }
+        : undefined,
       sourceCheckout: target.sourceCheckout,
     });
     try {
@@ -170,6 +207,10 @@ for (const target of targets) {
         "Profile includes 128 completed streams of 1,400 events each.",
       );
     }
+    if (values.idle)
+      console.log(
+        "Full hydration times include the intentional one-second browse interval.",
+      );
     console.log(
       `Milliseconds after launch for ${target.label} (${kind} profile)`,
     );

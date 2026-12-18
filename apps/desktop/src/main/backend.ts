@@ -674,6 +674,9 @@ export class BackendManager extends RuntimeEndpoint {
     const signal = AbortSignal.timeout(timeoutMs);
     const response = await this.runtimeFetch(`${url}/runtime/bot-identity`, {
       signal,
+      ...(this.options.sharedEngine
+        ? { headers: this.operatorInventoryHeaders() }
+        : {}),
     });
     if (!response.ok) {
       throw new Error("The local runtime did not confirm its bot identity.");

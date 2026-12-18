@@ -130,7 +130,7 @@ export async function assertBotSessionRequest(
     return;
   }
   const runPath =
-    /^\/chat\/runs\/([a-zA-Z0-9:_-]{1,128})(?:\/(?:events|cancel))?$/u.exec(
+    /^\/chat\/runs\/([a-zA-Z0-9:_-]{1,128})(?:\/(?:events|cancel|steer))?$/u.exec(
       path,
     );
   if (runPath?.[1]) {
@@ -329,8 +329,8 @@ export async function attributeBotSessionResponse(
     if (!Array.isArray(items) || items.length > 100)
       throw new Error("The runtime returned invalid run data.");
     const expectedBotId = registry.get(botId).id;
-    const runs: Array<Record<string, unknown>> = [];
-    for (const value of items) {
+    const seen = new Set<string>();
+    const rows = items.map((value) => {
       if (!value || typeof value !== "object" || Array.isArray(value))
         throw new Error("The runtime returned invalid run data.");
       const run = value as Record<string, unknown>;
@@ -340,6 +340,14 @@ export async function attributeBotSessionResponse(
         throw new Error(
           "Runtime run bot identity does not match the selected bot.",
         );
+      if (seen.has(runId))
+        throw new Error("The runtime returned duplicate run identities.");
+      seen.add(runId);
+      return { run, runId, sessionId };
+    });
+    if (path === "/chat/runs") await registry.restoreLeadRunOwners(botId, rows);
+    const runs: Array<Record<string, unknown>> = [];
+    for (const { run, runId, sessionId } of rows) {
       await registry.assertRunOwner(botId, runId);
       const owner = registry.conversations.getRun(runId);
       if (

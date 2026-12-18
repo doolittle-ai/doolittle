@@ -1,16 +1,12 @@
-import { createRequire } from "node:module";
-import type { IAgentRuntime, Plugin } from "@elizaos/core";
+import type { IAgentRuntime } from "@elizaos/core";
+import {
+  SECRETS_SERVICE_TYPE,
+  secretsManagerPlugin,
+} from "@elizaos/plugin-assistant";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AppContext } from "../../packages/agent/src/runtime/bootstrap/index";
 import { listEffectiveSecretKeys } from "../../packages/agent/src/runtime/native/service-bridge/autocoder/secrets";
 import { handleSecretsRoutes } from "../../packages/agent/src/server/routes/secrets";
-
-const { SECRETS_SERVICE_TYPE, secretsManagerPlugin } = createRequire(
-  new URL("../../packages/agent/package.json", import.meta.url),
-)("@elizaos/plugin-assistant") as {
-  SECRETS_SERVICE_TYPE: string;
-  secretsManagerPlugin: Plugin;
-};
 
 afterEach(() => vi.unstubAllEnvs());
 

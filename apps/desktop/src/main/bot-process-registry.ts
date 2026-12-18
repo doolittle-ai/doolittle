@@ -88,6 +88,12 @@ export class BotProcessRegistry {
   private readonly backends = new Map<string, RuntimeEndpoint>();
   private readonly activeRuns = new Map<string, Set<string>>();
   private runsRefresh: Promise<void> | null = null;
+  private leadReceiptCheck?: {
+    url: string;
+    botId: string;
+    result: Promise<Map<string, string>>;
+  };
+
   private readonly activationGeneration = new Map<string, number>();
   private readonly activations = new Map<string, Promise<BotSummary>>();
   private readonly archiving = new Set<string>();
@@ -813,6 +819,112 @@ export class BotProcessRegistry {
       owner.workspacePath,
     );
     return owner;
+  }
+
+  /** Recheck a full history page against one independent, current status
+   * projection. Only concurrent reads of this exact lead share the request. */
+  private async leadReceiptSessions(
+    url: string,
+    botId: string,
+  ): Promise<Map<string, string>> {
+    const current = this.leadReceiptCheck;
+    if (current?.url === url && current.botId === botId) return current.result;
+    const read = async () => {
+      const response = await this.runtimeFetch(
+        `${url}/chat/runs?limit=100&view=inventory`,
+        { signal: AbortSignal.timeout(10_000) },
+      );
+      if (!response.ok) throw new Error("Lead run inventory is unavailable.");
+      const inventory = JSON.parse(
+        await readBoundedResponseText(response, 4 * 1024 * 1024),
+      ) as { botId?: unknown; runs?: unknown };
+      const sessions = new Map<string, string>();
+      // Older runtimes ignore view=inventory. Keep their per-receipt checks.
+      if (inventory.botId === undefined) return sessions;
+      if (inventory.botId !== botId || !Array.isArray(inventory.runs))
+        throw new Error("Lead run inventory is invalid.");
+      for (const row of inventory.runs) {
+        if (
+          !row ||
+          row.botId !== botId ||
+          typeof row.runId !== "string" ||
+          typeof row.sessionId !== "string" ||
+          sessions.has(row.runId)
+        )
+          throw new Error("Lead run inventory is invalid.");
+        sessions.set(row.runId, row.sessionId);
+      }
+      return sessions;
+    };
+    const result = read();
+    this.leadReceiptCheck = { url, botId, result };
+    try {
+      return await result;
+    } finally {
+      if (this.leadReceiptCheck?.result === result)
+        this.leadReceiptCheck = undefined;
+    }
+  }
+
+  async restoreLeadRunOwners(
+    botId: string,
+    receipts: readonly { runId: string; sessionId: string }[],
+  ): Promise<void> {
+    if (!this.get(botId).isDefault) return;
+    const canonicalId = this.catalog.stableDefaultBotId();
+    const missing = receipts.filter(({ runId, sessionId }) => {
+      const saved = this.conversations.getRun(runId);
+      if (
+        saved &&
+        (saved.botId !== canonicalId || saved.sessionId !== sessionId)
+      ) {
+        throw new Error("Run belongs to a different bot or conversation.");
+      }
+      return !saved;
+    });
+    if (!missing.length) return;
+    const state = this.defaultBackend.getState();
+    const url = state.url;
+    if (state.phase !== "ready" || !url)
+      throw new Error("The lead runtime is not ready.");
+    const [sessions, { readStoredSessionProjects }] = await Promise.all([
+      this.leadReceiptSessions(url, canonicalId),
+      import("@doolittle/agent/services/session/project-reader"),
+    ]);
+    const current = this.defaultBackend.getState();
+    if (
+      current.phase !== "ready" ||
+      current.url !== url ||
+      this.catalog.stableDefaultBotId() !== canonicalId
+    )
+      throw new Error("Lead run inventory source changed.");
+    // A run may have aged out of the list. The caller still invokes
+    // assertRunOwner for every row, including these individual lookups.
+    const verified = missing.filter(({ runId, sessionId }) => {
+      if (!sessions.has(runId) || this.conversations.getRun(runId))
+        return false;
+      if (sessions.get(runId) !== sessionId)
+        throw new Error("Run belongs to a different conversation.");
+      return true;
+    });
+    if (!verified.length) return;
+    const projects = readStoredSessionProjects(
+      this.defaultBackend.getRuntimeDataDirectory(),
+      verified.map((row) => row.sessionId),
+    );
+    for (const { sessionId } of verified) {
+      if (this.conversations.get(sessionId))
+        this.assertConversationOwner(
+          "default",
+          sessionId,
+          projects.get(sessionId),
+        );
+    }
+    for (const { sessionId, runId } of verified) {
+      if (!this.conversations.get(sessionId))
+        this.bindConversation("default", sessionId, projects.get(sessionId));
+      this.conversations.bindRun(canonicalId, sessionId, runId);
+    }
   }
 
   async assertRunOwner(botId: string, runId: string): Promise<void> {

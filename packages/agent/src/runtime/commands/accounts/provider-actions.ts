@@ -8,11 +8,11 @@ import {
 } from "../../linked-provider-accounts/index";
 import type { AccountsCommandContext } from "./types";
 
-export function formatProviderActivation(
+export async function formatProviderActivation(
   provider: LinkedProviderName,
   context: AccountsCommandContext,
-): string {
-  const activated = activateLinkedProvider(context, provider);
+): Promise<string> {
+  const activated = await activateLinkedProvider(context, provider);
   return [
     provider === "elizacloud"
       ? "Activated Eliza Cloud managed inference."

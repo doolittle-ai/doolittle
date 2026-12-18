@@ -2,19 +2,12 @@ import type { BotDefinition } from "@doolittle/contracts/bots";
 import type { IAgentRuntime, Plugin } from "@elizaos/core";
 import type { CodexAuth } from "@elizaos/plugin-codex-cli";
 import type { EnvConfig } from "../../../types/runtime";
+import { shouldUseCloudEmbeddings } from "../../bootstrap/env/plugin-settings/embedding";
 import { requestWorkerHost } from "../../bootstrap/worker-host-rpc";
 import { requireConversationWorkspace } from "../../workspace-scope";
 import { refreshLinkedClaudeCodeCredentials } from "../account-auth";
 import { getClaudeCodeAccountStatus } from "../account-auth/claude-code";
 import { resolveDoolittleDirectApiCredential } from "../account-pool";
-import {
-  loadOfficialCodexAccountAuth,
-  refreshOfficialCodexAccountAuth,
-} from "./codex-account-auth";
-import {
-  createCodexReasoningBackend,
-  createDoolittleCodexReasoningPlugin,
-} from "./codex-reasoning";
 import {
   createEvalModelInputObservationsPlugin,
   observeEvalModelInputUsage,
@@ -28,174 +21,260 @@ import {
   withOllamaEmbeddingReadiness,
   withOllamaEmbeddingStartupReadiness,
 } from "./ollama-embedding-readiness";
+import { checkOllamaReadiness } from "./ollama-readiness";
 import { createPlannerToolExposurePlugin } from "./planner-tool-exposure";
 import { normalizePlugin } from "./support";
 
+type ProviderRuntime = Pick<IAgentRuntime, "registerPlugin">;
+type LoadPlugin = () => Promise<Plugin>;
+const pendingProviders = new WeakMap<
+  ProviderRuntime,
+  Map<string, () => Promise<void>>
+>();
+
+/**
+ * A plugin becomes visible in the SDK before its init promise resolves. Share
+ * the actual registration, including schema migrations, across concurrent
+ * settings changes, automation overrides and chat turns. Failed loads can retry.
+ */
+function bindDeferredProviders(
+  runtime: ProviderRuntime,
+  deferred: Map<string, LoadPlugin>,
+) {
+  if (!deferred.size) return;
+  const routes = new Map<string, () => Promise<void>>();
+  for (const [provider, load] of deferred) {
+    let pending: Promise<void> | undefined;
+    const register = async () => {
+      // installRuntimePluginLifecycle handles schema migration and role gates
+      // before making the newly selected plugin available.
+      await runtime.registerPlugin(await load());
+      routes.delete(provider);
+      if (!routes.size) pendingProviders.delete(runtime);
+    };
+    routes.set(
+      provider,
+      () =>
+        (pending ??= register().finally(() => {
+          pending = undefined;
+        })),
+    );
+  }
+  pendingProviders.set(runtime, routes);
+}
+
+export function ensureDoolittleProvider(
+  runtime: ProviderRuntime,
+  provider: string,
+): Promise<void> | undefined {
+  // Both Claude OAuth and direct API routes use the official Anthropic plugin.
+  return pendingProviders
+    .get(runtime)
+    ?.get(provider === "claude-code" ? "anthropic" : provider)?.();
+}
+
+function cloudConfigured(config: EnvConfig): boolean {
+  // SDK media, inference and embedding policy can be configured independently
+  // of the saved chat route. Keep those handlers available to background work.
+  return (
+    config.elizaCloudEnabled ||
+    Boolean(config.elizaCloudApiKey?.trim()) ||
+    shouldUseCloudEmbeddings(config, process.env) ||
+    [
+      "ELIZAOS_CLOUD_USE_INFERENCE",
+      "ELIZAOS_CLOUD_USE_EMBEDDINGS",
+      "ELIZAOS_CLOUD_USE_MEDIA",
+      "ELIZAOS_CLOUD_USE_TTS",
+      "ELIZAOS_CLOUD_USE_STT",
+    ].some((key) => /^(true|1)$/iu.test(process.env[key]?.trim() ?? ""))
+  );
+}
+
 export async function loadProviderPlugins(
   config: EnvConfig,
-  workerBot?: BotDefinition | null,
-): Promise<Plugin[]> {
+  workerBot: BotDefinition | null,
+  selectedProvider: string,
+) {
+  // A worker's provider grant is fixed at launch. Never install a host
+  // credential loader or a route-switch hook into a named bot.
+  const provider = workerBot?.model.provider ?? selectedProvider;
+  const deferred = new Map<string, LoadPlugin>();
+  function optional(route: string, configured: boolean, load: LoadPlugin) {
+    if (provider === route || configured) return load();
+    if (!workerBot) deferred.set(route, load);
+    return undefined;
+  }
   const [
     { default: sqlPlugin },
     { pdfPlugin },
-    { codexCliPlugin },
-    { default: anthropicPlugin },
-    { createClaudeCodePlugin },
-    { default: elizaCloudPlugin },
+    codex,
+    anthropic,
+    claudeCode,
+    cloud,
     ollamaProviders,
     openAiProvider,
   ] = await Promise.all([
     import("@elizaos/plugin-sql"),
     import("@elizaos/plugin-pdf"),
-    import("@elizaos/plugin-codex-cli"),
-    import("@elizaos/plugin-anthropic"),
-    import("@doolittle/plugin-claude-code"),
-    import("@elizaos/plugin-elizacloud"),
+    optional("codex", false, () => loadCodexProvider(config, workerBot)),
+    optional(
+      "anthropic",
+      provider === "claude-code" ||
+        Boolean(
+          config.anthropicApiKey || process.env.ANTHROPIC_API_KEY?.trim(),
+        ),
+      async () =>
+        normalizePlugin((await import("@elizaos/plugin-anthropic")).default),
+    ),
+    // The lightweight host service supports linked account status and refresh
+    // even if the active text model belongs to another provider.
+    !workerBot || provider === "claude-code"
+      ? loadClaudeCodeBridge(config, workerBot)
+      : undefined,
+    optional("elizacloud", cloudConfigured(config), async () =>
+      normalizePlugin((await import("@elizaos/plugin-elizacloud")).default),
+    ),
     loadOllamaProviders(config),
     loadConfiguredOpenAiProvider(config),
   ]);
 
-  const providers: Plugin[] = [
+  const initial: Plugin[] = [
     normalizePlugin(sqlPlugin),
     normalizePlugin(pdfPlugin),
-    createDoolittleCodexReasoningPlugin(normalizePlugin(codexCliPlugin), {
-      ...(workerBot?.model.provider === "codex"
-        ? {
-            createBackend: (runtime: IAgentRuntime) =>
-              createCodexReasoningBackend(runtime, {
-                authPath: `${config.dataDir}/host-codex-auth-not-on-disk`,
-                loadAuth: async () => {
-                  const grant = await requestWorkerHost("codex.auth", null);
-                  if (
-                    !grant ||
-                    typeof grant !== "object" ||
-                    typeof (grant as Record<string, unknown>).accessToken !==
-                      "string" ||
-                    typeof (grant as Record<string, unknown>).accountId !==
-                      "string"
-                  ) {
-                    throw new Error(
-                      "The approved Codex account is unavailable.",
-                    );
-                  }
-                  const value = grant as {
-                    accessToken: string;
-                    accountId: string;
-                  };
-                  return {
-                    OPENAI_API_KEY: null,
-                    auth_mode: "chatgpt",
-                    last_refresh: new Date().toISOString(),
-                    tokens: {
-                      id_token: "",
-                      access_token: value.accessToken,
-                      refresh_token: "",
-                      account_id: value.accountId,
-                    },
-                  } satisfies CodexAuth;
-                },
-                refreshAuth: async () => {
-                  const grant = await requestWorkerHost("codex.auth", null);
-                  if (
-                    !grant ||
-                    typeof grant !== "object" ||
-                    typeof (grant as Record<string, unknown>).accessToken !==
-                      "string" ||
-                    typeof (grant as Record<string, unknown>).accountId !==
-                      "string"
-                  ) {
-                    throw new Error(
-                      "The approved Codex account is unavailable.",
-                    );
-                  }
-                  const value = grant as {
-                    accessToken: string;
-                    accountId: string;
-                  };
-                  return {
-                    OPENAI_API_KEY: null,
-                    auth_mode: "chatgpt",
-                    last_refresh: new Date().toISOString(),
-                    tokens: {
-                      id_token: "",
-                      access_token: value.accessToken,
-                      refresh_token: "",
-                      account_id: value.accountId,
-                    },
-                  } satisfies CodexAuth;
-                },
-              }),
-          }
-        : workerBot
-          ? {}
-          : {
-              // Host runtimes serve the default chat. In-app OAuth sign-in
-              // lands in the official Eliza account store, which the upstream
-              // CLI-file loader cannot see; bridge it here so a successful
-              // sign-in can actually execute. CLI-store credentials keep
-              // precedence, matching the account probe chain.
-              createBackend: (runtime: IAgentRuntime) =>
-                createCodexReasoningBackend(runtime, {
-                  loadAuth: (path) => loadOfficialCodexAccountAuth(path),
-                  refreshAuth: (currentAuth, path) =>
-                    refreshOfficialCodexAccountAuth(currentAuth, path),
-                }),
-            }),
-      observeUsage: recordEvalCodexModelCall,
-      observeContext: observeEvalModelInputUsage,
-    }),
+    ...(codex ? [codex] : []),
     createEvalModelInputObservationsPlugin(),
     createPlannerToolExposurePlugin(),
-    normalizePlugin(anthropicPlugin),
-    createClaudeCodePlugin({
-      enabled: true,
-      allowCliFallback:
-        workerBot?.model.provider === "claude-code" ||
-        config.claudeCodeCliFallback,
-      getStatus: workerBot
-        ? () => ({
-            provider: "claude-code",
-            available: workerBot.model.provider === "claude-code",
-            reusable: false,
-            fallbackReady: workerBot.model.provider === "claude-code",
-            detail: "Desktop-hosted Claude Code CLI",
-          })
-        : () => getClaudeCodeAccountStatus(),
-      refreshCredentials: workerBot
-        ? undefined
-        : () => refreshLinkedClaudeCodeCredentials(),
-      ...(workerBot?.model.provider === "claude-code"
-        ? {
-            invokeCliPrint: async (
-              params: Parameters<
-                typeof import("@doolittle/plugin-claude-code").invokeClaudeCodeCliPrint
-              >[0],
-            ) => {
-              const { signal, ...payload } = params;
-              const { sessionId } = requireConversationWorkspace();
-              const result = await requestWorkerHost(
-                "claude.invoke",
-                { ...payload, sessionId },
-                {
-                  timeoutMs: 125_000,
-                  signal,
-                },
-              );
-              if (typeof result !== "string")
-                throw new Error(
-                  "The Claude Code host returned an invalid response.",
-                );
-              return result;
-            },
-          }
-        : {}),
-    }),
-    normalizePlugin(elizaCloudPlugin),
+    ...(anthropic ? [anthropic] : []),
+    ...(claudeCode ? [claudeCode] : []),
+    ...(cloud ? [cloud] : []),
+    ...ollamaProviders,
+    ...(openAiProvider ? [openAiProvider] : []),
   ];
+  return {
+    initial,
+    bind: (runtime: ProviderRuntime) =>
+      bindDeferredProviders(runtime, deferred),
+  };
+}
 
-  providers.push(...ollamaProviders);
-  if (openAiProvider) providers.push(openAiProvider);
-  return providers;
+async function requestWorkerCodexAuth(): Promise<CodexAuth> {
+  const grant = await requestWorkerHost("codex.auth", null);
+  if (
+    !grant ||
+    typeof grant !== "object" ||
+    typeof (grant as Record<string, unknown>).accessToken !== "string" ||
+    typeof (grant as Record<string, unknown>).accountId !== "string"
+  ) {
+    throw new Error("The approved Codex account is unavailable.");
+  }
+  const value = grant as {
+    accessToken: string;
+    accountId: string;
+  };
+  return {
+    OPENAI_API_KEY: null,
+    auth_mode: "chatgpt",
+    last_refresh: new Date().toISOString(),
+    tokens: {
+      id_token: "",
+      access_token: value.accessToken,
+      refresh_token: "",
+      account_id: value.accountId,
+    },
+  } satisfies CodexAuth;
+}
+
+async function loadCodexProvider(
+  config: EnvConfig,
+  workerBot: BotDefinition | null,
+): Promise<Plugin> {
+  const [
+    { codexCliPlugin },
+    { createCodexReasoningBackend, createDoolittleCodexReasoningPlugin },
+    { loadOfficialCodexAccountAuth, refreshOfficialCodexAccountAuth },
+  ] = await Promise.all([
+    import("@elizaos/plugin-codex-cli"),
+    import("./codex-reasoning"),
+    import("./codex-account-auth"),
+  ]);
+  return createDoolittleCodexReasoningPlugin(normalizePlugin(codexCliPlugin), {
+    ...(workerBot?.model.provider === "codex"
+      ? {
+          createBackend: (runtime: IAgentRuntime) =>
+            createCodexReasoningBackend(runtime, {
+              authPath: `${config.dataDir}/host-codex-auth-not-on-disk`,
+              loadAuth: requestWorkerCodexAuth,
+              refreshAuth: requestWorkerCodexAuth,
+            }),
+        }
+      : {
+          // Host runtimes serve the default chat. In-app OAuth sign-in
+          // lands in the official Eliza account store, which the upstream
+          // CLI-file loader cannot see; bridge it here so a successful
+          // sign-in can actually execute. CLI-store credentials keep
+          // precedence, matching the account probe chain.
+          createBackend: (runtime: IAgentRuntime) =>
+            createCodexReasoningBackend(runtime, {
+              loadAuth: (path) => loadOfficialCodexAccountAuth(path),
+              refreshAuth: (currentAuth, path) =>
+                refreshOfficialCodexAccountAuth(currentAuth, path),
+            }),
+        }),
+    observeUsage: recordEvalCodexModelCall,
+    observeContext: observeEvalModelInputUsage,
+  });
+}
+
+async function loadClaudeCodeBridge(
+  config: EnvConfig,
+  workerBot: BotDefinition | null,
+): Promise<Plugin> {
+  const { createClaudeCodePlugin } = await import(
+    "@doolittle/plugin-claude-code"
+  );
+  return createClaudeCodePlugin({
+    enabled: true,
+    allowCliFallback:
+      workerBot?.model.provider === "claude-code" ||
+      config.claudeCodeCliFallback,
+    getStatus: workerBot
+      ? () => ({
+          provider: "claude-code",
+          available: workerBot.model.provider === "claude-code",
+          reusable: false,
+          fallbackReady: workerBot.model.provider === "claude-code",
+          detail: "Desktop-hosted Claude Code CLI",
+        })
+      : () => getClaudeCodeAccountStatus(),
+    refreshCredentials: workerBot
+      ? undefined
+      : () => refreshLinkedClaudeCodeCredentials(),
+    ...(workerBot?.model.provider === "claude-code"
+      ? {
+          invokeCliPrint: async (
+            params: Parameters<
+              typeof import("@doolittle/plugin-claude-code").invokeClaudeCodeCliPrint
+            >[0],
+          ) => {
+            const { signal, ...payload } = params;
+            const { sessionId } = requireConversationWorkspace();
+            const result = await requestWorkerHost(
+              "claude.invoke",
+              { ...payload, sessionId },
+              {
+                timeoutMs: 125_000,
+                signal,
+              },
+            );
+            if (typeof result !== "string")
+              throw new Error(
+                "The Claude Code host returned an invalid response.",
+              );
+            return result;
+          },
+        }
+      : {}),
+  });
 }
 
 // This plugin-assembly boundary intentionally observes the official
@@ -213,32 +292,35 @@ async function loadConfiguredOpenAiProvider(config: EnvConfig) {
 
 async function loadOllamaProviders(config: EnvConfig): Promise<Plugin[]> {
   if (!config.ollamaApiEndpoint?.trim()) return [];
-  const { default: ollamaPlugin } = await import("@elizaos/plugin-ollama");
+  const [{ default: ollamaPlugin }, availability] = await Promise.all([
+    import("@elizaos/plugin-ollama"),
+    checkOllamaReadiness(config.ollamaApiEndpoint, config.ollamaEmbeddingModel),
+  ]);
   const embeddingReadyPlugin = await withOllamaEmbeddingStartupReadiness(
     withOllamaEmbeddingReadiness(
       withOllamaTextReadiness(normalizePlugin(ollamaPlugin), config),
       config,
     ),
     config,
+    availability,
   );
   return [embeddingReadyPlugin, createDoolittleOllamaUxPlugin(config)];
 }
 
 /**
  * Hot-load providers whose credentials can arrive after runtime bootstrap.
- * Linked Anthropic is always registered; OpenAI is conditional because the
- * SDK plugin is only useful when a direct API credential is present.
+ * OpenAI registration is conditional on a usable direct API credential.
  */
 export async function ensureDoolittleDirectApiPlugins(
   runtime: Pick<IAgentRuntime, "plugins" | "registerPlugin">,
 ): Promise<void> {
+  if (runtime.plugins.some((plugin) => plugin.name === "openai")) return;
   const resolution = await resolveDoolittleDirectApiCredential("openai-api");
   const apiKey =
     resolution.source === "none"
       ? process.env.OPENAI_API_KEY?.trim()
       : resolution.apiKey;
   if (!apiKey) return;
-  if (runtime.plugins.some((plugin) => plugin.name === "openai")) return;
   const { openaiPlugin } = await import("@elizaos/plugin-openai");
   await runtime.registerPlugin(normalizePlugin(openaiPlugin));
 }

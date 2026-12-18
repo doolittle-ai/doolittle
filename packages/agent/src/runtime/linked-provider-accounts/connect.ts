@@ -21,7 +21,7 @@ export async function connectLinkedProvider(
   provider: LinkedModelProviderId;
   connected: boolean;
   activated: boolean;
-  providerState?: ReturnType<typeof activateLinkedProvider>;
+  providerState?: Awaited<ReturnType<typeof activateLinkedProvider>>;
   advice: ReturnType<typeof getLinkedProviderConnectAdvice>;
   accounts: ReturnType<typeof getRuntimeProviderAccountsSnapshot>;
 }> {
@@ -53,7 +53,7 @@ export async function connectLinkedProvider(
     };
   }
 
-  const providerState = activateLinkedProvider(context, provider);
+  const providerState = await activateLinkedProvider(context, provider);
   return {
     provider,
     connected: true,

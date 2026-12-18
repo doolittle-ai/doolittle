@@ -4,7 +4,10 @@ import {
   ensureActiveDirectApiAccountCredentials,
   resolveDoolittleDirectApiCredential,
 } from "../native/account-pool";
-import { ensureDoolittleDirectApiPlugins } from "../native/plugin-registry/providers";
+import {
+  ensureDoolittleDirectApiPlugins,
+  ensureDoolittleProvider,
+} from "../native/plugin-registry/providers";
 import { withLinkedProviderMutationLock } from "./mutation-lock";
 
 export function deferDesktopDirectApiCredentials(): boolean {
@@ -64,12 +67,15 @@ export async function prepareDesktopDirectApiCredentials(
   provider: string,
   signal?: AbortSignal,
 ): Promise<void> {
-  if (
-    process.env.DOOLITTLE_BOT_RUNTIME === "worker" ||
-    (provider !== "openai" && provider !== "anthropic")
-  ) {
-    return;
+  if (process.env.DOOLITTLE_BOT_RUNTIME === "worker") return;
+  // Per-turn overrides can select an adapter that hasn't been used by this
+  // runtime. Active routes take the fast path without another async boundary.
+  const activation = ensureDoolittleProvider(runtime, provider);
+  if (activation) {
+    await activation;
+    signal?.throwIfAborted();
   }
+  if (provider !== "openai" && provider !== "anthropic") return;
   if (!deferDesktopDirectApiCredentials()) {
     await syncDoolittleDirectApiRuntimeCredential(runtime, provider);
     if (provider === "openai") await ensureDoolittleDirectApiPlugins(runtime);

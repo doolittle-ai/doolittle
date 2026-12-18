@@ -34,6 +34,60 @@ export async function runEntrypointRuntime(
     );
   }
   const { command, oneShot, jobControlDir } = invocation;
+  // Only the private managed lead can prove profile identity before SDK activation.
+  const profileBoot =
+    command === "api" && Boolean(process.env.DOOLITTLE_DESKTOP_CONTROL_TOKEN);
+  if (sharedEngineHost && profileBoot) {
+    const { loadLocalRuntimeEnv } = await import("../cli/startup");
+    loadLocalRuntimeEnv();
+    const [{ getApplicationSession }, api] = await Promise.all([
+      import("@doolittle/agent/runtime/bootstrap"),
+      import("@doolittle/agent/server"),
+    ]);
+    const session = getApplicationSession();
+    if (api.canDeferDesktopRuntime(session)) {
+      const engine = sharedEngineHost;
+      const close = async (reason: string) => {
+        try {
+          await api.stopApiServer();
+        } finally {
+          try {
+            await engine.stopAll();
+          } finally {
+            await session.dispose(reason, { fast: true });
+          }
+        }
+      };
+      const lifecycle = installRuntimeProcessLifecycle({
+        label: `${session.config.agentName} api`,
+        close,
+        captureFatal: (error, origin) =>
+          entryLogger.captureError("runtime-process-fatal", error, {
+            command,
+            origin,
+          }),
+      });
+      try {
+        const { url } = await api.startApiServer(api.desktopProfile(session));
+        const { DESKTOP_RUNTIME_LISTENING } = await import(
+          "@doolittle/contracts/engine"
+        );
+        if (process.connected) {
+          try {
+            process.send?.({ type: DESKTOP_RUNTIME_LISTENING, url }, () => {});
+          } catch {
+            // The startup listener also recognizes the stdout announcement.
+          }
+        }
+        console.log(`${session.config.agentName} API listening on ${url}`);
+        return 0;
+      } catch (error) {
+        lifecycle.dispose();
+        await close("Doolittle desktop API could not start");
+        throw error;
+      }
+    }
+  }
   if (invocation.immediatePrompt?.trim()) {
     // Once a one-shot prompt reaches this point it is runtime-backed (static
     // prompts returned earlier). stdout now belongs exclusively to the result
@@ -49,7 +103,10 @@ export async function runEntrypointRuntime(
     startServer,
     startServerWhenShellReady,
     apiOwnsRuntimeAfterCli,
-  } = await prepareEntrypointRuntimeBoot(invocation);
+  } = await prepareEntrypointRuntimeBoot(
+    invocation,
+    Boolean(sharedEngineHost && profileBoot),
+  );
 
   let closing: Promise<void> | undefined;
   const closeRuntime = (reason: string) =>

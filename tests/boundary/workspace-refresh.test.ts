@@ -79,7 +79,7 @@ function batch(label: string) {
     gate,
     read: async (path: string) => {
       await gate.promise;
-      if (path === "/runtime/status")
+      if (path === "/runtime/status?view=workspace")
         return { provider: "offline", model: label, plugins: {} };
       if (path.startsWith("/sessions"))
         return {
@@ -119,7 +119,7 @@ function transcript(sessionId: string): SessionSummary {
 it("shows runtime status and projects while conversation history is still loading", async () => {
   const history = createDeferred<{ sessions: [] }>();
   request.mockImplementation(async (path: string) => {
-    if (path === "/runtime/status")
+    if (path === "/runtime/status?view=workspace")
       return { provider: "offline", model: "local", plugins: {} };
     if (path.startsWith("/sessions")) return history.promise;
     return { projects: [{ id: "project" }] };
@@ -137,7 +137,7 @@ it("publishes recent chats first and adds older groups without overwriting a con
     if (path === "/sessions?limit=200")
       return { sessions: [transcript("recent")], hasMore: true };
     if (path === "/sessions?limit=200&offset=1") return older.promise;
-    if (path === "/runtime/status") return status.promise;
+    if (path === "/runtime/status?view=workspace") return status.promise;
     return { projects: [] };
   });
   await mount();

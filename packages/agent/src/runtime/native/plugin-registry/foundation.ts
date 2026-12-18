@@ -17,7 +17,6 @@ import {
   HandoffService,
   PendingPromptsService,
 } from "@elizaos/plugin-assistant";
-import { browserPlugin } from "@elizaos/plugin-browser";
 import character from "../../../character";
 
 const autonomyRoutes = autonomyCapabilities.routes.map((route) => ({
@@ -56,7 +55,7 @@ const MediaGenerationServiceClass =
  * Use the SDK's public assistant composition and explicit host services while
  * retaining Doolittle's own client actions and transport routes.
  */
-export function loadFoundationPlugins(worker = false): Plugin[] {
+export async function loadFoundationPlugins(worker = false): Promise<Plugin[]> {
   return [
     ...createAssistantPlugins(
       {
@@ -88,6 +87,8 @@ export function loadFoundationPlugins(worker = false): Plugin[] {
       ],
       routes: worker ? [] : autonomyRoutes,
     },
-    ...(worker ? [] : [browserPlugin]),
+    ...(worker
+      ? []
+      : [(await import("@elizaos/plugin-browser")).browserPlugin]),
   ];
 }

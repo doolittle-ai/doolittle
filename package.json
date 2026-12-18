@@ -342,6 +342,7 @@
     "ethers": "6.17.0",
     "@solana/buffer-layout-utils": "link:packages/solana-layouts",
     "@solana/web3.js": "1.99.0",
+    "@elizaos/plugin-assistant": "2.0.5",
     "@elizaos/plugin-elizacloud": "2.0.5"
   },
   "allowScripts": {

@@ -9,11 +9,14 @@ import {
 } from "./runtime-control";
 import type { EntrypointSubcommand } from "./subcommand";
 
-export async function prepareEntrypointRuntimeBoot(options: {
-  command: EntrypointSubcommand;
-  shellIsInteractive: boolean;
-  immediatePrompt?: string;
-}) {
+export async function prepareEntrypointRuntimeBoot(
+  options: {
+    command: EntrypointSubcommand;
+    shellIsInteractive: boolean;
+    immediatePrompt?: string;
+  },
+  environmentLoaded = false,
+) {
   const { command, shellIsInteractive } = options;
   const { startupMode, shouldUseCliSurface } =
     resolveEntrypointCommandPlan(command);
@@ -21,7 +24,7 @@ export async function prepareEntrypointRuntimeBoot(options: {
   // The desktop shell owns first-run UX. Running the wizard in its API child
   // would block the health endpoint on interactive stdin.
   if (!desktop) await ensureOnboarded();
-  loadLocalRuntimeEnv();
+  if (!environmentLoaded) loadLocalRuntimeEnv();
 
   if (shouldUseCliSurface) process.env.DOOLITTLE_MODE ??= "cli";
   const usesApi = startupMode === "api";

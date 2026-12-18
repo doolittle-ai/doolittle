@@ -25,10 +25,13 @@ export function hasDesktopControlCapability(request: Request): boolean {
   );
 }
 
-export function withDirectConversationWorkspace(
-  handler: RouteHandler<AppContext>,
-  matches: (url: URL) => boolean,
-): RouteHandler<AppContext> {
+export function withDirectConversationWorkspace<
+  T extends Pick<AppContext, "config"> &
+    (
+      | { runtime: AppContext["runtime"] }
+      | { profileAgentId: string }
+    ) = AppContext,
+>(handler: RouteHandler<T>, matches: (url: URL) => boolean): RouteHandler<T> {
   return async (context, request, url) => {
     if (!matches(url) || !isDesktopWorkspaceRuntime()) {
       return handler(context, request, url);
@@ -52,7 +55,10 @@ export function withDirectConversationWorkspace(
           return runWithConversationWorkspace(
             {
               sessionId: "operator-inventory",
-              botId: String(context.runtime.agentId),
+              botId:
+                "profileAgentId" in context
+                  ? context.profileAgentId
+                  : String(context.runtime.agentId),
               workspacePath,
             },
             () => Promise.resolve(handler(context, request, url)),

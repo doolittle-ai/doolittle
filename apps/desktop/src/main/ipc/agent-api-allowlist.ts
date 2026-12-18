@@ -149,7 +149,11 @@ export const API_ALLOWLIST: Record<HttpMethod, AllowedApiPath[]> = {
       ],
       validateQuery: validateActivityFilters,
     },
-    { exact: "/runtime/status" },
+    {
+      exact: "/runtime/status",
+      allowedQueries: ["view"],
+      validateQuery: (query) => validateEnumQuery(query, "view", ["workspace"]),
+    },
     { exact: "/autonomy/status" },
     { exact: "/runtime/e2b" },
     { exact: "/e2b/sandboxes" },

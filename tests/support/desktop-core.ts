@@ -65,6 +65,11 @@ export async function launchDesktop(
     liveCoding?: boolean;
     lockedAccounts?: boolean;
     sourceCheckout?: string;
+    /** Observe browsing before issuing the explicit full SDK status request. */
+    beforeRuntimeRequest?: (
+      app: ElectronApplication,
+      page: Page,
+    ) => Promise<void>;
   } = {},
 ): Promise<DesktopFixture> {
   if (options.liveCoding && process.env.DOOLITTLE_RUN_LIVE_CODING !== "true") {
@@ -210,6 +215,10 @@ export async function launchDesktop(
           );
         });
       });
+      if (options.beforeRuntimeRequest && app) {
+        await workbench;
+        await options.beforeRuntimeRequest(app, currentPage);
+      }
       let startupSnapshot: StartupStateSnapshot | undefined;
       await expect
         .poll(

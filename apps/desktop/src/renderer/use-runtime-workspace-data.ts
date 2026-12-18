@@ -215,7 +215,7 @@ export function useRuntimeWorkspaceData(
       setGlobalError("");
       const [status, inventory, projectList] = await Promise.allSettled([
         desktopRequest<RuntimeStatus>(
-          "/runtime/status",
+          "/runtime/status?view=workspace",
           "GET",
           undefined,
           signal,

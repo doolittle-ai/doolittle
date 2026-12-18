@@ -20,7 +20,7 @@ function optionalProjectId(url: URL): string | Response | undefined {
 }
 
 export async function handleSessionRoutes(
-  context: AppContext,
+  context: Pick<AppContext, "services"> & Partial<Pick<AppContext, "runtime">>,
   request: Request,
   url: URL,
 ): Promise<Response | null> {

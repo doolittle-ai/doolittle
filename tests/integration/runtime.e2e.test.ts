@@ -54,6 +54,28 @@ describe("fresh shared-engine source runtime acceptance", () => {
     await h?.close();
   }, 30_000);
 
+  it("browses a new profile without initializing Eliza and keeps the same lead identity after a write", async () => {
+    expect(h.beforeActivation.hasDatabase).toBe(false);
+    expect(h.beforeActivation.reads).toMatchObject([
+      { sessions: [] },
+      { projects: [] },
+      { runs: [] },
+      {
+        startup: {
+          hotPathReady: false,
+          phases: { runtime: { status: "deferred" } },
+        },
+      },
+    ]);
+    const lead = await json<Identity>(h.leadUrl, "/runtime/bot-identity");
+    expect(lead.agentId).toBe(h.beforeActivation.agentId);
+    const status = await json<{ startup: { hotPathReady: boolean } }>(
+      h.leadUrl,
+      "/runtime/status",
+    );
+    expect(status.startup.hotPathReady).toBe(true);
+  });
+
   it("isolates two named SDK workers in one process and enforces independently approved roots through worker RPC", async () => {
     const [a, b] = h.bots;
     const [urlA, urlB] = h.urls;

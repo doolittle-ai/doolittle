@@ -61,7 +61,7 @@ function optionalText(value: unknown, max: number): string | null | undefined {
 }
 
 function withResources(
-  context: AppContext,
+  context: Pick<AppContext, "services">,
   project: NonNullable<
     ReturnType<AppContext["services"]["sessions"]["getProject"]>
   >,
@@ -73,7 +73,7 @@ function withResources(
 }
 
 export async function handleProjectRoutes(
-  context: AppContext,
+  context: Pick<AppContext, "services">,
   request: Request,
   url: URL,
 ): Promise<Response | null> {

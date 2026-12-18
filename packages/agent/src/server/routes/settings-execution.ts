@@ -5,6 +5,7 @@ import {
   withLinkedProviderMutationLock,
 } from "../../runtime/linked-provider-accounts/index";
 import { applyAccountPoolApiCredentials } from "../../runtime/native/account-pool/index";
+import { ensureDoolittleProvider } from "../../runtime/native/plugin-registry/providers";
 import { getEffectiveShellStatus } from "../../runtime/native/service-bridge/tooling/index";
 import {
   getTuiTheme,
@@ -142,15 +143,8 @@ export async function handleSettingsExecutionRoutes(
   request: Request,
   url: URL,
 ): Promise<Response | null> {
-  if (request.method === "GET" && url.pathname === "/settings") {
-    return json({
-      settings: context.services.settings.get(),
-    });
-  }
-
-  if (request.method === "GET" && url.pathname === "/theme") {
-    return json(buildThemePayload(context.services.settings.get().ui.theme));
-  }
+  const read = readDesktopSettings(context, request, url);
+  if (read) return read;
 
   if (request.method === "GET" && url.pathname === "/execution/status") {
     const active = context.services.settings.get().execution;
@@ -158,42 +152,6 @@ export async function handleSettingsExecutionRoutes(
       active,
       backends: await context.services.terminal.health(),
       native: await getEffectiveShellStatus(context.runtime),
-    });
-  }
-
-  if (
-    request.method === "GET" &&
-    url.pathname === "/execution/input-requests"
-  ) {
-    const status = url.searchParams.get("status")?.trim().toLowerCase();
-    if (status && !INPUT_REQUEST_STATUSES.has(status)) {
-      return json({ error: "invalid input request status" }, 400);
-    }
-    const roomId = url.searchParams.get("roomId")?.trim();
-    return json({
-      requests: context.services.inputRequests
-        .list(status as UserInputRequestStatus | undefined, roomId || undefined)
-        .slice(0, 100),
-    });
-  }
-
-  if (request.method === "GET" && url.pathname === "/execution/approvals") {
-    const status = url.searchParams.get("status")?.trim().toLowerCase();
-    if (status && !APPROVAL_STATUSES.has(status)) {
-      return json({ error: "invalid approval status" }, 400);
-    }
-    return json({
-      approvals: context.services.executionApprovals
-        .list(
-          status as
-            | "pending"
-            | "approved"
-            | "denied"
-            | "used"
-            | "expired"
-            | undefined,
-        )
-        .slice(0, 100),
     });
   }
 
@@ -418,6 +376,11 @@ export async function handleSettingsExecutionRoutes(
       change.path.startsWith("model."),
     );
     const applyChanges = async () => {
+      const provider = changes
+        .filter((change) => change.path === "model.provider")
+        .at(-1)?.value;
+      if (typeof provider === "string")
+        await ensureDoolittleProvider(context.runtime, provider);
       const next = context.services.settings.setMany(changes);
       if (updatesModelRoute) {
         syncProviderSettings(context, next);
@@ -468,6 +431,60 @@ export async function handleSettingsExecutionRoutes(
     const theme = previousTuiTheme(context.services.settings.get().ui.theme);
     const settings = context.services.settings.set("ui.theme", theme);
     return json(buildThemePayload(settings.ui.theme));
+  }
+
+  return null;
+}
+
+export function readDesktopSettings(
+  context: Pick<AppContext, "services">,
+  request: Request,
+  url: URL,
+): Response | null {
+  if (request.method === "GET" && url.pathname === "/settings") {
+    return json({
+      settings: context.services.settings.get(),
+    });
+  }
+
+  if (request.method === "GET" && url.pathname === "/theme") {
+    return json(buildThemePayload(context.services.settings.get().ui.theme));
+  }
+
+  if (
+    request.method === "GET" &&
+    url.pathname === "/execution/input-requests"
+  ) {
+    const status = url.searchParams.get("status")?.trim().toLowerCase();
+    if (status && !INPUT_REQUEST_STATUSES.has(status)) {
+      return json({ error: "invalid input request status" }, 400);
+    }
+    const roomId = url.searchParams.get("roomId")?.trim();
+    return json({
+      requests: context.services.inputRequests
+        .list(status as UserInputRequestStatus | undefined, roomId || undefined)
+        .slice(0, 100),
+    });
+  }
+
+  if (request.method === "GET" && url.pathname === "/execution/approvals") {
+    const status = url.searchParams.get("status")?.trim().toLowerCase();
+    if (status && !APPROVAL_STATUSES.has(status)) {
+      return json({ error: "invalid approval status" }, 400);
+    }
+    return json({
+      approvals: context.services.executionApprovals
+        .list(
+          status as
+            | "pending"
+            | "approved"
+            | "denied"
+            | "used"
+            | "expired"
+            | undefined,
+        )
+        .slice(0, 100),
+    });
   }
 
   return null;

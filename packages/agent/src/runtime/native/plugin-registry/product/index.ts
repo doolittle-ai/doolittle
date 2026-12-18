@@ -49,7 +49,6 @@ import {
 } from "../../../bootstrap/runtime/index";
 import { PgliteMaintenanceService } from "../../../bootstrap/runtime/pglite-maintenance";
 import { createAwarenessRuntimeService } from "./awareness-service";
-import { createBrowserRuntimeService } from "./browser-service";
 import { createGatewayRuntimeService } from "./gateway-service";
 import { createMcpRuntimeService } from "./mcp-service";
 import { createSchedulerRuntimeService } from "./scheduler-service";
@@ -58,11 +57,11 @@ import { createTriggerRuntimeServices } from "./trigger-runtime-service";
 
 export const DOOLITTLE_RUNTIME_PLUGIN_ID = "doolittle-runtime";
 
-export function createDoolittleProductPlugin(
+export async function createDoolittleProductPlugin(
   services: AppServices,
   config: EnvConfig,
   workerBot?: BotDefinition | null,
-): Plugin {
+): Promise<Plugin> {
   const availableActions = [
     createCodingAction(),
     createConsultBotAction(services),
@@ -139,7 +138,9 @@ export function createDoolittleProductPlugin(
         ...(workerBot
           ? []
           : [
-              createBrowserRuntimeService(services),
+              (await import("./browser-service")).createBrowserRuntimeService(
+                services,
+              ),
               gateway,
               createMcpRuntimeService(services),
               createSchedulerRuntimeService(services),

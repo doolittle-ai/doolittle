@@ -40,7 +40,7 @@ export function resolveRuntimeWorkspacePath(value: unknown): string {
 }
 
 export function switchRuntimeWorkspace(
-  context: AppContext,
+  context: Pick<AppContext, "config" | "services">,
   value: unknown,
 ): string {
   if (readWorkerBotProfile() || currentConversationWorkspace()) {
@@ -79,7 +79,7 @@ export class RuntimeWorkspaceConflictError extends Error {
 }
 
 export async function handleRuntimeWorkspaceRoutes(
-  context: AppContext,
+  context: Pick<AppContext, "config" | "services">,
   request: Request,
   url: URL,
 ): Promise<Response | null> {

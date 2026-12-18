@@ -9,6 +9,7 @@ import {
 } from "../linked-provider-accounts/index";
 import { applyAccountPoolApiCredentials } from "../native/account-pool/index";
 import { checkOllamaReadiness } from "../native/plugin-registry/ollama-readiness";
+import { ensureDoolittleProvider } from "../native/plugin-registry/providers";
 import { getEffectiveShellStatus } from "../native/service-bridge/tooling/index";
 import {
   DEFAULT_TUI_THEME,
@@ -41,10 +42,10 @@ function coerceSettingValue(raw: string): boolean | number | string {
 
 async function updateModelSettings(
   context: AgentExecutionContext,
-  update: () => void,
+  update: () => void | Promise<void>,
 ) {
   return withLinkedProviderMutationLock(context.runtime, async () => {
-    update();
+    await update();
     const settings = context.services.settings.get();
     syncProviderSettings(context, settings);
     await applyAccountPoolApiCredentials({
@@ -182,8 +183,8 @@ async function activateLinkedRoute(
   modelOverride?: string,
 ): Promise<string> {
   try {
-    await updateModelSettings(context, () => {
-      activateLinkedProvider(context, provider);
+    await updateModelSettings(context, async () => {
+      await activateLinkedProvider(context, provider);
       if (modelOverride) {
         context.services.settings.set("model.model", modelOverride);
       }
@@ -304,7 +305,9 @@ export async function handleSettingsThemeCommand(
     }
     const path = field.startsWith("model.") ? field : `model.${field}`;
     try {
-      const settings = await updateModelSettings(context, () => {
+      const settings = await updateModelSettings(context, async () => {
+        if (path === "model.provider")
+          await ensureDoolittleProvider(context.runtime, valueRaw);
         context.services.settings.set(path, coerceSettingValue(valueRaw));
       });
       return JSON.stringify(settings.model, null, 2);

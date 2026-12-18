@@ -29,7 +29,7 @@ function isSharedRoute(route: SessionRoute): boolean {
 }
 
 export async function withConversationKinds(
-  context: AppContext,
+  context: Pick<AppContext, "services"> & Partial<Pick<AppContext, "runtime">>,
   summaries: SessionSummary[],
 ): Promise<SessionSummary[]> {
   if (summaries.length === 0) return summaries;
