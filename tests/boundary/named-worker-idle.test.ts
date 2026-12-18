@@ -24,10 +24,12 @@ it("reports only worker idleness and protects approvals, active runs, commands a
     throw new Error("No live shell work is allowed here");
   });
   const runs = vi.fn<() => object[]>(() => []);
+  const inputs = vi.fn<() => object[]>(() => []);
   const approvals = vi.fn<() => object[]>(() => []);
   const context = {
     services: {
       runController: { listReceiptStatuses: runs },
+      inputRequests: { list: inputs },
       executionApprovals: { list: approvals },
       terminal,
     },
@@ -46,6 +48,9 @@ it("reports only worker idleness and protects approvals, active runs, commands a
     expect(approvals).toHaveBeenCalledWith("pending");
     runs.mockReturnValueOnce([{ status: "waiting" }]);
     expect(await read()).toEqual({ idle: false });
+    inputs.mockReturnValueOnce([{ status: "pending" }]);
+    expect(await read()).toEqual({ idle: false });
+    expect(inputs).toHaveBeenCalledWith("pending");
     approvals.mockReturnValueOnce([{ status: "pending" }]);
     expect(await read()).toEqual({ idle: false });
 

@@ -347,8 +347,10 @@ export function ChatSessionPanel({
     cancelRequest,
   } = useChatRunLifecycle({
     coordinator,
-    paneReady: backend.phase === "ready" && !coordinator && visible,
-    nativeHostReady: backend.phase === "ready",
+    // The desktop host owns saved transcripts and drafts. Both remain
+    // available between named-worker activations.
+    paneReady: hostBackend.phase === "ready" && !coordinator && visible,
+    nativeHostReady: hostBackend.phase === "ready",
     selectedId,
     hostBackend,
     inventoryIdentityPath: inventoryWorkspacePath ?? hostWorkspacePath,

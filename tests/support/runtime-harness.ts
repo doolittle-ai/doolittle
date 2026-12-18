@@ -98,10 +98,20 @@ export async function runtimeHarness() {
       confirmAutomation: async () => true,
     },
   );
+  // Direct fetches in this harness bypass desktop IPC. Claim the same activity
+  // lease while the tests hold a live worker URL, including after restart.
+  const leases = new Map<string, () => void>();
+  const openWorker = async (id: string) => {
+    const release = registry.retainNamedActivity(id);
+    leases.get(id)?.();
+    leases.set(id, release);
+    return endpoint((await registry.backendFor(id)).getState().url);
+  };
   const shutdown = async () => {
     const errors: unknown[] = [];
     try {
       await registry.stopAll();
+      registry.conversations.close();
     } catch (error) {
       errors.push(error);
     }
@@ -110,6 +120,8 @@ export async function runtimeHarness() {
     } catch (error) {
       errors.push(error);
     }
+    for (const release of leases.values()) release();
+    leases.clear();
     if (errors.length)
       throw new AggregateError(
         errors,
@@ -174,14 +186,10 @@ export async function runtimeHarness() {
     registry.bindConversationWorkspace(botA.id, sessionA, projects[0]);
     registry.bindConversationWorkspace(botA.id, sessionB, projects[1]);
     registry.bindConversationWorkspace(botB.id, sessionOther, projects[1]);
-    const [backendA, backendB] = await Promise.all([
-      registry.backendFor(botA.id),
-      registry.backendFor(botB.id),
-    ]);
-    const urls = [
-      endpoint(backendA.getState().url),
-      endpoint(backendB.getState().url),
-    ] as const;
+    const urls = await Promise.all([
+      openWorker(botA.id),
+      openWorker(botB.id),
+    ] as const);
     return {
       root,
       workspaces,
@@ -194,6 +202,7 @@ export async function runtimeHarness() {
       bots: [botA, botB] as const,
       sessions: [sessionA, sessionB, sessionOther] as const,
       urls,
+      openWorker,
       close: shutdown,
     };
   } catch (error) {

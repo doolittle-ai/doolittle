@@ -397,8 +397,7 @@ describe("fresh shared-engine source runtime acceptance", () => {
     await h.registry.stop(a.id);
     expect((await fetch(`${urlB}/health`)).status).toBe(200);
     expect((await h.registry.backendFor(b.id)).getState().url).toBe(urlB);
-    const restartedUrl = (await h.registry.backendFor(a.id)).getState()
-      .url as string;
+    const restartedUrl = await h.openWorker(a.id);
     expect(
       await json<Identity>(restartedUrl, "/runtime/bot-identity"),
     ).toMatchObject({ botId: a.id, agentId: a.agentId });

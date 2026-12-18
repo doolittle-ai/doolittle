@@ -198,6 +198,18 @@ async function showSensitiveActionConfirmation(
   return result.response === 0;
 }
 
+// The renderer may briefly show a ready worker after the host retires it.
+// Polling and draft assistance can query a live worker, but must never start
+// one or reset its idle timer.
+const namedChatBackgroundReads = new Set([
+  "/execution/approvals",
+  "/execution/input-requests",
+  "/commands/catalog",
+  "/profiles/users/recall",
+  "/sessions/usage",
+  "/sessions/summary",
+]);
+
 export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
   const {
     ipcMain,
@@ -625,8 +637,15 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
           named &&
           request.method === "GET" &&
           pathname === "/sessions/messages";
+        const passiveChatRead =
+          named &&
+          request.method === "GET" &&
+          namedChatBackgroundReads.has(pathname);
         const passive =
-          passiveRunRead || passiveNamedSessionList || passiveNamedHistory;
+          passiveRunRead ||
+          passiveNamedSessionList ||
+          passiveNamedHistory ||
+          passiveChatRead;
         // History and status polling must not keep idle workers alive forever.
         if (bots && named && !passive)
           releaseNamedActivity = bots.retainNamedActivity(botId);
@@ -667,6 +686,10 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
                 new URL(request.path, "http://desktop.local").searchParams,
               );
             }
+            if (passiveChatRead)
+              throw new Error(
+                "The local runtime is not live; chat details are unavailable.",
+              );
             throw new Error(
               passiveNamedSessionList
                 ? "The local runtime is not live; conversation inventory is unavailable."

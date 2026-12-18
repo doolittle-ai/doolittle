@@ -699,9 +699,7 @@ test.describe("fresh native desktop", () => {
       const composer = page.getByRole("combobox", {
         name: "Message Fresh Scout",
       });
-      // Creating a named bot starts a second cold SDK worker after the lead
-      // runtime is ready. Wait for its observable readiness, not the default
-      // five-second assertion budget; the journey still has its 60s deadline.
+      // A new bot allows drafting before dispatch starts its worker.
       await expect(composer).toBeEnabled({ timeout: 30_000 });
       await composer.fill("A short offline hello");
       await chooseSidebarChatScope(page, "Doolittle");
@@ -1017,6 +1015,7 @@ test.describe("fresh native desktop", () => {
           database.close();
         }
       }
+      owners.close();
       const groupTitle = "Telegram fixture group";
       const groupText = "Stored Telegram group fixture";
       const route = new GatewaySessionService(
@@ -1092,6 +1091,21 @@ test.describe("fresh native desktop", () => {
 
       await chooseSidebarChatScope(page, "Inventory Scout");
       await expect(historyRows).toHaveCount(10);
+      await historyRows.first().click();
+      await expect(
+        page
+          .getByLabel("Conversation detail")
+          .filter({
+            has: page.getByRole("combobox", {
+              name: "Message Inventory Scout",
+            }),
+          })
+          .getByText("Stored private conversation", { exact: true }),
+      ).toBeVisible();
+      const { bots } = await agentRequest<{
+        bots: { id: string; state: string }[];
+      }>(page, "/bots");
+      expect(bots.find((bot) => bot.id === scout.id)?.state).toBe("stopped");
       await expect(groupChat).toHaveCount(0);
       const previous = await page.evaluate(() =>
         window.doolittle.ui?.getSelection(),

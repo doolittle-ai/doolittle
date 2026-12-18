@@ -496,6 +496,29 @@ it("serves owner-verified paged named-bot history without activating a stopped w
   try {
     const invoke = handlers.get(desktopIpcChannels.invoke.agentRequest);
     if (!invoke) throw new Error("Agent transport IPC handler is missing.");
+    // A stale renderer catalog can still show this retired bot as ready.
+    // Every automatic composer poll must stay off the activation path.
+    const hold = vi.spyOn(bots, "retainNamedActivity");
+    for (const [index, path] of [
+      "/execution/approvals?status=pending",
+      "/execution/input-requests?status=pending",
+      "/commands/catalog",
+      "/profiles/users/recall?userId=desktop-user&query=notes",
+      "/sessions/usage?sessionId=owned-history",
+      "/sessions/summary?sessionId=owned-history",
+    ].entries()) {
+      await expect(
+        invoke(sender, {
+          requestId: `stale-composer-${index}`,
+          botId: named.id,
+          path,
+          method: "GET",
+          headers: {},
+        }),
+      ).rejects.toThrow("runtime is not live");
+    }
+    expect(hold).not.toHaveBeenCalled();
+    expect(activate).not.toHaveBeenCalled();
     const first = await invoke(sender, {
       requestId: "passive-history-first",
       botId: named.id,

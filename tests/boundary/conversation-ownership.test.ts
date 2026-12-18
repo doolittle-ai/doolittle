@@ -243,3 +243,21 @@ it("commits inventory activity with the live run while backfill preserves timest
   expect(other.get("chat")?.updatedAt).toBe(run.createdAt);
   expect(ledger.bindRun("lead", "chat", "live", { touch: true })).toEqual(run);
 });
+
+it("recovers committed owners from a crash before the WAL was checkpointed", () => {
+  const source = fixture();
+  const writer = source.open();
+  const owner = writer.bind("lead", "session", undefined, source.root);
+  writer.bindRun("lead", "session", "run");
+  // Capture a quiescent writer's files before close can checkpoint them.
+  const copy = fixture();
+  for (const suffix of ["", ".identity", "-wal"]) {
+    copyFileSync(source.path + suffix, copy.path + suffix);
+  }
+  const recovered = copy.open();
+  expect(recovered.get("session")).toEqual(owner);
+  expect(recovered.getRun("run")).toMatchObject({
+    botId: "lead",
+    sessionId: "session",
+  });
+});
