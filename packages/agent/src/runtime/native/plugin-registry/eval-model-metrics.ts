@@ -15,6 +15,7 @@ export interface CodexModelCallMetric {
   providerDurationMs: number;
   firstTextMs: number | null;
   inputTokens: number | null;
+  cacheReadInputTokens?: number;
   outputTokens: number | null;
   totalTokens: number | null;
 }

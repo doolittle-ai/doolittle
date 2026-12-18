@@ -16,15 +16,21 @@ import {
 
 export interface DesktopProfile
   extends Pick<AppContext, "config" | "services"> {
+  readonly hasExistingStore: boolean;
   profileAgentId: string;
   phase(): ApplicationSession["phase"];
   activate(): Promise<AppContext>;
 }
 
-/** An existing SQL store can own scheduled tasks even with no connectors.
- * Leave its boot and recovery path intact. Only a genuinely absent database
- * and an unconfigured gateway permit deferring the lead engine. */
-export function canDeferDesktopRuntime(session: ApplicationSession): boolean {
+export type DesktopProfileBootMode = "deferred" | "eager";
+
+/** Local PGlite profiles can expose passive data before activation. Existing
+ * stores activate eagerly so owned scheduled work recovers; fresh stores stay
+ * deferred. Connector, worker, non-loopback and external database runtimes use
+ * the normal boot path. */
+export function resolveDesktopProfileBootMode(
+  session: ApplicationSession,
+): DesktopProfileBootMode | null {
   const { config } = session;
   if (
     session.workerBotId ||
@@ -32,23 +38,30 @@ export function canDeferDesktopRuntime(session: ApplicationSession): boolean {
     process.env.DATABASE_URL?.trim() ||
     process.env.POSTGRES_URL?.trim()
   )
-    return false;
+    return null;
   const path = getPgliteDataDir(config);
   assertPgliteRepairIdle(path);
-  if (lstatSync(path, { throwIfNoEntry: false })) return false;
+  const reopened = Boolean(lstatSync(path, { throwIfNoEntry: false }));
   if (
     Object.entries(session.services.gatewayConfig.platforms).some(
       ([platform, value]) =>
         platform !== "api" && platform !== "cli" && value.enabled,
     )
   )
-    return false;
-  return !getNativePluginCatalog(config).some(
-    (entry) => entry.category === "messaging" && entry.enabled,
-  );
+    return null;
+  if (
+    getNativePluginCatalog(config).some(
+      (entry) => entry.category === "messaging" && entry.enabled,
+    )
+  )
+    return null;
+  return reopened ? "eager" : "deferred";
 }
 
-export function desktopProfile(session: ApplicationSession): DesktopProfile {
+export function desktopProfile(
+  session: ApplicationSession,
+  mode: DesktopProfileBootMode = "deferred",
+): DesktopProfile {
   const { config, services } = session;
   services.startupState.markDeferred(
     "runtime",
@@ -58,10 +71,16 @@ export function desktopProfile(session: ApplicationSession): DesktopProfile {
   return {
     config,
     services,
+    hasExistingStore: mode === "eager",
     profileAgentId: character.id ?? stringToUuid(config.agentName),
     phase: () => session.phase,
     activate() {
-      activation ??= session
+      if (activation) return activation;
+      services.startupState.markWarming(
+        "runtime",
+        "Opening the agent and its database.",
+      );
+      activation = session
         .ensureRuntime({ startupMode: "api", eagerDeferredHydration: false })
         .then((context) => {
           session.shutdownSignal.throwIfAborted();
@@ -84,7 +103,7 @@ export function desktopProfile(session: ApplicationSession): DesktopProfile {
           return context;
         })
         .catch((error) => {
-          activation = undefined;
+          if (mode === "deferred") activation = undefined;
           throw error;
         });
       return activation;
@@ -178,7 +197,8 @@ export async function readDesktopProfile(
     case "/commands/catalog":
       return commandInventory(profile, request, url);
     case "/delegation/tasks":
-      // There is no SDK database and this process has never admitted a task.
+      // Existing stores may own tasks that need recovery before we can answer.
+      if (profile.hasExistingStore) return null;
       return url.searchParams.get("status") === "running"
         ? json({ tasks: [] })
         : null;

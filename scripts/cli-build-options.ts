@@ -13,6 +13,7 @@ export function cliBuildOptions(): BuildOptions {
       "src/index.ts",
       "src/acp-server.ts",
       "src/managed-runtime.ts",
+      "src/doolittle-seed.ts",
     ],
     bundle: true,
     splitting: true,

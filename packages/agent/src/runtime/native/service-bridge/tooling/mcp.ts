@@ -1,11 +1,7 @@
-import { getMcpServerDetails, searchMcpMarketplace } from "@elizaos/plugin-mcp";
 import type { RuntimeLike } from "../runtime-contracts";
 import { requireNativeMcp } from "./native-services";
 
 const MCP_MARKETPLACE_SOURCE = "@elizaos/plugin-mcp";
-
-const searchMarketplace = searchMcpMarketplace;
-const getMarketplaceServer = getMcpServerDetails;
 
 function marketplaceAbortError(signal: AbortSignal): Error {
   const reason = signal.reason;
@@ -107,8 +103,10 @@ export async function searchEffectiveMcpMarketplace(
 ) {
   try {
     if (signal?.aborted) throw marketplaceAbortError(signal);
+    const { searchMcpMarketplace } = await import("@elizaos/plugin-mcp");
+    if (signal?.aborted) throw marketplaceAbortError(signal);
     const result = await withMarketplaceAbort(
-      searchMarketplace(query, limit, { signal }),
+      searchMcpMarketplace(query, limit, { signal }),
       signal,
     );
     return {
@@ -138,8 +136,10 @@ export async function getEffectiveMcpMarketplaceServer(
 ) {
   try {
     if (signal?.aborted) throw marketplaceAbortError(signal);
+    const { getMcpServerDetails } = await import("@elizaos/plugin-mcp");
+    if (signal?.aborted) throw marketplaceAbortError(signal);
     const server = await withMarketplaceAbort(
-      getMarketplaceServer(name, { signal }),
+      getMcpServerDetails(name, { signal }),
       signal,
     );
     return {

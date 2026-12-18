@@ -4,8 +4,10 @@ import { homedir } from "node:os";
 import { delimiter, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  DESKTOP_DATABASE_START_FAILED,
   DESKTOP_RUNTIME_LISTENING,
   DESKTOP_RUNTIME_READY_ACK,
+  isRecoverablePgliteStartupFailure,
 } from "@doolittle/contracts/engine";
 import type { BackendState } from "../shared/contracts";
 import { BackendUrlParser } from "./backend-url";
@@ -133,23 +135,6 @@ function sanitizeBackendDiagnostic(
     redacted = redacted.replaceAll(secret, "[REDACTED]");
   }
   return redacted.trim().slice(-EXIT_DIAGNOSTIC_LIMIT);
-}
-
-function isRecoverablePgliteStartupFailure(output: string): boolean {
-  const normalized = output.toLowerCase();
-  // Contention is not corruption. Another live process may own this healthy
-  // directory; never move it aside and start a second, empty database.
-  if (
-    /already\s+(?:in\s+use|locked)|lock.*(?:held|in\s+use)/u.test(normalized)
-  ) {
-    return false;
-  }
-  return (
-    normalized.includes("pglite") &&
-    (normalized.includes("aborted()") ||
-      normalized.includes("initialization failed") ||
-      normalized.includes("startup failed"))
-  );
 }
 
 function preserveFailedPgliteDataDir(
@@ -353,12 +338,16 @@ export class BackendManager extends RuntimeEndpoint {
   }
 
   start(): Promise<BackendState> {
+    return this.beginStart(false);
+  }
+
+  private beginStart(recovered: boolean): Promise<BackendState> {
     if (this.activeStops > 0 || !runtimeStartsAllowed()) {
       return Promise.resolve(this.getState());
     }
     if (this.state.phase === "ready") return Promise.resolve(this.getState());
     if (this.startup) return this.startup;
-    this.startup = this.startImpl()
+    this.startup = this.startImpl(recovered)
       .catch((error: unknown) => {
         if (this.stopping) return this.getState();
         const next: BackendState = {
@@ -562,15 +551,39 @@ export class BackendManager extends RuntimeEndpoint {
       }
       rejectUrl?.(error);
     });
+    let databaseStartFailed = false;
     child.once("exit", (code, signal) => {
       engineClient?.dispose();
       if (this.engineClient === engineClient) this.engineClient = null;
       detachWorkerHost();
       this.options.onHostDisconnect?.();
-      if (this.child === child) this.child = null;
+      if (this.child !== child) return;
+      this.child = null;
+      databaseStartFailed =
+        this.options.sharedEngine === true &&
+        code === DESKTOP_DATABASE_START_FAILED;
       const detail = backendExitDetail(code, signal, recentOutput, environment);
       rejectUrl?.(new Error(detail));
       if (!this.stopping && this.state.phase === "ready") {
+        if (
+          databaseStartFailed &&
+          !pgliteRecoveryAttempted &&
+          runtimeStartsAllowed() &&
+          !this.activeStops
+        ) {
+          try {
+            preserveFailedPgliteDataDir(this.runtimeDataDir);
+            this.update({
+              phase: "booting",
+              message:
+                "Recovering the local database and restarting Doolittle…",
+            });
+            void this.beginStart(true);
+            return;
+          } catch {
+            // Leave the failed store intact and surface the original failure.
+          }
+        }
         recordUnexpectedBackendExit(this.runtimeDataDir, detail, code, signal);
         this.update({
           phase: "degraded",
@@ -594,13 +607,15 @@ export class BackendManager extends RuntimeEndpoint {
     try {
       const url = await urlPromise;
       this.assertStartingChild(child);
-      await this.waitForHealth(url, child, deadline);
       const remaining = deadline - Date.now();
       if (remaining <= 0) throw new Error("Runtime identity check timed out.");
-      const identity = await this.readBotIdentity(
-        url,
-        Math.min(5_000, remaining),
-      );
+      // Health and identity are independent pre-activation probes. Run them
+      // together so the hydration acknowledgement is not serialized behind a
+      // second loopback round trip.
+      const [, identity] = await Promise.all([
+        this.waitForHealth(url, child, deadline),
+        this.readBotIdentity(url, Math.min(5_000, remaining)),
+      ]);
       this.assertStartingChild(child);
       const next: BackendState = {
         phase: "ready",
@@ -630,7 +645,7 @@ export class BackendManager extends RuntimeEndpoint {
       if (this.stopping) return this.getState();
       if (
         !pgliteRecoveryAttempted &&
-        isRecoverablePgliteStartupFailure(recentOutput)
+        (databaseStartFailed || isRecoverablePgliteStartupFailure(recentOutput))
       ) {
         try {
           preserveFailedPgliteDataDir(this.runtimeDataDir);

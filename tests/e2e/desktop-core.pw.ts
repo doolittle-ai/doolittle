@@ -269,6 +269,9 @@ test.describe("fresh native desktop", () => {
     const desktop = await launchDesktop(undefined, {
       lockedAccounts: true,
       async beforeRuntimeRequest(_, page) {
+        expect(await agentRequest(page, "/sessions?limit=20")).toMatchObject({
+          sessions: [],
+        });
         phases.push(
           await page.evaluate(async () => {
             const status = await window.doolittle.requestAgent({
@@ -308,10 +311,18 @@ test.describe("fresh native desktop", () => {
           async () => (await window.doolittle.getBackendState()).phase,
         ),
       ).toBe("ready");
-      expect(desktop.startup.coreReadyMs).toBeLessThanOrEqual(
-        desktop.startup.apiReadyMs,
+      // The private host can now answer while the scheduler is recovering.
+      // A reopened database must activate even without a first user message.
+      expect(phases).toHaveLength(2);
+      expect(["warming", "ready"]).toContain(phases[1]);
+      expect(await agentRequest(desktop.page, "/runtime/status")).toMatchObject(
+        {
+          startup: {
+            hotPathReady: true,
+            phases: { runtime: { status: "ready" } },
+          },
+        },
       );
-      expect(phases).toEqual(["deferred", "ready"]);
       expect(readFileSync(credential, "utf8")).toBe(before);
     } finally {
       await desktop.dispose();

@@ -45,7 +45,8 @@ export async function runEntrypointRuntime(
       import("@doolittle/agent/server"),
     ]);
     const session = getApplicationSession();
-    if (api.canDeferDesktopRuntime(session)) {
+    const profileBootMode = api.resolveDesktopProfileBootMode(session);
+    if (profileBootMode) {
       const engine = sharedEngineHost;
       const close = async (reason: string) => {
         try {
@@ -67,11 +68,30 @@ export async function runEntrypointRuntime(
             origin,
           }),
       });
+      const profile = api.desktopProfile(session, profileBootMode);
       try {
-        const { url } = await api.startApiServer(api.desktopProfile(session));
-        const { DESKTOP_RUNTIME_LISTENING } = await import(
-          "@doolittle/contracts/engine"
-        );
+        const { url } = await api.startApiServer(profile);
+        const { DESKTOP_RUNTIME_LISTENING, DESKTOP_DATABASE_START_FAILED } =
+          await import("@doolittle/contracts/engine");
+        if (profileBootMode === "eager") {
+          // Passive reads can proceed while the existing scheduler and any
+          // unfinished work recover. The desktop owns the single repair retry.
+          void profile.activate().catch(async (error: unknown) => {
+            if (lifecycle.closing || session.shutdownSignal.aborted) return;
+            lifecycle.dispose();
+            entryLogger.captureError("desktop-lead-activation-failed", error);
+            const { canRecoverDesktopDatabase } = await import(
+              "@doolittle/agent/runtime/bootstrap/runtime/desktop-recovery"
+            );
+            const databaseFailure = canRecoverDesktopDatabase(error);
+            try {
+              await close("Desktop runtime activation failed");
+            } catch {
+              process.exit(1);
+            }
+            process.exit(databaseFailure ? DESKTOP_DATABASE_START_FAILED : 1);
+          });
+        }
         if (process.connected) {
           try {
             process.send?.({ type: DESKTOP_RUNTIME_LISTENING, url }, () => {});

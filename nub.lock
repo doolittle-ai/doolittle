@@ -201,6 +201,9 @@ importers:
       '@doolittle/evals':
         specifier: workspace:*
         version: link:packages/evals
+      '@electric-sql/pglite':
+        specifier: 0.4.6
+        version: 0.4.6
       '@elizaos/plugin-assistant':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)

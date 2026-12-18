@@ -116,39 +116,19 @@ export async function buildAppContext(
       });
     }
   }
-  const databasePreparation =
-    process.env.DOOLITTLE_DISTRIBUTED_DESKTOP_RUNTIME === "1" &&
-    process.env.DOOLITTLE_DESKTOP_RUNTIME === "1"
-      ? import("./runtime/desktop-database-seed")
-          .then(async ({ seedPackagedDesktopPglite }) => {
-            appendBootstrapTrace("phase:pglite-seed:start");
-            const published = await seedPackagedDesktopPglite(
-              config.dataDir,
-              getPgliteDataDir(config),
-            );
-            appendBootstrapTrace(
-              published
-                ? "phase:pglite-seed:published"
-                : "phase:pglite-seed:skipped",
-            );
-          })
-          .catch(() => appendBootstrapTrace("phase:pglite-seed:unavailable"))
-      : undefined;
   appendBootstrapTrace("phase:buildNativePluginAssembly:start");
   const nativePluginAssembly = await buildNativePluginAssembly(
     services,
     config,
     workerBot,
     runtimeSettings.model.provider,
-  )
-    .then((assembly) => {
-      appendBootstrapTrace(
-        "phase:buildNativePluginAssembly:done",
-        `initial=${String(assembly.initial.length)}`,
-      );
-      return assembly;
-    })
-    .finally(() => databasePreparation);
+  ).then((assembly) => {
+    appendBootstrapTrace(
+      "phase:buildNativePluginAssembly:done",
+      `initial=${String(assembly.initial.length)}`,
+    );
+    return assembly;
+  });
 
   const createRuntime = () =>
     new AgentRuntime({

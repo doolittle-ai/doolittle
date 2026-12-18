@@ -1,3 +1,9 @@
+import { ServiceType } from "@elizaos/core";
+
+// Profile reads need the registry keys before any assistant plugin is loaded.
+export const TRAJECTORIES_SERVICE_TYPE = ServiceType.TRAJECTORIES;
+export const SECRETS_SERVICE_TYPE = "SECRETS";
+
 export interface NativeDiscordTransportService {
   status?: () => unknown;
   history?: (limit?: number) => unknown[];

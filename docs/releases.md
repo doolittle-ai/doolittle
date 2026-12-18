@@ -33,6 +33,31 @@ When upgrading the adapter, update the six platform entries in
 [the native release table](../packages/agent/src/runtime/native/coding-delegation/model.ts)
 against the frozen lock. Test both package modes and the first approved launch.
 
+## Desktop runtime components
+
+The standard package includes PDF text extraction, Smithers SQLite and the
+ElizaOS SQL store. SQL, auth and Drizzle must resolve the same PGlite module.
+If the runtime audit reports a private copy after an upgrade, install the
+frozen graph in a clean checkout before rebuilding.
+
+Choose extra components independently when building the package.
+
+| Build environment variable | Adds |
+| --- | --- |
+| `DOOLITTLE_DESKTOP_BUNDLE_PDF_CANVAS=1` | Native canvas for SDK PDF page rasterization |
+| `DOOLITTLE_DESKTOP_BUNDLE_SMITHERS_PGLITE=1` | Smithers' separate PGlite driver and socket support |
+
+Setting `SMITHERS_DB_PROVIDER=pglite` at build time also includes the Smithers
+driver. Set it at runtime to select that provider. These components come from
+the frozen dependency graph. Changing a setting after packaging cannot install
+them into a sealed application. For example, build a local directory with both
+components using
+
+```sh
+DOOLITTLE_DESKTOP_BUNDLE_PDF_CANVAS=1 \
+DOOLITTLE_DESKTOP_BUNDLE_SMITHERS_PGLITE=1 nub run desktop:package:dir
+```
+
 ## Verify
 
 ```sh

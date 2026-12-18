@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import type { GenerateTextParams } from "@elizaos/core";
 import type { CodexAuth } from "@elizaos/plugin-codex-cli";
 import {
   defaultAuthPath,
@@ -15,6 +17,7 @@ import type {
   Response,
   ResponseCreateParamsStreaming,
 } from "openai/resources/responses/responses";
+import { bindCodexCacheKey } from "../../prompt-cache/codex";
 import { codexMessageText, codexResponsesInput } from "./codex-responses-input";
 import { normalizeCodexToolArguments } from "./codex-tool-arguments";
 import type { CodexTransportMetric } from "./eval-model-metrics";
@@ -34,8 +37,11 @@ type StructuredGenerateParams = CodexGenerateParams & {
   };
 };
 
+type ResponsesParams = CodexGenerateParams &
+  Pick<GenerateTextParams, "providerOptions">;
 type MeasuredResult = CodexGenerateResult & {
   transport?: CodexTransportMetric;
+  usage?: { cacheReadInputTokens?: number };
 };
 type AuthGroup = { users: number; refresh?: Promise<CodexAuth> };
 
@@ -46,6 +52,26 @@ type QueuedRequest = {
   onAbort: () => void;
   settled: boolean;
 };
+
+function codexUsage(
+  usage: NonNullable<Response["usage"]>,
+): NonNullable<MeasuredResult["usage"]> {
+  const tokens: NonNullable<MeasuredResult["usage"]> = {
+    inputTokens: usage.input_tokens,
+    outputTokens: usage.output_tokens,
+    totalTokens: usage.total_tokens,
+  };
+  // A missing or malformed sample is not evidence of a cache miss.
+  const cached = usage.input_tokens_details?.cached_tokens;
+  if (
+    Number.isSafeInteger(cached) &&
+    Number.isSafeInteger(tokens.inputTokens) &&
+    cached >= 0 &&
+    cached <= tokens.inputTokens
+  )
+    tokens.cacheReadInputTokens = cached;
+  return tokens;
+}
 
 function abortError(): DOMException {
   return new DOMException("Codex request aborted.", "AbortError");
@@ -125,6 +151,7 @@ export class CodexResponsesBackend {
   private throttleTimer: NodeJS.Timeout | undefined;
   private readonly authGroups = new Map<string, AuthGroup>();
   private readonly maxConcurrentRequests: number;
+  private readonly cacheNonce = randomUUID();
 
   constructor(private readonly options: CodexBackendOptions = {}) {
     this.options = { ...options };
@@ -147,11 +174,13 @@ export class CodexResponsesBackend {
     );
   }
 
-  async generate(params: CodexGenerateParams): Promise<MeasuredResult> {
+  async generate(params: ResponsesParams): Promise<MeasuredResult> {
     const start =
       process.env.DOOLITTLE_EVAL_CAPTURE_MODEL_USAGE === "true"
         ? performance.now()
         : undefined;
+    // A stream can outlive the initiating workspace scope while queued.
+    const cacheKey = bindCodexCacheKey(this.cacheNonce, params.providerOptions);
     await this.acquireRequestSlot(params.abortSignal);
     try {
       const transport =
@@ -163,7 +192,7 @@ export class CodexResponsesBackend {
               responseHeadersMs: 0,
               requests: 0,
             };
-      return await this.generateInner(params, transport);
+      return await this.generateInner(params, cacheKey, transport);
     } finally {
       this.activeRequests--;
       this.pumpRequestQueue();
@@ -255,7 +284,8 @@ export class CodexResponsesBackend {
   }
 
   private async generateInner(
-    params: CodexGenerateParams,
+    params: ResponsesParams,
+    cacheKey: ReturnType<typeof bindCodexCacheKey>,
     transport?: CodexTransportMetric,
   ): Promise<MeasuredResult> {
     const jitter = this.options.jitterMaxMs ?? 0;
@@ -351,6 +381,8 @@ export class CodexResponsesBackend {
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         params.abortSignal?.throwIfAborted();
+        // Refresh can change account identity. Bind the hint at dispatch.
+        body.prompt_cache_key = cacheKey?.(body.model, auth.tokens.account_id);
         const client = new OpenAI({
           apiKey: auth.tokens.access_token,
           baseURL:
@@ -458,15 +490,7 @@ export class CodexResponsesBackend {
               .join(""),
             toolCalls,
             finishReason: toolCalls.length ? "tool_calls" : "stop",
-            ...(completed.usage
-              ? {
-                  usage: {
-                    inputTokens: completed.usage.input_tokens,
-                    outputTokens: completed.usage.output_tokens,
-                    totalTokens: completed.usage.total_tokens,
-                  },
-                }
-              : {}),
+            ...(completed.usage ? { usage: codexUsage(completed.usage) } : {}),
           };
         } catch (error) {
           if (params.abortSignal?.aborted)

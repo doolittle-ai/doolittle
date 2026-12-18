@@ -8,6 +8,7 @@ import {
   extractCommandResultFromActionResult,
   extractLocalMutationsFromActionResult,
 } from "../action-result-metadata";
+import { serializeIncrementalToolEvidence } from "../prompt-cache/index";
 import { isSdkTerminalActionName } from "../sdk-terminal-identity";
 import {
   frontendReviewAttempt,
@@ -196,7 +197,6 @@ export function continuationMemory(
         "Disclose rendered pixels, text-only evidence, or failed/unavailable review; a review attempt is not a quality pass",
     );
   }
-  let remaining = MAX_CONTINUATION_EVIDENCE_CHARS;
   const latestReview = [...actionResults]
     .reverse()
     .find(
@@ -210,34 +210,35 @@ export function continuationMemory(
         ...recentResults.filter((result) => result !== latestReview),
       ]
     : recentResults;
-  const evidence = continuationResults
-    .flatMap((result) => {
-      if (remaining <= 0) return [];
-      const name = actionResultActionName(result) ?? "workspace tool";
-      const text =
-        (typeof result.userFacingText === "string" &&
-        result.userFacingText.trim()
-          ? result.userFacingText
-          : result.text) || "(no output)";
-      // Browser capture metadata may consume the entire generic excerpt.
-      // Keep the bounded critique itself available for the correction pass.
-      const critiqueStart =
-        name === "DOOLITTLE_BROWSER_ANALYZE"
-          ? text.indexOf("<untrusted-page-critique>")
-          : -1;
-      const relevantText =
-        critiqueStart >= 0
-          ? `${frontendReviewSummary(result)}\n${text.slice(critiqueStart)}`
-          : text;
-      const clipped = relevantText
-        .trim()
-        .slice(0, MAX_CONTINUATION_RESULT_CHARS);
-      const entry = `<tool name="${escapeXml(name)}" status="${result.success === false ? "failed" : "succeeded"}">${escapeXml(clipped)}</tool>`;
-      const bounded = entry.slice(0, remaining);
-      remaining -= bounded.length;
-      return [bounded];
-    })
-    .join("\n");
+  const evidenceItems = continuationResults.map((result) => {
+    const name = actionResultActionName(result) ?? "workspace tool";
+    const text =
+      (typeof result.userFacingText === "string" && result.userFacingText.trim()
+        ? result.userFacingText
+        : result.text) || "(no output)";
+    // Browser capture metadata may consume the entire generic excerpt.
+    // Keep the bounded critique itself available for the correction pass.
+    const critiqueStart =
+      name === "DOOLITTLE_BROWSER_ANALYZE"
+        ? text.indexOf("<untrusted-page-critique>")
+        : -1;
+    const relevantText =
+      critiqueStart >= 0
+        ? `${frontendReviewSummary(result)}\n${text.slice(critiqueStart)}`
+        : text;
+    return {
+      name,
+      status:
+        result.success === false ? ("failed" as const) : ("succeeded" as const),
+      text: relevantText.trim() || "(no output)",
+    };
+  });
+  const evidence = serializeIncrementalToolEvidence({
+    items: evidenceItems,
+    prioritizeFirst: Boolean(latestReview),
+    maxEvidenceChars: MAX_CONTINUATION_EVIDENCE_CHARS,
+    maxResultChars: MAX_CONTINUATION_RESULT_CHARS,
+  });
   const content =
     memory.content && typeof memory.content === "object"
       ? memory.content

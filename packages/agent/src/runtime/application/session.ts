@@ -36,7 +36,12 @@ export class ApplicationSession {
       this.currentPhase = "activating";
       try {
         const graph = this.serviceGraph();
-        const { buildAppContext } = await import("../bootstrap/app-context");
+        const { buildAppContext } =
+          process.env.DOOLITTLE_DESKTOP_RUNTIME === "1"
+            ? await (await import("./desktop-activation")).loadDesktopContext(
+                graph,
+              )
+            : await import("../bootstrap/app-context");
         this.shutdownSignal.throwIfAborted();
         return await buildAppContext(graph, {
           acquired: (runtime) => {

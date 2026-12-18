@@ -6,8 +6,8 @@ import type { ApplicationSession } from "../../packages/agent/src/runtime/applic
 import type { AppContext } from "../../packages/agent/src/runtime/bootstrap";
 import { createApiServer } from "../../packages/agent/src/server";
 import {
-  canDeferDesktopRuntime,
   desktopProfile,
+  resolveDesktopProfileBootMode,
 } from "../../packages/agent/src/server/desktop-profile";
 import { StartupStateService } from "../../packages/agent/src/services/startup-state-service";
 import { createDeferred } from "../support/deferred";
@@ -62,17 +62,17 @@ function profileFixture() {
 
 it("keeps existing scheduled work, remote stores and configured connectors on normal startup", () => {
   const { config, services, owner } = profileFixture();
-  expect(canDeferDesktopRuntime(owner)).toBe(true);
+  expect(resolveDesktopProfileBootMode(owner)).toBe("deferred");
   services.gatewayConfig.platforms.discord.enabled = true;
-  expect(canDeferDesktopRuntime(owner)).toBe(false);
+  expect(resolveDesktopProfileBootMode(owner)).toBeNull();
   services.gatewayConfig.platforms.discord.enabled = false;
   vi.stubEnv("POSTGRES_URL", "fixture");
-  expect(canDeferDesktopRuntime(owner)).toBe(false);
+  expect(resolveDesktopProfileBootMode(owner)).toBeNull();
   vi.stubEnv("POSTGRES_URL", undefined);
   mkdirSync(join(config.dataDir, "pglite"));
-  expect(canDeferDesktopRuntime(owner)).toBe(false);
+  expect(resolveDesktopProfileBootMode(owner)).toBe("eager");
   mkdirSync(join(config.dataDir, "pglite.repair-in-progress"));
-  expect(() => canDeferDesktopRuntime(owner)).toThrow(/maintenance/);
+  expect(() => resolveDesktopProfileBootMode(owner)).toThrow(/maintenance/);
 });
 
 it("authorizes passive reads, reports cold status and shares one activation without blocking health", async () => {
@@ -140,6 +140,31 @@ it("keeps history readable on activation failure and retries on the next action"
   }
 });
 
+it("closes without waiting for a pending first activation", async () => {
+  const { session, gate, owner } = profileFixture();
+  const listener = await createApiServer(desktopProfile(owner));
+  const pending = fetch(`${listener.address.url}/chat/runs`, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer fixture-token",
+      "content-type": "application/json",
+    },
+    body: "{}",
+  }).catch((error: unknown) => error);
+  await vi.waitFor(() => expect(session.ensureRuntime).toHaveBeenCalledOnce());
+  const closing = listener.close().then(() => "closed" as const);
+  const outcome = await Promise.race([
+    closing,
+    new Promise<"timeout">((resolve) =>
+      setTimeout(() => resolve("timeout"), 500),
+    ),
+  ]);
+  expect(outcome).toBe("closed");
+  await closing;
+  expect(await pending).toBeInstanceOf(Error);
+  gate.reject(new Error("disposed"));
+});
+
 it("does not launch a queued first turn after an authenticated stop", async () => {
   const { session, gate, owner } = profileFixture();
   const listener = await createApiServer(desktopProfile(owner));
@@ -175,6 +200,40 @@ it("does not launch a queued first turn after an authenticated stop", async () =
     expect(await response.json()).toMatchObject({
       error: "Request cancelled by desktop stop.",
     });
+  } finally {
+    await listener.close();
+  }
+});
+
+it("serves reopened history while waiting for the original scheduler to recover its tasks", async () => {
+  const { owner, gate, session } = profileFixture();
+  const profile = desktopProfile(owner, "eager");
+  const activation = profile.activate();
+  const listener = await createApiServer(profile);
+  try {
+    const read = (path: string) =>
+      fetch(listener.address.url + path, {
+        headers: { authorization: "Bearer fixture-token" },
+      });
+    expect(await (await read("/sessions?limit=20")).json()).toMatchObject({
+      sessions: [],
+    });
+    const request = new Request(
+      `${listener.address.url}/delegation/tasks?status=running`,
+    );
+    const { readDesktopProfile } = await import(
+      "../../packages/agent/src/server/desktop-profile"
+    );
+    expect(
+      await readDesktopProfile(profile, request, new URL(request.url)),
+    ).toBeNull();
+    expect(session.ensureRuntime).toHaveBeenCalledOnce();
+    gate.reject(new Error("fixture activation failed"));
+    await expect(activation).rejects.toThrow("fixture activation failed");
+    await expect(profile.activate()).rejects.toThrow(
+      "fixture activation failed",
+    );
+    expect(session.ensureRuntime).toHaveBeenCalledOnce();
   } finally {
     await listener.close();
   }

@@ -9,10 +9,7 @@ import {
 } from "@doolittle/contracts";
 import { getAgentEventService } from "@elizaos/agent/runtime/agent-event-service";
 import { ApprovalService, HookService, PairingService } from "@elizaos/core";
-import {
-  SECRETS_SERVICE_TYPE,
-  TrajectoriesService,
-} from "@elizaos/plugin-assistant";
+
 import type {
   NativeActionPlanningService,
   NativeAgentOrchestratorService,
@@ -50,6 +47,8 @@ import {
   DOOLITTLE_SHELL_SERVICE,
   ORCHESTRATOR_TASK_SERVICE,
   PDF_SERVICE,
+  SECRETS_SERVICE_TYPE,
+  TRAJECTORIES_SERVICE_TYPE,
 } from "./runtime-contracts";
 
 export type { RuntimeLike } from "./runtime-contracts";
@@ -97,7 +96,7 @@ function buildNativeServices(runtime: RuntimeLike): NativeServices {
     ),
     trajectoryLogger: service<NativeTrajectoryLoggerService>(
       runtime,
-      TrajectoriesService.serviceType,
+      TRAJECTORIES_SERVICE_TYPE,
     ),
     agentOrchestrator: service<NativeAgentOrchestratorService>(
       runtime,

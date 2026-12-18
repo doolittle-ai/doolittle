@@ -19,6 +19,7 @@ import {
   codexRuntimeLauncherFiles,
 } from "./codex-runtime-files";
 import { createRuntimeFileCopier } from "./deduplicate-runtime";
+import { runtimeComponents, skipOptionalImport } from "./runtime-components";
 import {
   type RuntimeDependencyLicenseSource,
   runtimePackageForSource,
@@ -99,6 +100,7 @@ export async function copySdkRuntimePackages(
   entries.push(mcpRequire.resolve("ajv"), mcpRequire.resolve("ajv/dist/2020"));
   entries.push(...bundleEntries);
   const bundledFiles = new Set(bundleEntries);
+  const components = runtimeComponents();
   const traced = await nodeFileTrace(entries, {
     base: repoRoot,
     processCwd: dirname(
@@ -122,6 +124,9 @@ export async function copySdkRuntimePackages(
       // Discord's optional helper falls back to a system ffmpeg/avconv binary.
       // Preserve the existing distribution policy by leaving it out of the app.
       "**/node_modules/ffmpeg-static/**",
+      // Playwright probes the npm Electron installer. The desktop supplies
+      // its own executable, including when running the managed Node child.
+      "**/node_modules/electron/**",
       "**/.env",
       "**/.env.*",
       "**/.npmrc",
@@ -135,6 +140,7 @@ export async function copySdkRuntimePackages(
       "cache/**",
     ],
     async resolve(id, parent, job, isCjs) {
+      if (skipOptionalImport(components, id, parent)) return "node:fs";
       if (id.startsWith("bun:") || id.startsWith("cloudflare:"))
         return "node:fs";
       const sdk = SDK_RUNTIME_PACKAGES.find(

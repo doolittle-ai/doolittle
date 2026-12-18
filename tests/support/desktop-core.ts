@@ -69,6 +69,7 @@ export async function launchDesktop(
     beforeRuntimeRequest?: (
       app: ElectronApplication,
       page: Page,
+      launchedAt: number,
     ) => Promise<void>;
   } = {},
 ): Promise<DesktopFixture> {
@@ -217,7 +218,7 @@ export async function launchDesktop(
       });
       if (options.beforeRuntimeRequest && app) {
         await workbench;
-        await options.beforeRuntimeRequest(app, currentPage);
+        await options.beforeRuntimeRequest(app, currentPage, startedAt);
       }
       let startupSnapshot: StartupStateSnapshot | undefined;
       await expect

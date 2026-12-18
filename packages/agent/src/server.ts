@@ -217,6 +217,25 @@ export async function writeResponseAndRunPostCommit(
   }
 }
 
+async function raceRequestAbort<T>(
+  promise: Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  let onAbort: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        onAbort = () => reject(signal.reason);
+        if (signal.aborted) onAbort();
+        else signal.addEventListener("abort", onAbort, { once: true });
+      }),
+    ]);
+  } finally {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }
+}
+
 export async function stopApiServer(): Promise<void> {
   const server = activeApiServer;
   if (!server) return;
@@ -479,7 +498,9 @@ export async function createApiServer(
               response = profileRead;
             } else {
               const active =
-                "activate" in context ? await context.activate() : context;
+                "activate" in context
+                  ? await raceRequestAbort(context.activate(), request.signal)
+                  : context;
               request.signal.throwIfAborted();
               if (!stopAll && admittedGeneration !== stopGeneration) {
                 response = json(
@@ -646,6 +667,6 @@ export async function createApiServer(
 }
 
 export {
-  canDeferDesktopRuntime,
   desktopProfile,
+  resolveDesktopProfileBootMode,
 } from "./server/desktop-profile";

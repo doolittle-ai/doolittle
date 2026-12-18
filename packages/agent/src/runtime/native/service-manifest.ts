@@ -3,10 +3,7 @@ import {
   DOOLITTLE_PERSONALITY_SERVICE,
   DOOLITTLE_ROLODEX_SERVICE,
 } from "@doolittle/contracts";
-import {
-  SECRETS_SERVICE_TYPE,
-  TrajectoriesService,
-} from "@elizaos/plugin-assistant";
+
 import type { NativeServices } from "./service-bridge/runtime-contracts";
 import {
   AGENT_SKILLS_SERVICE,
@@ -18,6 +15,8 @@ import {
   DOOLITTLE_SHELL_SERVICE,
   ORCHESTRATOR_TASK_SERVICE,
   PDF_SERVICE,
+  SECRETS_SERVICE_TYPE,
+  TRAJECTORIES_SERVICE_TYPE,
 } from "./service-bridge/runtime-contracts";
 
 export type NativeServiceRegistryGroup =
@@ -151,7 +150,7 @@ export const SERVICE_RESOLUTION_DEFINITIONS: readonly ServiceResolutionDefinitio
     {
       capability: "trajectoryLogger",
       nativeKey: "trajectoryLogger",
-      nativeService: TrajectoriesService.serviceType,
+      nativeService: TRAJECTORIES_SERVICE_TYPE,
       requirement: "required official Eliza trajectories service",
     },
     {

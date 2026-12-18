@@ -37,3 +37,24 @@ it("runs the source HTTP policy without SDK compatibility stubs", () => {
   vi.stubEnv("ELIZA_REQUIRE_LOCAL_AUTH", "1");
   expect(isTrustedLocalRequest(request({ host: "localhost" }))).toBe(false);
 });
+
+it("resolves assistant services using the same keys before and after activation", async () => {
+  const { SERVICE_RESOLUTION_DEFINITIONS } = await import(
+    "../../packages/agent/src/runtime/native/service-manifest"
+  );
+  const { SECRETS_SERVICE_TYPE, TrajectoriesService } = await import(
+    "@elizaos/plugin-assistant"
+  );
+  expect(SERVICE_RESOLUTION_DEFINITIONS).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        nativeKey: "secrets",
+        nativeService: SECRETS_SERVICE_TYPE,
+      }),
+      expect.objectContaining({
+        nativeKey: "trajectoryLogger",
+        nativeService: TrajectoriesService.serviceType,
+      }),
+    ]),
+  );
+});

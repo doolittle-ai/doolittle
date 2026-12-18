@@ -13,8 +13,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  DESKTOP_DATABASE_START_FAILED,
   DESKTOP_RUNTIME_LISTENING,
   DESKTOP_RUNTIME_READY_ACK,
+  isRecoverablePgliteStartupFailure,
 } from "@doolittle/contracts/engine";
 import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, expect, it, vi } from "vitest";
@@ -58,6 +60,7 @@ function runtimeFixture(
       ? Response.json({ botId: "default", agentId: "test", name: "Test" })
       : Response.json({ ok: true }),
   beforeSpawn?: Promise<void>,
+  sharedEngine = false,
 ) {
   const directory = createDirectory();
   const marker = join(directory, "launch-environment");
@@ -92,6 +95,7 @@ function runtimeFixture(
   const probe = vi.fn(runtimeFetch);
   const runtime = new BackendManager(target, directory, directory, probe, {
     beforeSpawn,
+    sharedEngine,
     ...(withHost
       ? { hostRpcBotId: "default", workerHostHandler: async () => undefined }
       : {}),
@@ -144,16 +148,62 @@ it("keeps a runtime stopped if its startup health check returns late", async () 
   const health = new Promise<Response>((resolve) => {
     releaseHealth = resolve;
   });
-  const { runtime, probe } = runtimeFixture(true, () => health);
+  const { runtime, probe } = runtimeFixture(true, async (url) =>
+    String(url).endsWith("/health")
+      ? health
+      : Response.json({ botId: "default", agentId: "test", name: "Test" }),
+  );
   const startup = runtime.start();
   try {
-    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
     await runtime.stop();
     releaseHealth(Response.json({ ok: true }));
     await expect(startup).resolves.toMatchObject({ phase: "stopped" });
-    expect(probe).toHaveBeenCalledOnce();
+    expect(probe).toHaveBeenCalledTimes(2);
   } finally {
     releaseHealth(Response.json({ ok: true }));
+    await runtime.stop();
+    await startup;
+  }
+});
+
+it("runs the health and identity probes together before acknowledgement", async () => {
+  let releaseHealth = (_value: Response) => {};
+  let releaseIdentity = (_value: Response) => {};
+  const health = new Promise<Response>((resolve) => {
+    releaseHealth = resolve;
+  });
+  const identity = new Promise<Response>((resolve) => {
+    releaseIdentity = resolve;
+  });
+  const { acknowledged, runtime, probe } = runtimeFixture(true, async (url) => {
+    const value = String(url);
+    if (value.endsWith("/health")) return health;
+    if (value.endsWith("/runtime/bot-identity")) return identity;
+    throw new Error(`Unexpected probe: ${value}`);
+  });
+  const startup = runtime.start();
+  try {
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
+    expect(probe.mock.calls.map(([url]) => String(url))).toEqual([
+      "http://127.0.0.1:32769/health",
+      "http://127.0.0.1:32769/runtime/bot-identity",
+    ]);
+    releaseIdentity(
+      Response.json({ botId: "default", agentId: "test", name: "Test" }),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(existsSync(acknowledged)).toBe(false);
+    releaseHealth(Response.json({ ok: true }));
+    await expect(startup).resolves.toMatchObject({ phase: "ready" });
+    await vi.waitFor(() =>
+      expect(readFileSync(acknowledged, "utf8")).toBe("ready"),
+    );
+  } finally {
+    releaseHealth(Response.json({ ok: true }));
+    releaseIdentity(
+      Response.json({ botId: "default", agentId: "test", name: "Test" }),
+    );
     await runtime.stop();
     await startup;
   }
@@ -872,4 +922,46 @@ it("persists a bounded character sheet and accepts it through named runtime vali
       DOOLITTLE_BOT_PROFILE: JSON.stringify(saved),
     })?.character,
   ).toEqual(saved?.character);
+});
+
+it("preserves a failed lead database once even if startup fails after listening", async () => {
+  expect(
+    isRecoverablePgliteStartupFailure(
+      "PGlite initialization failed: lock already held",
+    ),
+  ).toBe(false);
+  expect(
+    isRecoverablePgliteStartupFailure("PGlite initialization failed"),
+  ).toBe(true);
+  const { runtime, target, probe } = runtimeFixture(
+    true,
+    undefined,
+    undefined,
+    true,
+  );
+  const data = join(target.repoRoot, "pglite");
+  mkdirSync(data);
+  writeFileSync(join(data, "user-data"), "keep");
+  target.args[1] = target.args[1].replace(
+    'process.env.DOOLITTLE_TEST_ACK, "ready");',
+    'process.env.DOOLITTLE_TEST_ACK, "ready"); process.exit(' +
+      DESKTOP_DATABASE_START_FAILED +
+      ");",
+  );
+  try {
+    await runtime.start();
+    await vi.waitFor(() => expect(runtime.getState().phase).toBe("degraded"), {
+      timeout: 5000,
+    });
+    expect(probe).toHaveBeenCalledTimes(4);
+    const backups = readdirSync(target.repoRoot).filter((entry) =>
+      entry.startsWith("pglite.failed-"),
+    );
+    expect(backups).toHaveLength(1);
+    expect(
+      readFileSync(join(target.repoRoot, backups[0], "user-data"), "utf8"),
+    ).toBe("keep");
+  } finally {
+    await runtime.stop();
+  }
 });

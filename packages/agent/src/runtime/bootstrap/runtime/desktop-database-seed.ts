@@ -163,7 +163,8 @@ export async function seedPgliteDataDirectory(
   }
 }
 
-/** The distributed worker finds its signed asset alongside its runtime bundle. */
+/** Bundled and source workers resolve only build-owned assets beside the
+ * managed entry. Source builds resolve SDK packages from the checkout root. */
 export async function seedPackagedDesktopPglite(
   runtimeDataDir: string,
   databaseDir: string,
@@ -180,9 +181,16 @@ export async function seedPackagedDesktopPglite(
   }
 
   try {
+    const packaged = process.env.DOOLITTLE_DISTRIBUTED_DESKTOP_RUNTIME === "1";
     const manifestPath = fileURLToPath(
-      new URL("./runtime-manifest.json", import.meta.url),
+      new URL(
+        packaged ? "./runtime-manifest.json" : "./desktop-seed.json",
+        import.meta.url,
+      ),
     );
+    const dependencyAnchor = packaged
+      ? manifestPath
+      : resolve(dirname(manifestPath), "../../../package.json");
     const manifest: { pgliteSeed?: unknown } = JSON.parse(
       (await readRegularFile(manifestPath, 2 * 1024 * 1024)).toString("utf8"),
     );
@@ -192,7 +200,7 @@ export async function seedPackagedDesktopPglite(
       join(dirname(manifestPath), receipt.file),
       MAX_PGLITE_SEED_BYTES,
     );
-    verifyDesktopPgliteSeed(manifestPath, receipt, archive);
+    verifyDesktopPgliteSeed(dependencyAnchor, receipt, archive);
     return await seedPgliteDataDirectory(dataDir, archive);
   } catch {
     // This optimization is optional. The usual SDK startup owns recovery for

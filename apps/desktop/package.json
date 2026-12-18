@@ -12,7 +12,8 @@
   "type": "module",
   "main": "dist/main/main.mjs",
   "scripts": {
-    "dev": "nub scripts/dev.ts",
+    "dev": "nub scripts/prepare-source-database.ts && nub scripts/dev.ts",
+    "build:source": "nub run build && nub scripts/prepare-source-database.ts",
     "build": "nub run build:main && nub run build:renderer",
     "build:main": "vite build --config vite.main.config.ts && vite build --config vite.preload.config.ts",
     "build:renderer": "vite build --config vite.renderer.config.ts && nub scripts/renderer-bundle-budget.ts",

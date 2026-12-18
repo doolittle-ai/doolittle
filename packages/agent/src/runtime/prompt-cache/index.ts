@@ -8,6 +8,10 @@ export {
   type StablePrefixInputs,
 } from "./digest";
 export {
+  type IncrementalToolEvidenceItem,
+  serializeIncrementalToolEvidence,
+} from "./incremental-context";
+export {
   type PromptCacheProviderSnapshot,
   type PromptCacheSnapshot,
   type PromptCacheUsageSample,

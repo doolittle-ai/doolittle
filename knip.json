@@ -51,7 +51,12 @@
       "ignoreBinaries": ["locale"]
     },
     "apps/cli": {
-      "entry": ["src/index.ts", "src/acp-server.ts", "src/managed-runtime.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/acp-server.ts",
+        "src/managed-runtime.ts",
+        "src/doolittle-seed.ts"
+      ],
       "project": ["src/**/*.ts"],
       "ignoreDependencies": [
         "@agentclientprotocol/codex-acp",

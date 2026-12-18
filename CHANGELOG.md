@@ -6,6 +6,16 @@ ElizaOS 2.0 beta line.
 
 ## [Unreleased]
 
+### Changed
+
+- Open local desktop history while the agent resumes scheduled work. On a new
+  profile, browsing leaves the agent and its database idle until first use.
+- Share one database driver across ElizaOS SQL, auth and Drizzle. Desktop
+  builds can [include PDF rasterization and Smithers PGlite separately](docs/releases.md#desktop-runtime-components).
+  Standard builds retain PDF text extraction and Smithers SQLite.
+- Compact repeated tool results within each continuation request and scope
+  Codex prompt cache hints to the active conversation, account and model.
+
 ## [0.1.5] - 2026-11-30
 
 The update-install repair release. The v0.1.4 rollout exposed a defect in

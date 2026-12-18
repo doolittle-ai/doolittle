@@ -33,7 +33,7 @@ entire prompt without a reliable stable split, use no stable blocks.
 
 ## Policy and keys
 
-[`provider-policy.ts`](provider-policy.ts) classifies current handlers:
+[`provider-policy.ts`](provider-policy.ts) classifies direct prompt construction.
 
 | Mode     | Provider family                       | Output                                                       |
 | -------- | ------------------------------------- | ------------------------------------------------------------ |
@@ -48,6 +48,19 @@ Keys depend on the template version, supplied version digest, provider, model,
 and stable block content. Bump the template or caller version when changing
 prompt construction semantics. Volatile text does not enter the cache key.
 See [`cacheable-prompt.ts`](cacheable-prompt.ts) and [`digest.ts`](digest.ts).
+
+## Codex Responses
+
+For desktop conversations the Eliza planner and evaluator supply their own
+`providerOptions.openai.promptCacheKey`. [`codex.ts`](codex.ts) binds that
+prefix hint to the backend instance, account, model, bot, project, workspace
+and conversation. The Responses request sends an opaque key and the complete
+input with `store: false`. Requests without a host workspace binding or SDK
+prefix key omit the hint. The transport does not extend cache retention.
+
+When the provider reports cached input tokens, SDK usage and opt-in Codex
+evaluation metrics carry `cacheReadInputTokens`. A missing count stays
+unknown. These counts are separate from direct prompt planning statistics.
 
 ## Consumers and verification
 

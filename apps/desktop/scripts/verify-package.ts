@@ -39,6 +39,11 @@ import {
   packageNamesFromAsarEntries,
   productionDependencyClosure,
 } from "./package-composition";
+import {
+  type RuntimeComponents,
+  verifyRuntimeComponents,
+  verifySharedSdkDatabase,
+} from "./runtime-components";
 
 const desktopRoot = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
@@ -49,6 +54,7 @@ type RuntimeManifest = {
   bundles?: Array<{ file: string; sha256: string }>;
   bundledPackages: RuntimeDependencyInventoryEntry[];
   codexNativeBundled?: boolean;
+  components?: RuntimeComponents;
   tracedPackages?: RuntimeDependencyInventoryEntry[];
   entry: string;
   nativeEntryPackages: string[];
@@ -543,6 +549,8 @@ export function validateRuntimeManifest(value: unknown): RuntimeManifest {
       "Packaged runtime manifest native dependency inventory does not match copied packages.",
     );
   }
+  if (manifest.components !== undefined)
+    verifyRuntimeComponents(manifest.components, manifest.nativePackageClosure);
   const validated = manifest as RuntimeManifest;
   validateRuntimeDependencySecurityPolicy(validated);
   return validated;
@@ -567,6 +575,7 @@ export function verifyRuntimeManifestFile(
     throw new Error(`Packaged runtime manifest was tampered with: ${path}`);
   }
   const manifest = validateRuntimeManifest(JSON.parse(bytes.toString("utf8")));
+  if (manifest.components) verifySharedSdkDatabase(path);
   if (manifest.pgliteSeed) {
     verifyDesktopPgliteSeed(
       path,

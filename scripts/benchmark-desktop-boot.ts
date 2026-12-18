@@ -150,7 +150,7 @@ for (let round = 0; round < runs; round++) {
     let opening = 0;
     const desktop = await launchDesktop(target.executable, {
       beforeRuntimeRequest: values.idle
-        ? async (app, page) => {
+        ? async (app, page, launchedAt) => {
             const stage = opening++ === 0 ? "fresh" : "reopened";
             const profileRead = await page.evaluate(async () => {
               const inventory = await window.doolittle.requestAgent({
@@ -186,6 +186,7 @@ for (let round = 0; round < runs; round++) {
                 throw new Error("Incomplete workspace status");
               return {
                 at: Date.now(),
+                engineReady: body.startup?.hotPathReady,
                 statusBytes: new TextEncoder().encode(status.body).length,
                 inventoryBytes: new TextEncoder().encode(inventory.body).length,
                 workspaceView: status === lean,
@@ -199,6 +200,8 @@ for (let round = 0; round < runs; round++) {
                 target: target.label,
                 run: round + 1,
                 browsing: stage,
+                browseReadyMs: profileRead.at - launchedAt,
+                engineReady: profileRead.engineReady,
                 ...metrics,
                 statusBytes: profileRead.statusBytes,
                 inventoryBytes: profileRead.inventoryBytes,

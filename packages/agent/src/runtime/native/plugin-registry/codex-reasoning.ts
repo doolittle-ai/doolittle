@@ -48,6 +48,7 @@ type CodexGenerateResult = {
   finishReason?: string;
   usage?: {
     inputTokens: number;
+    cacheReadInputTokens?: number;
     outputTokens: number;
     totalTokens: number;
   };
@@ -90,6 +91,9 @@ function modelCallMetric(
         ? null
         : Math.max(0, Math.round(firstTextAt - startedAt)),
     inputTokens: usage?.inputTokens ?? null,
+    ...(usage?.cacheReadInputTokens !== undefined
+      ? { cacheReadInputTokens: usage.cacheReadInputTokens }
+      : {}),
     outputTokens: usage?.outputTokens ?? null,
     totalTokens: usage?.totalTokens ?? null,
   };
@@ -316,10 +320,13 @@ function createReasoningModelHandler(
             }
           : {}),
         usage: observePromiseRejection(
-          result.then((value) =>
+          result.then((value: CodexGenerateResult) =>
             value.usage
               ? {
                   promptTokens: value.usage.inputTokens,
+                  ...(value.usage.cacheReadInputTokens !== undefined
+                    ? { cacheReadInputTokens: value.usage.cacheReadInputTokens }
+                    : {}),
                   completionTokens: value.usage.outputTokens,
                   totalTokens: value.usage.totalTokens,
                 }

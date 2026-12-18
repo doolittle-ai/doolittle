@@ -15,3 +15,24 @@ export const DESKTOP_RUNTIME_READY_ACK = "doolittle-desktop-runtime-ready-v1";
 // bounded boots and its own boot; one extra window covers IPC scheduling.
 export const SHARED_ENGINE_START_CONTROL_TIMEOUT_MS =
   (SHARED_ENGINE_MAX_WORKERS + 1) * SHARED_ENGINE_DEFAULT_BOOT_TIMEOUT_MS;
+
+/** A reopened desktop host can finish its identity check before SQL opens.
+ * Only the owned child can report this specific initialization failure. */
+export const DESKTOP_DATABASE_START_FAILED = 78;
+
+export function isRecoverablePgliteStartupFailure(output: string): boolean {
+  const normalized = output.toLowerCase();
+  // Contention is not corruption. Another live process may own this healthy
+  // directory; never move it aside and start a second, empty database.
+  if (
+    /already\s+(?:in\s+use|locked)|lock.*(?:held|in\s+use)/u.test(normalized)
+  ) {
+    return false;
+  }
+  return (
+    normalized.includes("pglite") &&
+    (normalized.includes("aborted()") ||
+      normalized.includes("initialization failed") ||
+      normalized.includes("startup failed"))
+  );
+}

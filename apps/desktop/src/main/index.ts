@@ -626,7 +626,9 @@ const browserRenderStartup = ownsSingleInstance
 
 let desktopStartup: Promise<void> = Promise.resolve();
 if (ownsSingleInstance)
-  desktopStartup = app.whenReady().then(async () => {
+  desktopStartup = Promise.resolve().then(async () => {
+    // Spawning the private host needs the single-instance lock and the
+    // profile path. Only the native window and integration APIs need ready.
     const sourceRoot = sourceRootOverride(
       app.isPackaged,
       process.env.DOOLITTLE_DESKTOP_SOURCE_ROOT,
@@ -726,6 +728,8 @@ if (ownsSingleInstance)
     );
     // Start the runtime while preparing the window and its IPC handlers.
     void backend.start();
+    await app.whenReady();
+    if (quitting) return;
     pruneStaleRecordedAudioImports(runtimeDataDir);
     desktopPreferences = new DesktopPreferences(
       resolve(app.getPath("userData"), "desktop-preferences.json"),

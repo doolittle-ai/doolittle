@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { PGlite } from "@electric-sql/pglite";
 import type { UUID } from "@elizaos/core";
 import { createDatabaseAdapter, plugin } from "@elizaos/plugin-sql";
 import { expect, it } from "vitest";
@@ -62,6 +63,18 @@ it("recovers an abandoned seed and retains a saved agent on reopen", async () =>
     }
 
     expect(await seedPgliteDataDirectory(database, archive)).toBe(false);
+    // The pinned driver must read the cluster closed by the SDK without a
+    // second migration or creation of a parallel empty database.
+    const reader = new PGlite(database);
+    try {
+      const result = await reader.query(
+        "SELECT name FROM agents WHERE id = $1",
+        [agentId],
+      );
+      expect(result.rows).toEqual([{ name: "Saved agent" }]);
+    } finally {
+      await reader.close();
+    }
     const reopened = createDatabaseAdapter({ dataDir: database }, agentId);
     try {
       await reopened.initialize();
@@ -163,4 +176,21 @@ it("rejects tampered archive bytes before attempting to restore a seed", () => {
       new Uint8Array([0x1f, 0x8b]),
     ),
   ).toThrow("does not match its runtime receipt");
+});
+
+it("uses the SDK cause chain when deciding whether to preserve and restart", async () => {
+  const { canRecoverDesktopDatabase } = await import(
+    "../../packages/agent/src/runtime/bootstrap/runtime/desktop-recovery"
+  );
+  const { PGLITE_ERROR_CODES, createPgliteInitError } = await import(
+    "@elizaos/plugin-sql/errors"
+  );
+  for (const code of Object.values(PGLITE_ERROR_CODES)) {
+    const cause = createPgliteInitError(code, "inner error");
+    expect(
+      canRecoverDesktopDatabase(
+        new Error("PGlite initialization failed", { cause }),
+      ),
+    ).toBe(code === PGLITE_ERROR_CODES.CORRUPT_DATA);
+  }
 });
