@@ -17,6 +17,7 @@ import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { getLinkedElizaCloudCredentials } from "@doolittle/agent/runtime/native/account-auth";
 import { DEFAULT_MODEL_ROUTE } from "@doolittle/contracts";
+import { WAFER_MODEL_ROUTE } from "@doolittle/contracts/model-route";
 import { EVALS_EVALUATOR_VERSION } from "../evaluator-version";
 import { createEvalRuntimeEnvironment } from "../runtime-environment";
 import {
@@ -128,8 +129,10 @@ export interface HeadlessEvalReport {
   routeLabel: string;
   route: AdvertisedRoute;
   routeDeclaration: {
-    provenance: "product-default";
-    expectation: "fresh-isolated-settings-default";
+    provenance: "product-default" | "wafer-selection";
+    expectation:
+      | "fresh-isolated-settings-default"
+      | "explicit-isolated-settings";
     effectiveAttestation: "unavailable";
   };
   harnessTiming: HarnessTiming;
@@ -154,6 +157,7 @@ export interface RunHeadlessEvalOptions {
   repoRoot?: string;
   reportDir?: string;
   routeLabel?: string;
+  waferModel?: string;
   enableConfiguredCloudResearch?: boolean;
   /** Explicitly opts this run into planner duplicate-alias suppression. */
   deduplicatePlannerAliasTools?: boolean;
@@ -457,6 +461,26 @@ async function runHeadlessEvalSuiteAttempt(
   const monotonicNow = options.monotonicNow ?? (() => performance.now());
   const execute = options.execute ?? executeHeadlessChild;
   const repoRoot = options.repoRoot ?? defaultRepoRoot;
+  const waferModel = options.waferModel?.trim();
+  const waferKey = waferModel ? process.env.WAFER_API_KEY?.trim() : undefined;
+  if (
+    options.waferModel !== undefined &&
+    (!waferModel ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}$/.test(waferModel) ||
+      !waferKey)
+  ) {
+    throw new Error(
+      "Wafer evaluations require a valid model ID and WAFER_API_KEY.",
+    );
+  }
+  if (waferModel && options.enableConfiguredCloudResearch) {
+    throw new Error(
+      "Wafer evaluations cannot enable another cloud research model.",
+    );
+  }
+  const waferRoute = waferModel
+    ? { ...WAFER_MODEL_ROUTE, model: waferModel }
+    : undefined;
   const selectedTasks = options.taskIds?.length
     ? suite.tasks.filter((task) => options.taskIds?.includes(task.id))
     : suite.tasks;
@@ -585,6 +609,15 @@ async function runHeadlessEvalSuiteAttempt(
       writeFileSync(join(dataDir, "onboarding.json"), "{}\n", {
         mode: 0o600,
       });
+      if (waferRoute) {
+        writeFileSync(
+          join(dataDir, "settings.json"),
+          JSON.stringify({ model: waferRoute }),
+          {
+            mode: 0o600,
+          },
+        );
+      }
       const researchRoot =
         task.groundingStrategy === "sdk-web-source-v1"
           ? pinResearchDataRoot(dataDir)
@@ -655,7 +688,18 @@ async function runHeadlessEvalSuiteAttempt(
           root: taskRoot,
           workspaceDir,
           mode: "cli",
-          baseEnvironment: process.env,
+          baseEnvironment: waferRoute
+            ? {
+                ...process.env,
+                OPENAI_API_KEY: waferKey,
+                OPENAI_BASE_URL: waferRoute.baseUrl,
+                OPENAI_MODEL: waferRoute.model,
+                WAFER_API_KEY: "",
+                DOOLITTLE_USE_LINKED_CODEX_AUTH: "false",
+                DOOLITTLE_USE_LINKED_CLAUDE_CODE_AUTH: "false",
+                ANTHROPIC_API_KEY: "",
+              }
+            : process.env,
         });
         childEnvironment[MODEL_INPUT_FLAG] = options.recordModelInputs
           ? "true"
@@ -1007,13 +1051,16 @@ async function runHeadlessEvalSuiteAttempt(
       schemaVersion: 5,
       evaluatorVersion: EVALS_EVALUATOR_VERSION,
       suite: { id: suite.id, version: suite.version, title: suite.title },
-      routeLabel: options.routeLabel?.trim()
-        ? `sha256:${sha256(options.routeLabel.trim())}`
-        : "product-default",
-      route: advertisedRoute(DEFAULT_MODEL_ROUTE),
+      routeLabel:
+        options.routeLabel?.trim() || waferRoute
+          ? `sha256:${sha256(options.routeLabel?.trim() || `wafer:${waferRoute?.model}`)}`
+          : "product-default",
+      route: advertisedRoute(waferRoute ?? DEFAULT_MODEL_ROUTE),
       routeDeclaration: {
-        provenance: "product-default",
-        expectation: "fresh-isolated-settings-default",
+        provenance: waferRoute ? "wafer-selection" : "product-default",
+        expectation: waferRoute
+          ? "explicit-isolated-settings"
+          : "fresh-isolated-settings-default",
         effectiveAttestation: "unavailable",
       },
       harnessTiming: {

@@ -6,6 +6,14 @@ export const DEFAULT_MODEL_ROUTE = {
   baseUrl: "https://chatgpt.com/backend-api/codex",
 } as const;
 
+/** Wafer uses the existing custom OpenAI-compatible transport. */
+export const WAFER_MODEL_ROUTE = {
+  provider: "openai",
+  model: "GLM-5.3-Flash",
+  baseUrl: "https://pass.wafer.ai/v1",
+  reasoningEffort: "none",
+} as const;
+
 export const RUNTIME_REASONING_EFFORTS = [
   "none",
   "minimal",

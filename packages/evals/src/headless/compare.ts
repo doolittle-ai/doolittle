@@ -467,8 +467,12 @@ function parseReport(value: unknown): Report {
     if (
       !isRecord(declaration) ||
       Object.keys(declaration).length !== 3 ||
-      declaration.provenance !== "product-default" ||
-      declaration.expectation !== "fresh-isolated-settings-default" ||
+      !(
+        (declaration.provenance === "product-default" &&
+          declaration.expectation === "fresh-isolated-settings-default") ||
+        (declaration.provenance === "wafer-selection" &&
+          declaration.expectation === "explicit-isolated-settings")
+      ) ||
       declaration.effectiveAttestation !== "unavailable"
     )
       return invalid();

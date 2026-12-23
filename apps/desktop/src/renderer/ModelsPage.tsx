@@ -1,3 +1,4 @@
+import { WAFER_MODEL_ROUTE } from "@doolittle/contracts/model-route";
 import { Input, NativeSelect } from "@doolittle/ui";
 import {
   Cable,
@@ -168,6 +169,20 @@ export function ModelsPage({
       return;
     }
     const apiKeyInput = fieldValue("apiKey", "").trim();
+    if (
+      selectedProviderId === "openai" &&
+      fieldValue("baseUrl", baseUrlFallback).replace(/\/$/, "") ===
+        WAFER_MODEL_ROUTE.baseUrl &&
+      savedBaseUrl.replace(/\/$/, "") !== WAFER_MODEL_ROUTE.baseUrl &&
+      !apiKeyInput
+    ) {
+      setTuningOpen(true);
+      setFeedback({
+        message: "Enter your Wafer API key for this endpoint.",
+        tone: "bad",
+      });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {
@@ -423,6 +438,24 @@ export function ModelsPage({
                       {models.error ? <small>{models.error}</small> : null}
                     </label>
                   </div>
+                  <WorkbenchAction
+                    emphasis="quiet"
+                    disabled={saving}
+                    onClick={() => {
+                      setDraft((current) => ({
+                        ...current,
+                        provider: WAFER_MODEL_ROUTE.provider,
+                        model: WAFER_MODEL_ROUTE.model,
+                        baseUrl: WAFER_MODEL_ROUTE.baseUrl,
+                        reasoningEffort: "",
+                        apiKey: "",
+                      }));
+                      setTuningOpen(true);
+                      setFeedback(null);
+                    }}
+                  >
+                    Use Wafer
+                  </WorkbenchAction>
                   <ProviderDisclosure
                     data-model-tuning="true"
                     description="Reasoning, endpoint, temperature, and output"

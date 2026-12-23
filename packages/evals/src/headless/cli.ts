@@ -20,6 +20,7 @@ function printHelp(): void {
       "Usage: nub run eval:headless -- [options]",
       "  --suite ID          Versioned suite (default: headless-workflows-v2)",
       "  --task ID           Run one task; repeat to select several",
+      "  --wafer-model ID   Use Wafer in isolated task profiles (requires WAFER_API_KEY)",
       "  --route-label NAME  Label this run for comparison",
       "  --report-dir PATH   Private output directory (defaults under local state)",
       "  --show-responses    Print raw responses locally; reports never contain them",
@@ -59,6 +60,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
       },
       reportDir: options.reportDir,
       routeLabel: options.routeLabel,
+      waferModel: options.waferModel,
       enableConfiguredCloudResearch: options.enableConfiguredCloudResearch,
       taskIds: options.taskIds,
       recordActionDiagnostics: options.recordActionDiagnostics,
@@ -105,7 +107,7 @@ export async function main(args = process.argv.slice(2)): Promise<number> {
     failure.enter("cli-output");
     failure.setPersistence("written");
     console.log(
-      `${report.suite.id} v${report.suite.version} · schema v${report.schemaVersion} · evaluator ${report.evaluatorVersion} · route label ${report.routeLabel} · advertised product default ${report.route.provider ?? "unknown"}/sha256:${report.route.modelSha256} (${report.route.reasoningEffort ?? "unknown"}); expected fresh Settings configuration, not effective-route attestation`,
+      `${report.suite.id} v${report.suite.version} · schema v${report.schemaVersion} · evaluator ${report.evaluatorVersion} · route label ${report.routeLabel} · advertised route (${report.routeDeclaration.provenance}) ${report.route.provider ?? "unknown"}/sha256:${report.route.modelSha256} (${report.route.reasoningEffort ?? "unknown"}); expected fresh Settings configuration, not effective-route attestation`,
     );
     console.log(
       `Source ${report.source.revision?.slice(0, 12) ?? "unavailable"} · working tree ${report.source.workingTreeClean === null ? "unknown" : report.source.workingTreeClean ? "clean" : "dirty"}.`,

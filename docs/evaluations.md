@@ -38,6 +38,33 @@ unrelated working repository. For source-frozen evaluations, commit the source,
 build the CLI, use the same fixture revision, predeclare repetitions and limits,
 and retain failed runs as well as successful ones.
 
+## Compare Wafer models
+
+Create a dedicated Wafer API key in [the dashboard](https://app.wafer.ai)
+and make sure there are credits available. Supply `WAFER_API_KEY` through
+the environment, without putting it in settings or reports. The
+`--wafer-model` option selects Wafer's OpenAI-compatible serverless endpoint
+only inside the isolated task profiles.
+
+```sh
+nub run eval:headless -- --suite headless-representative-v3 --route-label codex-baseline
+nub run eval:headless -- --suite headless-representative-v3 --wafer-model GLM-5.3-Flash
+nub run eval:headless -- --suite headless-representative-v3 --wafer-model GLM-5.3
+```
+
+Use the same committed source, task selection, and fixture revisions across
+runs. The report identifies the declared route separately from observed model
+requests. The existing headless comparator reports objective checks and
+end-to-end CLI durations. It does not currently capture Wafer provider token
+usage per invocation. To measure billed cost, use a separate otherwise-unused
+Wafer key per candidate and retrieve the account's
+[usage report](https://docs.wafer.ai/serverless/usage#account-usage-api)
+grouped by API key for the UTC interval encompassing the run. Record the key's
+requests, tokens and billed USD total without publishing credentials or key IDs.
+If usage overlaps with another workload or billing has not settled, mark cost
+unavailable. A ChatGPT subscription does not have an equivalent per-task USD
+charge.
+
 ## Reports and comparison
 
 Reports default to `${XDG_STATE_HOME:-~/.local/state}/doolittle/evals`.

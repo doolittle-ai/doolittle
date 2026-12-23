@@ -305,6 +305,38 @@ it("routes a custom OpenAI-compatible endpoint key through the vault and pool, n
     });
     // The secret value must never be written into persisted settings.
     expect(JSON.stringify(changes)).not.toContain("sk-custom-secret");
+    vi.mocked(desktopRequest).mockClear();
+    await act(async () => {
+      const preset = [...container.querySelectorAll("button")].find(
+        (button) => button.textContent?.trim() === "Use Wafer",
+      );
+      expect(preset).toBeDefined();
+      preset?.click();
+    });
+    expect(
+      (container.querySelector("input[list]") as HTMLInputElement).value,
+    ).toBe("GLM-5.3-Flash");
+    expect(
+      (container.querySelector('input[id$="-base-url"]') as HTMLInputElement)
+        .value,
+    ).toBe("https://pass.wafer.ai/v1");
+    expect(
+      (container.querySelector('input[type="password"]') as HTMLInputElement)
+        .value,
+    ).toBe("");
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('button[type="submit"]')
+        ?.click(),
+    );
+    expect(
+      vi
+        .mocked(desktopRequest)
+        .mock.calls.some(
+          ([path, method]) => path === "/settings" && method === "POST",
+        ),
+    ).toBe(false);
+    expect(container.textContent).toContain("Enter your Wafer API key");
   } finally {
     act(() => root.unmount());
     container.remove();

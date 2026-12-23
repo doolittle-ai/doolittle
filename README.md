@@ -23,6 +23,7 @@ development app. On Windows, run `pwsh -File scripts/install.ps1` with optional
 Onboarding configures a model route for chat and coding. See the
 [setup guide](docs/setup.md) for provider credentials and platform requirements.
 For optional Exa-powered agent web search, see [Exa setup](docs/setup.md#exa-web-search).
+To run open models on Wafer, see [Wafer setup](docs/setup.md#wafer-model-inference) and [model evaluations](docs/evaluations.md#compare-wafer-models).
 
 ## Code in a local folder
 

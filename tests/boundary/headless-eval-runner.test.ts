@@ -219,3 +219,53 @@ posix(
     expect(() => readHeadlessEvalReport(broken)).toThrow();
   },
 );
+
+posix(
+  "seeds the Wafer endpoint only in isolated eval settings and never persists its key",
+  async () => {
+    const { execute } = executor();
+    const original = process.env.WAFER_API_KEY;
+    try {
+      process.env.WAFER_API_KEY = "wafer-test-secret";
+      const underlying = execute.getMockImplementation();
+      if (!underlying) throw new Error("Missing test executor");
+      execute.mockImplementation((command, args, child) => {
+        expect(child.env.OPENAI_API_KEY).toBe("wafer-test-secret");
+        expect(child.env.OPENAI_BASE_URL).toBe("https://pass.wafer.ai/v1");
+        expect(child.env.WAFER_API_KEY).toBe("");
+        const settings = JSON.parse(
+          readFileSync(
+            join(child.env.DOOLITTLE_DATA_DIR as string, "settings.json"),
+            "utf8",
+          ),
+        );
+        expect(settings.model).toMatchObject({
+          provider: "openai",
+          model: "GLM-5.3-Flash",
+          baseUrl: "https://pass.wafer.ai/v1",
+        });
+        expect(JSON.stringify(settings)).not.toContain("wafer-test-secret");
+        return underlying(command, args, child);
+      });
+      const result = await runHeadlessEvalSuite(suite, {
+        execute,
+        reportDir: reportDirectory(),
+        waferModel: "GLM-5.3-Flash",
+      });
+      expect(result.exitCode).toBe(0);
+      expect(result.report.routeDeclaration).toMatchObject({
+        provenance: "wafer-selection",
+        expectation: "explicit-isolated-settings",
+      });
+      expect(result.report.route.provider).toBe("openai");
+      expect(result.report.routeLabel).not.toBe("product-default");
+      expect(() => validateHeadlessEvalReport(result.report)).not.toThrow();
+      expect(readFileSync(result.reportPath, "utf8")).not.toContain(
+        "wafer-test-secret",
+      );
+    } finally {
+      if (original === undefined) delete process.env.WAFER_API_KEY;
+      else process.env.WAFER_API_KEY = original;
+    }
+  },
+);

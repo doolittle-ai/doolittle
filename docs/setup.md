@@ -156,3 +156,17 @@ highlights. The API key stays in the agent process. Unset the key to use the
 existing Eliza web search provider. Exa search errors are reported without
 silently making a second paid request. Usage is subject to your Exa account;
 keep the key private and configure spending limits there.
+
+
+## Wafer model inference
+
+In desktop **Models**, select **Use Wafer**. The preset selects Doolittle's
+OpenAI-compatible route, Wafer's serverless endpoint
+`https://pass.wafer.ai/v1`, and the `GLM-5.3-Flash` model. Enter a Wafer API
+key in Generation controls and save the route. The existing credential vault
+stores the key and the direct API account pool supplies it for the custom
+endpoint. You can enter any model ID from Wafer's
+[model catalog](https://docs.wafer.ai/serverless/models).
+
+Use [the Wafer evaluation instructions](evaluations.md#compare-wafer-models)
+to test the same models with disposable profiles and existing Doolittle tasks.

@@ -2,6 +2,7 @@ export interface HeadlessEvalCliOptions {
   suiteId: string;
   reportDir?: string;
   routeLabel?: string;
+  waferModel?: string;
   taskIds: string[];
   showResponses: boolean;
   captureSyntheticResponses: boolean;
@@ -62,6 +63,7 @@ export function parseHeadlessEvalCliOptions(
       value === "--suite" ||
       value === "--task" ||
       value === "--report-dir" ||
+      value === "--wafer-model" ||
       value === "--route-label"
     ) {
       const argument = args[index + 1]?.trim();
@@ -72,6 +74,7 @@ export function parseHeadlessEvalCliOptions(
       if (value === "--suite") options.suiteId = argument;
       else if (value === "--task") options.taskIds.push(argument);
       else if (value === "--report-dir") options.reportDir = argument;
+      else if (value === "--wafer-model") options.waferModel = argument;
       else options.routeLabel = argument;
       continue;
     }
