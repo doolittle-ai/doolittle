@@ -141,6 +141,68 @@ function webSearchFallbackText(
   return `### Web results for “${cleanSearchText(query, 160)}”\n\n${rows.join("\n\n")}`;
 }
 
+async function searchExa(query: string, apiKey: string): Promise<ActionResult> {
+  const failure = (text: string): ActionResult => ({
+    success: false,
+    text,
+    data: { actionName: "WEB_SEARCH", provider: "exa" },
+  });
+  try {
+    const response = await fetch("https://api.exa.ai/search", {
+      method: "POST",
+      headers: { "x-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        type: "auto",
+        numResults: 5,
+        contents: { highlights: { maxCharacters: 600 } },
+      }),
+      signal: AbortSignal.timeout(15_000),
+      redirect: "error",
+    });
+    if (!response.ok) {
+      return failure(`Exa search failed (HTTP ${response.status}).`);
+    }
+    const payload: unknown = await response.json();
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      !("results" in payload) ||
+      !Array.isArray(payload.results)
+    ) {
+      return failure("Exa returned an invalid search response.");
+    }
+    const results = payload.results.slice(0, 5).flatMap((item: unknown) => {
+      if (!item || typeof item !== "object") return [];
+      const row = item as WebSearchResult & { highlights?: unknown };
+      const url = safeResultUrl(row.url);
+      if (!url) return [];
+      const title =
+        typeof row.title === "string"
+          ? cleanSearchText(row.title, 120)
+          : new URL(url).hostname;
+      const excerpt = Array.isArray(row.highlights)
+        ? row.highlights
+            .filter((value): value is string => typeof value === "string")
+            .join(" ")
+        : "";
+      return [{ url, title, excerpt: cleanSearchText(excerpt, 600) }];
+    });
+    if (!results.length)
+      return failure("Exa returned no usable search results.");
+    const text = JSON.stringify({ results });
+    return {
+      success: true,
+      text,
+      data: { actionName: "WEB_SEARCH", query, provider: "exa" },
+    };
+  } catch {
+    return failure(
+      "Exa search is temporarily unavailable. Check your connection and API key.",
+    );
+  }
+}
+
 /**
  * The SDK shortcut gate supplies captured slots at the top level of
  * HandlerOptions, while planner-selected actions receive validated parameters
@@ -166,17 +228,28 @@ export function createShortcutCompatibleWebSearchAction(
         ...(options ?? {}),
         parameters,
       };
-      const result = await sourceAction.handler(
-        runtime,
-        message,
-        state,
-        normalizedOptions,
-        callback
-          ? (content) => callback(content, sourceAction.name)
-          : undefined,
-        responses,
-      );
+      const exaKey = process.env.EXA_API_KEY?.trim();
+      const result =
+        exaKey && query
+          ? await searchExa(query, exaKey)
+          : await sourceAction.handler(
+              runtime,
+              message,
+              state,
+              normalizedOptions,
+              callback
+                ? (content) => callback(content, sourceAction.name)
+                : undefined,
+              responses,
+            );
       if (!result || result.userFacingText) return result;
+      if (exaKey && query && !result.success && result.text) {
+        return {
+          ...result,
+          userFacingText: result.text,
+          verifiedUserFacing: true,
+        };
+      }
       const fallback = webSearchFallbackText(
         query ?? messageText(message),
         result,

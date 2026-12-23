@@ -143,3 +143,16 @@ Use [testing](testing.md) to select further coverage for the work you are doing.
 Re-run dependency installation after changing manifests or pulling a lockfile
 change. For an SDK integrity failure, check the registry receipts in `nub.lock`
 and verify the installed manifests against the [SDK contract](sdk.md).
+
+## Exa web search
+
+Set `EXA_API_KEY` in the environment that launches Doolittle (or its local
+environment configuration) to opt into [Exa Search](https://exa.ai/docs/search).
+For example, launch the CLI from a shell with the key available and ask
+`/web TypeScript official documentation for discriminated unions`.
+
+Doolittle sends the search query to Exa and returns source links and relevant
+highlights. The API key stays in the agent process. Unset the key to use the
+existing Eliza web search provider. Exa search errors are reported without
+silently making a second paid request. Usage is subject to your Exa account;
+keep the key private and configure spending limits there.
