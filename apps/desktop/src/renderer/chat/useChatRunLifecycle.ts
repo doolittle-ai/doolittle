@@ -127,6 +127,7 @@ function eventText(data: unknown): string {
 
 interface ChatRunLifecycleOptions {
   coordinator: boolean;
+  projectTranscript?: boolean;
   paneReady: boolean;
   nativeHostReady: boolean;
   selectedId: string;
@@ -148,6 +149,7 @@ interface ChatRunLifecycleOptions {
 /** The coordinator receives workspace events. Panels share the same run claims and receipts. */
 export function useChatRunLifecycle({
   coordinator,
+  projectTranscript = true,
   paneReady,
   nativeHostReady,
   selectedId,
@@ -258,8 +260,18 @@ export function useChatRunLifecycle({
   );
   const selectedPresentationMessages = useMemo(
     () =>
-      presentationProjector.current(conversation.selectedMessages, runReceipts),
-    [conversation.selectedMessages, presentationProjector, runReceipts],
+      projectTranscript
+        ? presentationProjector.current(
+            conversation.selectedMessages,
+            runReceipts,
+          )
+        : [],
+    [
+      projectTranscript,
+      conversation.selectedMessages,
+      presentationProjector,
+      runReceipts,
+    ],
   );
   const [runConnections, setRunConnections] = useWorkspaceState<
     Record<string, "disconnected" | "reconnecting">

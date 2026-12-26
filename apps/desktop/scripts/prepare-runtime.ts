@@ -167,6 +167,8 @@ const runtimeBuild = await build({
   },
   external: [
     "electron",
+    // The traced SDK already ships Zod. Resolve it from the same staged tree.
+    "zod",
     "sharp",
     "term.js",
     "pty.js",

@@ -31,6 +31,8 @@ const received = new WeakMap<object, number>();
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   const request = new Request(url, { headers: req.headers as HeadersInit });
+  if (process.argv.includes("--legacy-stream"))
+    request.headers.delete("x-doolittle-text-ranges");
   const route =
     url.pathname === "/sessions"
       ? handleSessionRoutes
@@ -193,6 +195,7 @@ try {
     ui.writes = 0;
     ui.written = 0;
     answer = "";
+    bytes = 0;
     const cpu = process.cpuUsage();
     const start = performance.now();
     const result = await host.readRun(
@@ -206,6 +209,7 @@ try {
     results.push({
       elapsed,
       cpu: (usage.user + usage.system) / 1000,
+      responseBytes: bytes,
       writes: ui.writes,
       bytes: ui.written,
     });
@@ -213,12 +217,21 @@ try {
   const medianReplayByElapsed = results.sort(
     (a, b) => a.elapsed - b.elapsed,
   )[2];
-  console.log({ medianReplayByElapsed });
+  const totalStateBytes = results.reduce(
+    (sum, result) => sum + result.bytes,
+    0,
+  );
+  console.log({ medianReplayByElapsed, totalStateBytes });
   if (process.argv.includes("--check")) {
     // Allow for different HTTP headers, chunk splits and timestamp lengths.
     assert.ok(median("bothDirections") < 8192, "Warm polls sent too much data");
     assert.ok(samples[0].bytes < 65536, "Cold poll returned full histories");
-    assert.ok(medianReplayByElapsed.writes < 64, "Replay committed per token");
+    assert.ok(totalStateBytes < 180000, "Replay rewrote too much host state");
+    assert.ok(medianReplayByElapsed.writes <= 3, "Replay committed per token");
+    assert.ok(
+      medianReplayByElapsed.responseBytes < 12000,
+      "Replay repeated token metadata",
+    );
   }
   host.dispose();
 } finally {

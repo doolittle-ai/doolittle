@@ -86,7 +86,7 @@ it("shares current state across panes, switches sessions, and isolates standalon
   }
 });
 
-it("opens the recent transcript first and preserves expanded history when a pane remounts", () => {
+it("opens the recent transcript first and preserves expanded history when a pane remounts", async () => {
   const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previousActEnvironment = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
@@ -159,7 +159,9 @@ it("opens the recent transcript first and preserves expanded history when a pane
   const visibleRows = () => container.querySelectorAll("[data-message-role]");
 
   try {
-    render(true);
+    await act(async () => {
+      render(true);
+    });
     expect(visibleRows()).toHaveLength(50);
     expect(visibleRows()[0].textContent).toContain("Turn 70.");
     expect(visibleRows()[49].textContent).toContain("Turn 119.");

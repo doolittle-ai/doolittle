@@ -22,19 +22,35 @@ export async function handleRuntimeStatusRoutes(
   const local = await handleLocalControl(context, request, url);
   if (local) return local;
   if (request.method === "GET" && url.pathname === "/runtime/status") {
+    if (url.searchParams.get("view") === "activation")
+      return json({ ready: true });
     if (url.searchParams.get("view") === "idle") {
       // Only named workers can be retired. The lead owns connectors and
       // scheduling. Keep run details, terminal output and approvals local.
-      const { runController, terminal, executionApprovals, inputRequests } =
-        context.services;
-      return json({
-        idle:
-          process.env.DOOLITTLE_BOT_RUNTIME === "worker" &&
-          runController.listReceiptStatuses(0).length === 0 &&
-          !terminal.hasLiveWork() &&
-          executionApprovals.list("pending").length === 0 &&
-          inputRequests.list("pending").length === 0,
-      });
+      const {
+        runController,
+        terminal,
+        acp,
+        executionApprovals,
+        inputRequests,
+      } = context.services;
+      const quiet = () =>
+        process.env.DOOLITTLE_BOT_RUNTIME === "worker" &&
+        runController.listReceiptStatuses(0).length === 0 &&
+        !terminal.hasLiveWork() &&
+        !acp.hasProtocolSessions() &&
+        executionApprovals.list("pending").length === 0 &&
+        inputRequests.list("pending").length === 0;
+      if (!quiet()) return json({ idle: false });
+      // Detached orchestration can outlive its chat receipt. As for the
+      // lead, only a successful inventory with no pending work permits exit.
+      try {
+        const { nextWake } = await import("../../desktop-wake");
+        const wake = await nextWake(context.runtime, true);
+        return json({ idle: wake === null && quiet() });
+      } catch {
+        return json({ idle: false });
+      }
     }
     const catalog = getNativePluginCatalog(context.config);
     if (url.searchParams.get("view") === "workspace")
@@ -190,7 +206,8 @@ export async function handleLocalControl(
 ): Promise<Response | null> {
   if (
     request.method === "POST" &&
-    url.pathname === "/runtime/executions/stop-all"
+    (url.pathname === "/runtime/executions/stop-all" ||
+      url.pathname === "/runtime/handoff")
   ) {
     const expected = process.env.DOOLITTLE_DESKTOP_CONTROL_TOKEN;
     const supplied = request.headers.get("x-doolittle-desktop-control-token");
@@ -202,6 +219,13 @@ export async function handleLocalControl(
       !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))
     ) {
       return json({ error: "Desktop execution control is unavailable." }, 403);
+    }
+    if (url.pathname === "/runtime/handoff") {
+      if (!context.runtime) return json({ error: "Runtime unavailable" }, 503);
+      return (await import("./handoff")).handleHandoff(
+        context.runtime,
+        request,
+      );
     }
     const chatRuns = await context.services.runController.cancelAllActiveRuns();
     const protocolPrompts = context.services.acp.cancelAllProtocolSessions();

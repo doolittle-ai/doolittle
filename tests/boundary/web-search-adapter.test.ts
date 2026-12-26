@@ -1,5 +1,6 @@
 import type { Action, IAgentRuntime, Memory } from "@elizaos/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { projectActionActivity } from "../../packages/agent/src/runtime/tool-activity";
 import { createShortcutCompatibleWebSearchAction } from "../../packages/plugins/doolittle-plugin/web-search-action";
 
 beforeEach(() => vi.stubEnv("EXA_API_KEY", ""));
@@ -114,4 +115,192 @@ it("uses Exa for the same WEB_SEARCH query when explicitly configured", async ()
     userFacingText: "Exa search failed (HTTP 429).",
   });
   expect(sdk).not.toHaveBeenCalled();
+});
+
+it("shares in-flight searches, honors site filters and projects dated Exa evidence", async () => {
+  vi.stubEnv("EXA_API_KEY", "fixture");
+  const response = {
+    results: [
+      { url: "https://secret@example.org/private" },
+      {
+        title: "Reference",
+        url: "https://example.org/docs/search",
+        publishedDate: "2026-01-04T12:00:00Z",
+        highlights: ["First excerpt", "second excerpt"],
+        text: "Full article body",
+      },
+      { url: "https://example.org/docs/search", title: "Duplicate" },
+    ],
+  };
+  const request = vi.fn(async () => Response.json(response));
+  vi.stubGlobal("fetch", request);
+  const { handler, description } = createShortcutCompatibleWebSearchAction();
+  expect(description).toContain("site:example.org");
+  const runtime = {} as IAgentRuntime;
+  const query = "site:example.org/docs language reference";
+  const message = { content: { text: "private conversation" } } as Memory;
+  const call = () =>
+    handler(runtime, message, undefined, { parameters: { query } });
+  const [result, shortcut] = await Promise.all([
+    call(),
+    handler(
+      runtime,
+      { content: { text: `/web ${query}` } } as Memory,
+      undefined,
+    ),
+  ]);
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledWith(
+    "https://api.exa.ai/search",
+    expect.objectContaining({
+      body: expect.stringContaining('"includeDomains":["example.org/docs"]'),
+    }),
+  );
+  expect(request).toHaveBeenCalledWith(
+    "https://api.exa.ai/search",
+    expect.objectContaining({
+      body: expect.stringContaining('"query":"language reference"'),
+    }),
+  );
+  expect(result).toEqual(shortcut);
+  expect(result.data).toMatchObject({
+    provider: "exa",
+    value: result.text,
+    query,
+  });
+  expect(result.promptDataMode).toBe("replace-data");
+  expect(result.promptData).not.toHaveProperty("value");
+  expect(result.text).not.toContain("Full article body");
+  expect(projectActionActivity("WEB_SEARCH", result).sources).toEqual([
+    {
+      title: "Reference",
+      url: "https://example.org/docs/search",
+      excerpt: "First excerpt second excerpt",
+      publishDate: "2026-01-04",
+    },
+  ]);
+  expect(shortcut.data).not.toBe(result.data);
+  await Promise.all([
+    call(),
+    handler({} as IAgentRuntime, message, undefined, { query }),
+  ]);
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("does not send an implicit private message or retry a rejected Exa request", async () => {
+  vi.stubEnv("EXA_API_KEY", "fixture");
+  const request = vi.fn(
+    async () =>
+      new Response("private response", {
+        status: 429,
+        headers: { "Retry-After": "12" },
+      }),
+  );
+  vi.stubGlobal("fetch", request);
+  const { handler } = createShortcutCompatibleWebSearchAction();
+  const runtime = {} as IAgentRuntime;
+  const message = { content: { text: "private conversation" } } as Memory;
+  expect(await handler(runtime, message)).toMatchObject({ success: false });
+  expect(
+    await handler(runtime, message, undefined, { query: "site:example.org" }),
+  ).toMatchObject({ success: false });
+  expect(request).not.toHaveBeenCalled();
+  const search = () =>
+    handler(runtime, message, undefined, { parameters: { q: "public topic" } });
+  const failed = await search();
+  expect(failed.userFacingText).toContain("Retry in 12 seconds");
+  expect(JSON.stringify(failed)).not.toContain("private");
+  expect(request).toHaveBeenCalledTimes(1);
+  await search();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("sends structured date, domain and lite filters and shows only reported cost", async () => {
+  vi.stubEnv("EXA_API_KEY", "fixture");
+  const request = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({
+      requestId: "internal-id",
+      costDollars: { total: 0.003 },
+      results: [
+        {
+          url: "https://docs.example.com/a(b)",
+          title: "Release [notes]",
+          publishedDate: "2026-04-15",
+          highlights: ["Useful [source](javascript:bad)"],
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", request);
+  const { handler } = createShortcutCompatibleWebSearchAction();
+  const search = (query: string) =>
+    handler(
+      {} as IAgentRuntime,
+      { content: { text: "unrelated private details" } } as Memory,
+      undefined,
+      { parameters: { query } },
+    );
+  for (const query of [
+    "-site:example.org site:example.com test",
+    "after:2026-02-30 test",
+    "after:2026-06-01 before:2026-05-01 test",
+    "mode:deep test",
+    "site:https://example.org test",
+    "mode:lite",
+    "a".repeat(2001),
+  ]) {
+    expect(await search(query)).toMatchObject({ success: false });
+  }
+  expect(request).not.toHaveBeenCalled();
+  const result = await search(
+    "mode:lite after:2026-04-01 -site:*.Example.org before:2026-05-01 release notes",
+  );
+  expect(JSON.parse(String(request.mock.calls[0][1].body))).toEqual({
+    query: "release notes",
+    type: "lite",
+    numResults: 5,
+    contents: { highlights: { maxCharacters: 600 } },
+    startPublishedDate: "2026-04-01T00:00:00.000Z",
+    endPublishedDate: "2026-05-01T00:00:00.000Z",
+    excludeDomains: ["*.example.org"],
+  });
+  expect(result.data).toMatchObject({
+    provider: "exa",
+    costUsd: 0.003,
+    searchType: "lite",
+    resultCount: 1,
+  });
+  expect(result.userFacingText).toContain("2026-04-15");
+  expect(result.userFacingText).toContain("$0.003");
+  expect(result.userFacingText).not.toContain("[source](javascript:");
+  expect(result.userFacingText).toContain("a%28b%29");
+  expect(JSON.stringify(result)).not.toContain("internal-id");
+});
+
+it("stops reading oversized search responses and does not retry failed requests", async () => {
+  vi.stubEnv("EXA_API_KEY", "fixture");
+  const cancel = vi.fn();
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(524289));
+          },
+          cancel,
+        }),
+      ),
+    )
+    .mockResolvedValueOnce(new Response("not json"))
+    .mockResolvedValueOnce(new Response("private rejection", { status: 402 }));
+  vi.stubGlobal("fetch", request);
+  const { handler } = createShortcutCompatibleWebSearchAction();
+  const search = () =>
+    handler({} as IAgentRuntime, { content: { text: "/web help" } } as Memory);
+  expect((await search()).userFacingText).toContain("invalid search response");
+  expect(cancel).toHaveBeenCalledOnce();
+  expect((await search()).success).toBe(false);
+  expect((await search()).userFacingText).toContain("budget");
+  expect(request).toHaveBeenCalledTimes(3);
 });

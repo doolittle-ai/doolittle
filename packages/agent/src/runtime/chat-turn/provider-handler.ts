@@ -2,6 +2,7 @@ import type { ChatRunSteerMessage } from "@doolittle/contracts/steer";
 import {
   type ActionResult,
   bindIncomingMessagePersistence,
+  executePlannedToolCall,
   type Memory,
   setTrajectoryPurpose,
 } from "@elizaos/core";
@@ -282,10 +283,36 @@ export async function executeProviderMessageTurn(
       try {
         throwIfTurnAborted(input.abortSignal);
         setTrajectoryPurpose("response");
-        const shortcut = resolveRegisteredClientControl(
+        const shortcut = await resolveRegisteredClientControl(
           input.context.runtime,
           prompt,
+          input.connectionSource,
         );
+        if (typeof shortcut === "object") {
+          // WEB_SEARCH remains a planner action. Submit the explicit query to
+          // the SDK executor so validation, permissions and tool events still
+          // apply even when no text model is connected.
+          const result = await executePlannedToolCall(
+            input.context.runtime,
+            { message: input.memory, activeContexts: ["web"] },
+            { name: shortcut.name, params: { query: shortcut.query } },
+            { abortSignal: input.abortSignal },
+          );
+          throwIfTurnAborted(input.abortSignal);
+          handledMessage = true;
+          recordScopedTurnActionResult(input.context.runtime, result);
+          actionResults = [result];
+          response =
+            result.verifiedUserFacing && result.userFacingText?.trim()
+              ? result.userFacingText
+              : shortcut.query
+                ? "Web search could not complete under the current action settings."
+                : "Enter a search query after /web.";
+          if (!result.success || !result.verifiedUserFacing)
+            runFailureMessage = response;
+          input.streamState.setResponse(response);
+          return;
+        }
         if (shortcut) {
           let reply = "";
           const executed = await input.context.runtime.runActionsByMode(

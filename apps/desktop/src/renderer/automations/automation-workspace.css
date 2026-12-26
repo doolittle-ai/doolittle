@@ -39,3 +39,38 @@
   align-items: center;
   gap: 5px;
 }
+
+.automation-detail-column .ws-detail > .workbench-empty {
+  align-content: center;
+  min-block-size: clamp(230px, 42vh, 420px);
+  padding-inline: var(--document-inset, 12px);
+}
+
+.automation-detail-column .workbench-empty .dl-state-title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.5cqi, 28px);
+  font-weight: 570;
+  letter-spacing: -0.025em;
+}
+
+.automation-detail-column .workbench-empty .dl-meta {
+  max-width: 46ch;
+  text-wrap: balance;
+}
+
+.automation-detail-column .workbench-empty__actions {
+  gap: 12px;
+  margin-block-start: 8px;
+}
+
+.automation-detail-column .workbench-empty__actions button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 14px;
+}
+
+.automation-detail-column .workbench-empty__actions svg {
+  color: var(--accent-text);
+}

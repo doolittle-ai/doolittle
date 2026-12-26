@@ -102,7 +102,7 @@ export function useRuntimeWorkspaceData(
   }, []);
   const applyBackend = useCallback(
     (state: BackendState) => {
-      if (backendPhaseRef.current !== state.phase) {
+      if (backendPhaseRef.current !== state.phase || state.reconnected) {
         backendPhaseRef.current = state.phase;
         cancelRefresh();
         // A ready catalog can only describe workers in this runtime generation.

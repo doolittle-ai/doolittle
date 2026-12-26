@@ -1,15 +1,5 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import {
-  getConfiguredEndpoints,
-  getPluginInfo,
-  getRegistryPlugins,
-  listNonAppPlugins,
-  refreshRegistry,
-  searchNonAppPlugins,
-} from "@elizaos/agent/services/registry-client";
-import { CHANNEL_DIST_TAGS } from "@elizaos/agent/services/update-checker";
-import { AI_PROVIDER_PLUGINS } from "@elizaos/agent/services/version-compat";
 import { satisfies } from "semver";
 import { evaluateExtensionInstallPolicy } from "./extension-policy";
 
@@ -46,6 +36,10 @@ export const AGENT_REGISTRY_INSTALL_FAILURE =
   "Eliza could not install the registry plugin.";
 
 export async function getAgentSdkAudit() {
+  const [{ CHANNEL_DIST_TAGS }, { AI_PROVIDER_PLUGINS }] = await Promise.all([
+    import("@elizaos/agent/services/update-checker"),
+    import("@elizaos/agent/services/version-compat"),
+  ]);
   const coreVersion = (await installedVersion("@elizaos/core")) ?? "unknown";
   const installed = Object.fromEntries(
     await Promise.all(
@@ -111,6 +105,12 @@ export async function getAgentRegistrySnapshot(
   allowlist: readonly string[] = [],
   force = false,
 ) {
+  const {
+    getConfiguredEndpoints,
+    refreshRegistry,
+    getRegistryPlugins,
+    listNonAppPlugins,
+  } = await import("@elizaos/agent/services/registry-client");
   try {
     const [registry, plugins, installedPackages] = await Promise.all([
       force ? refreshRegistry() : getRegistryPlugins(),
@@ -150,6 +150,9 @@ export async function searchAgentRegistry(
   allowlist: readonly string[] = [],
 ) {
   try {
+    const { searchNonAppPlugins } = await import(
+      "@elizaos/agent/services/registry-client"
+    );
     const [results, installedPackages] = await Promise.all([
       searchNonAppPlugins(query, limit),
       installedExtensionPackages(),
@@ -191,6 +194,9 @@ export async function installAgentRegistryExtension(input: {
     };
   }
 
+  const { getPluginInfo } = await import(
+    "@elizaos/agent/services/registry-client"
+  );
   const info = await getPluginInfo(name);
   if (!info) {
     return {

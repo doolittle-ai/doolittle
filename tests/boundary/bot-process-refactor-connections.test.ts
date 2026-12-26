@@ -362,9 +362,11 @@ it("does not publish a worker when its credential resolves after Stop", async ()
     permissions: { connectionIds: ["openai-api:selected"] },
   });
   const starting = f.registry.activate(bot.id);
+  expect(f.registry.hasPendingWorkerActivity()).toBe(true);
   await f.registry.stop(bot.id);
   resolveToken("late-token");
   await expect(starting).rejects.toBeInstanceOf(BotActivationCancelledError);
+  expect(f.registry.hasPendingWorkerActivity()).toBe(false);
   expect(f.createBackend).not.toHaveBeenCalled();
 });
 
@@ -393,6 +395,106 @@ it("retires a quiescent named worker and restarts it once on later intent", asyn
     expect(f.backend.stop).toHaveBeenCalledOnce();
     await f.registry.stopAll();
     expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("retires only idle workers at the hide deadline and leaves broker work intact", async () => {
+  const poll = vi.fn<typeof fetch>(async () => Response.json({ idle: true }));
+  const { registry, backend } = fixture({
+    runtimeFetch: poll,
+    maxWarmNamedBots: 3,
+  });
+  const create = (name: string) =>
+    registry.create({
+      name,
+      persona: "Work locally.",
+      model: { provider: "offline", model: "offline" },
+    });
+  const chat = create("Chat");
+  const jobs = create("Jobs");
+  const quiet = create("Quiet");
+  for (const worker of [chat, jobs, quiet]) await registry.activate(worker.id);
+  registry.beginRun(chat.id, "live-turn");
+  const { fireId, dispatchId } = prepareBrokerWork(registry, jobs.id);
+  const cancel = vi.spyOn(registry.automations, "cancelForBot");
+  await registry.retireIdleWorkers(() => true);
+  expect(poll).toHaveBeenCalledOnce();
+  expect(backend.stop).toHaveBeenCalledExactlyOnceWith("idle");
+  expect(registry.readyBackendFor(quiet.id)).toBeNull();
+  expect(registry.readyBackendFor(chat.id)).toBe(backend);
+  expect(registry.readyBackendFor(jobs.id)).toBe(backend);
+  expect(cancel).not.toHaveBeenCalled();
+  expect(registry.automations.ledger.get(fireId)?.status).toBe("accepted");
+  expect(registry.consultations.ledger.get(dispatchId)?.status).toBe(
+    "accepted",
+  );
+  registry.endRun(chat.id, "live-turn");
+  await registry.retireIdleWorkers(() => true);
+  expect(registry.readyBackendFor(chat.id)).toBeNull();
+  await registry.stopAll();
+});
+
+it("discards a hidden idle reply after show or a new turn, then serializes wake with exit", async () => {
+  const { registry, backend, createBackend } = fixture({
+    runtimeFetch: async () => Response.json({ idle: true }),
+  });
+  const bot = registry.create({
+    name: "Returning",
+    persona: "Wait.",
+    model: { provider: "offline", model: "offline" },
+  });
+  await registry.activate(bot.id);
+  let hidden = true;
+  const sweep = registry.retireIdleWorkers(() => hidden);
+  hidden = false;
+  await sweep;
+  expect(backend.stop).not.toHaveBeenCalled();
+  const raced = registry.retireIdleWorkers(() => true);
+  const release = registry.retainNamedActivity(bot.id);
+  await raced;
+  expect(backend.stop).not.toHaveBeenCalled();
+  release();
+  let finish!: () => void;
+  const exiting = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  vi.mocked(backend.stop).mockReturnValueOnce(exiting);
+  const retiring = registry.retireIdleWorkers(() => true);
+  await vi.waitFor(() => expect(backend.stop).toHaveBeenCalledOnce());
+  const wake = registry.activate(bot.id);
+  expect(registry.hasPendingWorkerActivity()).toBe(true);
+  expect(createBackend).toHaveBeenCalledOnce();
+  finish();
+  await Promise.all([retiring, wake]);
+  expect(createBackend).toHaveBeenCalledTimes(2);
+  expect(registry.hasPendingWorkerActivity()).toBe(false);
+  expect(registry.readyBackendFor(bot.id)).toBe(backend);
+  await registry.stopAll();
+});
+
+it("keeps the ordinary idle deadline when the window returns during a hide probe", async () => {
+  vi.useFakeTimers();
+  try {
+    const { registry, backend } = fixture({
+      idleTimeoutMs: 100,
+      runtimeFetch: async () => Response.json({ idle: true }),
+    });
+    const bot = registry.create({
+      name: "Warm",
+      persona: "Wait.",
+      model: { provider: "offline", model: "offline" },
+    });
+    await registry.activate(bot.id);
+    await vi.advanceTimersByTimeAsync(90);
+    let hidden = true;
+    const sweep = registry.retireIdleWorkers(() => hidden);
+    hidden = false;
+    await sweep;
+    expect(backend.stop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10);
+    await vi.waitFor(() => expect(backend.stop).toHaveBeenCalledOnce());
   } finally {
     vi.useRealTimers();
   }

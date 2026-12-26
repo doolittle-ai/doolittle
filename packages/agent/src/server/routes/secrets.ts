@@ -1,3 +1,7 @@
+import {
+  exaEnvironmentKey,
+  removeStoredExaKey,
+} from "@doolittle/plugins/doolittle-plugin/web-search-query";
 import type { AppContext } from "../../runtime/bootstrap/index";
 import {
   getEffectiveSecret,
@@ -20,7 +24,36 @@ export async function handleSecretsRoutes(
   if (request.method === "GET" && url.pathname === "/secrets") {
     return json({
       keys: await listEffectiveSecretKeys(context.runtime),
+      ...(exaEnvironmentKey() ? { exaFromEnvironment: true } : {}),
     });
+  }
+
+  if (
+    request.method === "POST" &&
+    (url.pathname === "/secrets/exa/test" ||
+      url.pathname === "/secrets/exa/remove")
+  ) {
+    const body = await readSecretBody(request);
+    if (body?.key !== "EXA_API_KEY")
+      return json({ error: "Expected EXA_API_KEY." }, 400);
+    try {
+      if (url.pathname === "/secrets/exa/remove") {
+        if (!(await removeStoredExaKey(context.runtime)))
+          return json({ error: "Could not remove the saved Exa key." }, 409);
+        return json({ removed: true });
+      }
+      const { testExaSearch } = await import(
+        "@doolittle/plugins/doolittle-plugin/web-search-action"
+      );
+      return json(await testExaSearch(context.runtime));
+    } catch {
+      return json(
+        {
+          error: "Could not access the Exa credential. Check the secret store.",
+        },
+        503,
+      );
+    }
   }
 
   if (request.method === "POST" && url.pathname === "/secrets/get") {
@@ -44,6 +77,11 @@ export async function handleSecretsRoutes(
     ) {
       return json({ error: "key and value are required" }, 400);
     }
+    if (body.key === "EXA_API_KEY" && !body.value.trim())
+      return json(
+        { error: "Enter an Exa API key or remove the saved one." },
+        400,
+      );
     // Settings credentials are app-global, not conversation workspace tasks.
     try {
       if (await setEffectiveSecret(context.runtime, body.key, body.value)) {

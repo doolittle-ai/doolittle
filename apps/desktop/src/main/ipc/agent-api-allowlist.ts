@@ -152,7 +152,8 @@ export const API_ALLOWLIST: Record<HttpMethod, AllowedApiPath[]> = {
     {
       exact: "/runtime/status",
       allowedQueries: ["view"],
-      validateQuery: (query) => validateEnumQuery(query, "view", ["workspace"]),
+      validateQuery: (query) =>
+        validateEnumQuery(query, "view", ["workspace", "activation"]),
     },
     { exact: "/autonomy/status" },
     { exact: "/runtime/e2b" },
@@ -652,6 +653,8 @@ export const API_ALLOWLIST: Record<HttpMethod, AllowedApiPath[]> = {
     { exact: "/media/generate" },
     { exact: "/secrets/get" },
     { exact: "/secrets/set" },
+    { exact: "/secrets/exa/test" },
+    { exact: "/secrets/exa/remove" },
     { exact: "/cron/jobs" },
     { exact: "/workspace/checkpoints" },
     {

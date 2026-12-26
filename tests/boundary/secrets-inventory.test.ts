@@ -132,3 +132,90 @@ it("does not disguise an unavailable inventory as an empty store", async () => {
     }),
   ).rejects.toThrow("Eliza secrets service is unavailable");
 });
+
+it("enables testing, rotates and removes the Exa credential without revealing it or charging on save", async () => {
+  vi.stubEnv("EXA_API_KEY", "");
+  vi.stubEnv("ELIZA_WEB_SEARCH", "true");
+  vi.stubEnv("ELIZA_INLINE_WEB_SEARCH", "true");
+  const { createShortcutCompatibleWebSearchAction } = await import(
+    "../../packages/plugins/doolittle-plugin/web-search-action"
+  );
+  const { resolveRegisteredClientControl } = await import(
+    "../../packages/agent/src/runtime/command-shortcut-match"
+  );
+  const service = secretsManagerPlugin.services?.find(
+    (s) => s.serviceType === SECRETS_SERVICE_TYPE,
+  );
+  if (!service) throw new Error("Missing SDK secrets service");
+  const runtime = {
+    agentId: "5c36ca3d-8c6d-4b93-a387-d91c36949016",
+    actions: [createShortcutCompatibleWebSearchAction()],
+    character: { name: "search-fixture", settings: {} },
+    getSetting: (key: string) =>
+      key === "ENCRYPTION_SALT" ? "search-fixture-salt" : null,
+    getService: (name: string) =>
+      name === SECRETS_SERVICE_TYPE ? secrets : null,
+  } as unknown as IAgentRuntime;
+  const secrets = await service.start(runtime);
+  const context = { runtime, services: {} } as AppContext;
+  const call = async (path: string, value?: string) => {
+    const url = new URL(`http://localhost/secrets/${path}`);
+    const reply = await handleSecretsRoutes(
+      context,
+      new Request(url, {
+        method: "POST",
+        body: JSON.stringify({ key: "EXA_API_KEY", value }),
+      }),
+      url,
+    );
+    return reply?.json();
+  };
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({
+      costDollars: { total: 0.005 },
+      results: [{ title: "Test", url: "https://exa.ai/docs" }],
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const shortcut = () =>
+    resolveRegisteredClientControl(runtime, "/web example", "desktop");
+  try {
+    expect(await shortcut()).toBeUndefined();
+    expect(await call("exa/test")).toMatchObject({ ok: false });
+    for (const [i, key] of ["synthetic-first", "synthetic-second"].entries()) {
+      expect(await call("set", key)).toEqual({
+        key: "EXA_API_KEY",
+        valueSet: true,
+      });
+      expect(await shortcut()).toEqual({
+        name: "WEB_SEARCH",
+        query: "example",
+      });
+      expect(fetch).toHaveBeenCalledTimes(i);
+      const response = await call("exa/test");
+      expect(response).toEqual({
+        ok: true,
+        message: expect.stringContaining("$0.005"),
+      });
+      expect(JSON.stringify(response)).not.toContain(key);
+      expect(fetch.mock.calls[i]?.[1].headers).toMatchObject({
+        "x-api-key": key,
+      });
+      expect(process.env.EXA_API_KEY).toBe("");
+    }
+    vi.stubEnv("ELIZA_WEB_SEARCH", "false");
+    expect(await call("exa/test")).toMatchObject({ ok: false });
+    vi.stubEnv("ELIZA_WEB_SEARCH", "true");
+    vi.stubEnv("DOOLITTLE_BOT_RUNTIME", "worker");
+    expect(await shortcut()).toBeUndefined();
+    expect(await call("exa/test")).toMatchObject({ ok: false });
+    vi.stubEnv("DOOLITTLE_BOT_RUNTIME", "");
+    expect(await call("exa/remove")).toEqual({ removed: true });
+    expect(await shortcut()).toBeUndefined();
+    expect(await call("exa/test")).toMatchObject({ ok: false });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+    await secrets.stop();
+  }
+});

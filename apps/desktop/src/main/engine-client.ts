@@ -164,6 +164,10 @@ export class EngineClient {
     }
   }
 
+  hasWorkers() {
+    return this.hosts.size > 0 || this.pending.size > 0;
+  }
+
   hasBot(botId: string): boolean {
     return this.hosts.has(botId);
   }

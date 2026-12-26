@@ -28,6 +28,7 @@ import {
 } from "../lib";
 import { sessionDetailRequests } from "../resource-request-policy";
 import { compactSessionPreview } from "../session-preview";
+import { AgentBranches } from "./AgentBranches";
 import {
   SESSION_DETAIL_CLASS,
   SESSION_DETAIL_TOOLBAR_CLASS,
@@ -127,7 +128,7 @@ export function SessionDetail({
 }: {
   active: boolean;
   onExport(): void;
-  onOpenChat(sessionId: string): void;
+  onOpenChat(sessionId: string, branchReply?: string): void;
   onRefresh(): void;
   onSelectSession(sessionId: string): void;
   onSessionMessageCountObserved?: (
@@ -511,6 +512,25 @@ export function SessionDetail({
           </section>
         </div>
       </details>
+      {active &&
+        !selected.readOnly &&
+        !selected.conversationKind &&
+        !/^(consult|automation):/.test(selected.sessionId) && (
+          <AgentBranches
+            onReturn={(text) => onOpenChat(selected.sessionId, text)}
+            key={JSON.stringify([
+              selected.botId,
+              selected.sessionId,
+              selected.projectId,
+            ])}
+            scope={{
+              botId: selected.botId ?? "default",
+              sessionId: selected.sessionId,
+              projectId: selected.projectId,
+            }}
+            messages={transcriptMessages}
+          />
+        )}
       <section className={SESSION_TRANSCRIPT_PANEL_CLASS}>
         <header className={SESSION_TRANSCRIPT_HEADER_CLASS}>
           <span>

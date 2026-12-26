@@ -339,3 +339,120 @@ test("named automation creation and edits require fresh native approval", async 
     await desktop.dispose();
   }
 });
+
+test("reopens without a runtime and wakes for a scheduled job before the first full status request", async () => {
+  test.setTimeout(105000);
+  let due = 0;
+  const desktop = await launchDesktop(undefined, {
+    beforeRuntimeRequest: async (_app, page) => {
+      if (!due) return;
+      const health = async () =>
+        (await agentRequest<{ runtime?: string }>(page, "/health")).runtime;
+      expect(await health()).toBe("deferred");
+      await expect
+        .poll(health, { timeout: 70000, intervals: [1000] })
+        .not.toBe("deferred");
+      expect(Date.now()).toBeGreaterThanOrEqual(due - 6500);
+    },
+  });
+  try {
+    const { job } = await agentRequest<{ job: AutomationJobRecord }>(
+      desktop.page,
+      "/cron/jobs",
+      "POST",
+      { name: "Wake test", schedule: "1m", prompt: "Return the word ready." },
+    );
+    const jobs = (
+      await agentRequest<{ jobs: AutomationJobRecord[] }>(
+        desktop.page,
+        "/cron/jobs",
+      )
+    ).jobs;
+    due = Date.parse(jobs.find((row) => row.id === job.id)?.nextRunAt ?? "");
+    expect(due).toBeGreaterThan(Date.now());
+    await desktop.restart();
+    await expect
+      .poll(
+        async () =>
+          (
+            await agentRequest<{ runs: AutomationRunRecord[] }>(
+              desktop.page,
+              "/cron/runs",
+            )
+          ).runs.length,
+        { timeout: 22000 },
+      )
+      .toBeGreaterThan(0);
+  } finally {
+    await desktop.dispose();
+  }
+});
+
+test("keeps a scheduled runtime awake and hibernates after the last job is removed", async () => {
+  const desktop = await launchDesktop(undefined, { hibernateMs: 1200 });
+  try {
+    const { page, app } = desktop;
+    const health = async () =>
+      (
+        await agentRequest<{
+          startup: { phases: { runtime: { status: string } } };
+        }>(page, "/runtime/status?view=workspace")
+      ).startup.phases.runtime.status;
+    const { job } = await agentRequest<{ job: AutomationJobRecord }>(
+      page,
+      "/cron/jobs",
+      "POST",
+      {
+        name: "Prevent hibernation",
+        schedule: "1m",
+        prompt: "Return the word ready.",
+      },
+    );
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows()[0];
+      // Reproduce AppKit changing visibility without notifying Electron.
+      // Leave the actual window and the runtime idle protocol intact.
+      const emit = window.emit;
+      window.emit = new Proxy(emit, {
+        apply(target, receiver, args) {
+          if (["hide", "show", "focus"].includes(args[0])) return false;
+          return Reflect.apply(target, receiver, args);
+        },
+      });
+      window.hide();
+    });
+    const transitions = await page.evaluateHandle(() => {
+      const seen: string[] = [];
+      const unsubscribe = window.doolittle.onBackendState((state) => {
+        seen.push(state.reconnected ? "reconnected" : state.phase);
+      });
+      return { seen, unsubscribe };
+    });
+    // Leave the API completely idle across two scheduled probes.
+    await new Promise((resolve) => setTimeout(resolve, 3200));
+    expect(await health()).toBe("ready");
+    await agentRequest(
+      page,
+      `/cron/jobs/${encodeURIComponent(job.id)}`,
+      "DELETE",
+    );
+    await expect
+      .poll(async () => health().catch(() => "restarting"), {
+        timeout: 15000,
+        intervals: [1600],
+      })
+      .toBe("deferred");
+    const readTransitions = () => transitions.evaluate(({ seen }) => seen);
+    expect(await readTransitions()).toEqual([]);
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].show(),
+    );
+    await expect.poll(readTransitions).toEqual(["reconnected"]);
+    await transitions.evaluate(({ unsubscribe }) => unsubscribe());
+    await transitions.dispose();
+    await agentRequest(page, "/runtime/status");
+    expect(await health()).toBe("ready");
+  } finally {
+    await desktop.dispose();
+  }
+});

@@ -1,1 +1,1 @@
-export { createAgentContextProviders } from "./provider";
+export { createAgentContextProviders, handoffSourcesField } from "./provider";

@@ -146,17 +146,43 @@ and verify the installed manifests against the [SDK contract](sdk.md).
 
 ## Exa web search
 
-Set `EXA_API_KEY` in the environment that launches Doolittle (or its local
-environment configuration) to opt into [Exa Search](https://exa.ai/docs/search).
-For example, launch the CLI from a shell with the key available and ask
-`/web TypeScript official documentation for discriminated unions`.
+1. Open **Settings → Models & accounts → Credentials → Set up Exa**.
+2. Paste your [Exa API key](https://dashboard.exa.ai/api-keys) into **Value** and choose **Save key**. Doolittle stores it in the local encrypted credential vault. Saving does not run a search.
+3. Choose **Test search** to run one billable search for Exa's API documentation. The result shows the number of sources and the cost if Exa reports one. It uses no chat history or text model.
+4. In the desktop lead chat or CLI, try one of the following searches.
 
-Doolittle sends the search query to Exa and returns source links and relevant
-highlights. The API key stays in the agent process. Unset the key to use the
-existing Eliza web search provider. Exa search errors are reported without
-silently making a second paid request. Usage is subject to your Exa account;
-keep the key private and configure spending limits there.
+| Goal                          | Example                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| Search official documentation | `/web site:typescriptlang.org/docs discriminated unions`                               |
+| Look for dated research       | `/web after:2026-01-01 before:2026-06-01 peer-reviewed papers on retrieval evaluation` |
+| Exclude a site                | `/web -site:example.org new web standards`                                             |
+| Try a faster index search     | `/web mode:lite site:exa.ai/docs search highlights`                                    |
 
+The default mode is `auto`. Repeat `site:` to include several domains or
+paths, or repeat `-site:` to exclude them. Use one kind of site filter per
+query. Publication dates use UTC midnight. Sources without publication
+dates may be omitted by date filters. See [Exa Search](https://exa.ai/docs/reference/search)
+for search modes and filters.
+
+The CLI also accepts `EXA_API_KEY` in its launch environment, which takes
+priority over a saved key. To return to default ElizaOS search, choose
+**Remove saved key**, confirm, and unset any environment key before
+relaunching. Vault changes take effect without restarting the lead.
+
+Only use public queries. Exa receives search terms and filters from explicit
+`/web` and `!web` requests and agent-selected web searches. The agent does
+not send the whole turn if the planner omits the query. Isolated workers
+do not inherit the lead's key. The SDK's web search controls still apply.
+With an Exa key, explicit searches work without a connected text model.
+Results include up to five ranked links, highlights, available publication
+dates and provider-reported cost. Check the linked originals before relying
+on a snippet.
+
+Identical in-flight queries in one runtime share a request. Running the
+search again after it finishes makes a fresh request. Check the key for
+authentication failures, account limits for budget failures and the retry
+interval for rate limits. Doolittle does not automatically retry failed
+paid searches or send them to a second provider.
 
 ## Wafer model inference
 

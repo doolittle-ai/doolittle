@@ -55,7 +55,9 @@ export async function runEntrypointRuntime(
           try {
             await engine.stopAll();
           } finally {
+            const publish = await profile.prepareClose();
             await session.dispose(reason, { fast: true });
+            publish?.();
           }
         }
       };
@@ -71,8 +73,82 @@ export async function runEntrypointRuntime(
       const profile = api.desktopProfile(session, profileBootMode);
       try {
         const { url } = await api.startApiServer(profile);
-        const { DESKTOP_RUNTIME_LISTENING, DESKTOP_DATABASE_START_FAILED } =
-          await import("@doolittle/contracts/engine");
+        const {
+          IDLE_PROBE,
+          IDLE_READY,
+          IDLE_COMMIT,
+          IDLE_BUSY,
+          DESKTOP_RUNTIME_LISTENING,
+          DESKTOP_DATABASE_START_FAILED,
+        } = await import("@doolittle/contracts/engine");
+        let commit: (() => boolean) | undefined;
+        let probing = false;
+        let trimmed = false;
+        process.on("message", (message) => {
+          if (lifecycle.closing) return;
+          if (message === IDLE_PROBE && !probing && !engine.hasWorkers()) {
+            const unchanged = api.captureDesktopIdle();
+            if (!unchanged) return;
+            if (profile.phase() === "idle") {
+              // Once per passive lead, only after the host confirms it is
+              // hidden. A local inspector session opens no debugging port.
+              if (trimmed) return;
+              trimmed = true;
+              void import("node:inspector/promises")
+                .then(async ({ Session }) => {
+                  if (
+                    lifecycle.closing ||
+                    !unchanged() ||
+                    engine.hasWorkers() ||
+                    profile.phase() !== "idle"
+                  )
+                    return;
+                  const inspector = new Session();
+                  inspector.connect();
+                  try {
+                    await inspector.post("HeapProfiler.collectGarbage");
+                  } finally {
+                    inspector.disconnect();
+                  }
+                })
+                .catch(() => {
+                  // Opportunistic only. Some packaged runtimes omit inspector.
+                });
+              return;
+            }
+            probing = true;
+            void profile
+              .probeIdle()
+              .then((quiet) => {
+                if (
+                  !quiet ||
+                  lifecycle.closing ||
+                  !unchanged() ||
+                  engine.hasWorkers()
+                )
+                  return;
+                commit = () => unchanged() && !engine.hasWorkers() && quiet();
+                process.send?.(IDLE_READY, () => {});
+              })
+              .catch(() => {})
+              .finally(() => {
+                probing = false;
+              });
+          } else if (message === IDLE_COMMIT) {
+            const check = commit;
+            commit = undefined;
+            try {
+              if (check?.()) {
+                // The shutdown microtask closes admission before the next I/O turn.
+                void lifecycle.hibernate();
+                return;
+              }
+            } catch {
+              /* A failed final probe keeps the runtime awake. */
+            }
+            process.send?.(IDLE_BUSY, () => {});
+          }
+        });
         if (profileBootMode === "eager") {
           // Passive reads can proceed while the existing scheduler and any
           // unfinished work recover. The desktop owns the single repair retry.

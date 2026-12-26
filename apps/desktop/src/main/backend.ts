@@ -7,6 +7,10 @@ import {
   DESKTOP_DATABASE_START_FAILED,
   DESKTOP_RUNTIME_LISTENING,
   DESKTOP_RUNTIME_READY_ACK,
+  IDLE_BUSY,
+  IDLE_COMMIT,
+  IDLE_PROBE,
+  IDLE_READY,
   isRecoverablePgliteStartupFailure,
 } from "@doolittle/contracts/engine";
 import type { BackendState } from "../shared/contracts";
@@ -237,6 +241,9 @@ export interface BackendLaunchTarget {
 }
 
 export interface BackendManagerOptions {
+  isWindowHidden?: () => boolean;
+  retireIdleWorkers?: (stillHidden: () => boolean) => Promise<void>;
+  hasPendingWorkerActivity?: () => boolean;
   /** Optional environment setup for the runtime child. */
   beforeSpawn?: Promise<void>;
   /** The desktop's single runtime host owns named agent worker isolates. */
@@ -252,6 +259,23 @@ export interface BackendManagerOptions {
   workerHostOnAbandonedResult?: WorkerHostRpcOptions["onAbandonedResult"];
 }
 
+// The managed runtime loads the SDK and PGlite in one burst. Prefer returning
+// temporary pages over retaining them for the next burst. Allow 40% growth
+// between major collections to avoid memory-saver's default GC frequency.
+// Start below the passive runtime's allocation burst so it still collects
+// before activation. One background marker limits CPU on these small heaps.
+// Neither setting caps the heap. Keep them off the Electron host.
+const embeddedNodeArgs = [
+  "--max-semi-space-size=2",
+  "--memory-saver-mode",
+  "--heap-growing-percent=40",
+  "--initial-old-space-size=40",
+  "--concurrent-marking-max-worker-num=1",
+  // PGlite touches large PostgreSQL functions during startup. At 10x the
+  // embedded V8 default, fewer get recompiled just to open the database.
+  "--wasm-tiering-budget=130000000",
+];
+
 export function findPackagedRuntime(
   resourcesPath: string,
 ): BackendLaunchTarget | null {
@@ -260,7 +284,7 @@ export function findPackagedRuntime(
   return existsSync(entry)
     ? {
         executable: process.execPath,
-        args: [entry, "api"],
+        args: [...embeddedNodeArgs, entry, "api"],
         repoRoot: runtimeRoot,
         environment: { ELECTRON_RUN_AS_NODE: "1" },
       }
@@ -282,9 +306,20 @@ export function sourceRuntimeTarget(
       : { executable: resolveNubExecutable(repoRoot) };
   return {
     ...launch,
-    args: ["apps/cli/dist/managed-runtime.js", "api"],
+    args: [
+      ...(launch.environment ? embeddedNodeArgs : []),
+      "apps/cli/dist/managed-runtime.js",
+      "api",
+    ],
     repoRoot,
   };
+}
+
+export function desktopHibernateDelay() {
+  const delay = Number(process.env.DOOLITTLE_DESKTOP_HIBERNATE_MS ?? 300_000);
+  return Number.isSafeInteger(delay) && delay >= 1000 && delay <= 2147483647
+    ? delay
+    : 0;
 }
 
 export class BackendManager extends RuntimeEndpoint {
@@ -295,6 +330,92 @@ export class BackendManager extends RuntimeEndpoint {
   private childStop: { child: ChildProcess; done: Promise<void> } | null = null;
   private stopping = false;
   private activeStops = 0;
+  private hidden = false;
+  private idleProbeSent = false;
+  private idleTimer?: ReturnType<typeof setTimeout>;
+  private retirement?: Promise<BackendState>;
+
+  get hibernatingWhileHidden() {
+    return this.hidden && this.retirement !== undefined;
+  }
+
+  waitForRetirement() {
+    return this.retirement ?? this.startup;
+  }
+
+  private readonly visibleListeners = new Set<() => void>();
+
+  onWindowVisible(listener: () => void) {
+    this.visibleListeners.add(listener);
+    return () => this.visibleListeners.delete(listener);
+  }
+
+  // Native visibility events can be dropped or delivered before AppKit
+  // updates the window. Confirm the current state at both IPC boundaries.
+  private stillHidden() {
+    if (this.hidden && this.options.isWindowHidden?.() === false)
+      this.setHidden(false);
+    return this.hidden;
+  }
+
+  setHidden(hidden: boolean) {
+    if (this.hidden === hidden) return;
+    this.hidden = hidden;
+    this.idleProbeSent = false;
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+    if (!hidden) {
+      for (const listener of this.visibleListeners) listener();
+      return;
+    }
+    const delay = desktopHibernateDelay();
+    if (!delay) return;
+    // A show followed by another hide starts a new grace period. A worker
+    // probe from the old period must neither stop it nor rearm its timer.
+    const current = () =>
+      this.idleTimer === timer &&
+      this.stillHidden() &&
+      !this.stopping &&
+      runtimeStartsAllowed();
+    const probe = async () => {
+      if (!current()) return;
+      const engine = this.engineClient;
+      if (engine?.hasWorkers() && this.state.phase === "ready") {
+        try {
+          await this.options.retireIdleWorkers?.(
+            () =>
+              current() &&
+              this.engineClient === engine &&
+              this.state.phase === "ready",
+          );
+        } catch {
+          // An unconfirmed worker stays resident. Check again while hidden.
+        }
+        if (!current()) return;
+      }
+      const busy =
+        engine?.hasWorkers() || this.options.hasPendingWorkerActivity?.();
+      if (
+        this.child?.connected &&
+        this.state.phase === "ready" &&
+        engine &&
+        engine === this.engineClient &&
+        !busy
+      ) {
+        this.idleProbeSent = true;
+        this.child.send(IDLE_PROBE, () => {});
+      }
+      // A busy or starting worker should not cost another full grace period.
+      arm(busy ? Math.min(delay, 30_000) : delay);
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = (ms: number) => {
+      timer = setTimeout(probe, ms);
+      timer.unref();
+      this.idleTimer = timer;
+    };
+    arm(delay);
+  }
 
   constructor(
     private readonly target: BackendLaunchTarget,
@@ -342,6 +463,7 @@ export class BackendManager extends RuntimeEndpoint {
   }
 
   private beginStart(recovered: boolean): Promise<BackendState> {
+    if (this.retirement) return this.retirement;
     if (this.activeStops > 0 || !runtimeStartsAllowed()) {
       return Promise.resolve(this.getState());
     }
@@ -541,6 +663,46 @@ export class BackendManager extends RuntimeEndpoint {
     child.stdout?.on("data", consume);
     child.stderr?.on("data", consume);
     child.on("message", onListening);
+    let prior: BackendState | undefined;
+    let finish:
+      | ((state: BackendState | Promise<BackendState>) => void)
+      | undefined;
+    const cancelRetirement = () => {
+      if (!prior || this.child !== child || this.stopping) return;
+      const restore = prior;
+      prior = undefined;
+      this.retirement = undefined;
+      finish?.(this.update(restore));
+      finish = undefined;
+    };
+    if (engineClient)
+      child.on("message", (message) => {
+        if (this.child !== child || this.stopping) return;
+        if (message === IDLE_BUSY) cancelRetirement();
+        else if (
+          message === IDLE_READY &&
+          this.idleProbeSent &&
+          this.stillHidden() &&
+          !this.startup &&
+          !engineClient.hasWorkers() &&
+          !this.options.hasPendingWorkerActivity?.() &&
+          this.state.phase === "ready" &&
+          child.connected &&
+          runtimeStartsAllowed()
+        ) {
+          prior = this.getState();
+          this.retirement = new Promise((resolve) => {
+            finish = resolve;
+          });
+          this.update({
+            phase: "booting",
+            message: "Releasing idle runtime memory…",
+          });
+          child.send(IDLE_COMMIT, (error) => {
+            if (error) cancelRetirement();
+          });
+        }
+      });
     child.once("error", (error) => {
       if (child.pid === undefined && this.child === child) {
         // A spawn error has no process to reap and may never emit exit.
@@ -559,6 +721,22 @@ export class BackendManager extends RuntimeEndpoint {
       this.options.onHostDisconnect?.();
       if (this.child !== child) return;
       this.child = null;
+      this.retirement = undefined;
+      if (prior && !this.stopping && runtimeStartsAllowed()) {
+        if (code === 0) {
+          // Reopen only the passive API. The SDK and SQL stay unloaded.
+          finish?.(this.start());
+        } else {
+          finish?.(
+            this.update({
+              phase: "degraded",
+              message: "Idle runtime shutdown failed. Restart to reconnect.",
+            }),
+          );
+        }
+        return;
+      }
+      finish?.(this.getState());
       databaseStartFailed =
         this.options.sharedEngine === true &&
         code === DESKTOP_DATABASE_START_FAILED;
@@ -628,6 +806,15 @@ export class BackendManager extends RuntimeEndpoint {
       if (child.connected && !this.stopping && this.child === child) {
         try {
           child.send(DESKTOP_RUNTIME_READY_ACK, () => {});
+          // The replacement has no SDK to retire. Let it release temporary
+          // startup allocations without waiting another hibernation interval.
+          if (
+            this.idleProbeSent &&
+            this.stillHidden() &&
+            engineClient &&
+            !engineClient.hasWorkers()
+          )
+            child.send(IDLE_PROBE, () => {});
         } catch {
           // The worker's fallback covers a host IPC disconnect.
         }

@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: [
     "desktop-core.pw.ts",
+    "desktop-branch.pw.ts",
     "desktop-automations.pw.ts",
     "desktop-layout.pw.ts",
   ],

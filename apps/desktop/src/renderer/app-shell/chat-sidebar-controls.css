@@ -1,3 +1,30 @@
+[data-ui-material="flat"] .sidebar-wordmark {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  letter-spacing: -0.035em;
+}
+
+[data-ui-material="flat"] .app-sidebar nav[aria-label="Workspace navigation"] {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 8px;
+}
+
+[data-ui-material="flat"]
+  .app-sidebar
+  nav[aria-label="Workspace navigation"]
+  button {
+  gap: 10px;
+}
+
+[data-ui-material="flat"]
+  .app-sidebar
+  nav[aria-label="Workspace navigation"]
+  button[aria-current]
+  > svg,
+[data-ui-material="flat"] .chat-sidebar-new:not(:disabled) > svg {
+  color: var(--accent-text);
+}
+
 .chat-sidebar-controls {
   display: grid;
   flex-shrink: 0;
@@ -46,6 +73,16 @@
   padding: 5px 6px;
   color: var(--text);
   background: var(--surface-soft);
+}
+
+[data-ui-material="flat"] .chat-sidebar-picker--profile {
+  background: transparent;
+}
+
+[data-ui-material="flat"] .chat-sidebar-picker--profile .chat-sidebar-identity {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border-radius: 50%;
 }
 
 .chat-sidebar-new,

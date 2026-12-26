@@ -897,7 +897,6 @@ export function CodingWorkspacePage({
                 Choose a project folder
               </button>
             }
-            density="compact"
             title={
               previewSurface
                 ? "Open a project to preview its app"

@@ -111,6 +111,10 @@ export class AcpService {
     return this.protocol.notifyCancel(sessionId);
   }
 
+  hasProtocolSessions() {
+    return this.protocol.hasSessions();
+  }
+
   cancelAllProtocolSessions(): number {
     return this.protocol.cancelAll();
   }

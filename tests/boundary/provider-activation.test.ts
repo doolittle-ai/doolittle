@@ -140,6 +140,42 @@ it("registers Ollama embeddings only with a successful model probe", async () =>
   expect(ollama?.models?.[ModelType.TEXT_EMBEDDING]).toBeTypeOf("function");
 });
 
+it("keeps local embeddings for a fixed worker but skips unreachable secondary text handlers", async () => {
+  const settings = {
+    ...config(),
+    ollamaApiEndpoint: "http://localhost:11434/api",
+    ollamaEmbeddingModel: "embed",
+  };
+  const worker = { model: { provider: "codex" } } as BotDefinition;
+  const request = vi.fn(async () =>
+    Response.json({ models: [{ name: "embed:latest" }] }),
+  );
+  vi.stubGlobal("fetch", request);
+  request.mockRejectedValueOnce(new Error("connection refused"));
+  const offline = await loadProviderPlugins(settings, worker, "ollama");
+  const names = offline.initial.map((plugin) => plugin.name);
+  expect(names).toContain("codex-cli");
+  expect(names).not.toContain("ollama");
+  expect(names).not.toContain("doolittle-ollama-ux");
+  const runtime = host();
+  offline.bind(runtime);
+  expect(ensureDoolittleProvider(runtime, "ollama")).toBeUndefined();
+
+  request.mockRejectedValueOnce(new Error("connection refused"));
+  const local = await loadProviderPlugins(
+    settings,
+    { model: { provider: "ollama" } } as BotDefinition,
+    "codex",
+  );
+  const text = local.initial.find((plugin) => plugin.name === "ollama");
+  expect(text?.models?.[ModelType.TEXT_LARGE]).toBeTypeOf("function");
+  expect(text?.models?.[ModelType.TEXT_EMBEDDING]).toBeUndefined();
+
+  const online = await loadProviderPlugins(settings, worker, "codex");
+  const memory = online.initial.find((plugin) => plugin.name === "ollama");
+  expect(memory?.models?.[ModelType.TEXT_EMBEDDING]).toBeTypeOf("function");
+});
+
 it("registers an overridden text provider with the SDK before the first model call", async () => {
   const assembly = await loadProviderPlugins(config(), null, "ollama");
   const runtime = new AgentRuntime({ character: { name: "Fixture", bio: [] } });
@@ -170,4 +206,42 @@ it("retains explicitly enabled SDK media on a local text route", async () => {
   expect(assembly.initial.map((plugin) => plugin.name)).toContain(
     "elizaOSCloud",
   );
+});
+
+it("defers unreachable secondary Ollama until selection and resumes a partially registered group", async () => {
+  const request = vi.fn(async () => {
+    throw new Error("connection refused");
+  });
+  vi.stubGlobal("fetch", request);
+  const settings = {
+    ...config(),
+    ollamaApiEndpoint: "http://localhost:11434/api",
+    ollamaEmbeddingModel: "embed",
+  };
+  const assembly = await loadProviderPlugins(settings, null, "offline");
+  expect(assembly.initial.map((p) => p.name)).not.toContain("ollama");
+  expect(assembly.initial.map((p) => p.name)).not.toContain(
+    "doolittle-ollama-ux",
+  );
+  const runtime = host();
+  assembly.bind(runtime);
+  runtime.registerPlugin
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("hook failed"));
+  const first = ensureDoolittleProvider(runtime, "ollama");
+  expect(ensureDoolittleProvider(runtime, "ollama")).toBe(first);
+  await expect(first).rejects.toThrow("hook failed");
+  await ensureDoolittleProvider(runtime, "ollama");
+  expect(runtime.registerPlugin.mock.calls.map(([p]) => p.name)).toEqual([
+    "ollama",
+    "doolittle-ollama-ux",
+    "doolittle-ollama-ux",
+  ]);
+  const provider = runtime.registerPlugin.mock.calls[0][0];
+  expect(provider.models?.[ModelType.TEXT_LARGE]).toBeTypeOf("function");
+  expect(provider.models?.[ModelType.TEXT_EMBEDDING]).toBeUndefined();
+  expect(ensureDoolittleProvider(runtime, "ollama")).toBeUndefined();
+  expect(request).toHaveBeenCalledTimes(1);
+  const selected = await loadProviderPlugins(settings, null, "ollama");
+  expect(selected.initial.map((p) => p.name)).toContain("ollama");
 });

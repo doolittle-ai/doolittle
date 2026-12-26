@@ -14,8 +14,13 @@ Update manifests and the lockfile together, then install the frozen graph:
 ```sh
 nub install --frozen-lockfile --ignore-scripts
 nub run desktop:runtime:install
+nub run sdk:split
 nubx playwright install chromium
 ```
+
+The macOS and Linux workflows build the pinned ElizaOS bundles before
+packaging. The split build fetches the exact upstream source commit recorded
+in the SDK contract and applies the checked-in service patch.
 
 Record user-visible changes, compatibility requirements, and known limits in
 the changelog. Check platform prerequisites before building installers.

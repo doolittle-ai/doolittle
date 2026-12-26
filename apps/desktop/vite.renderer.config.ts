@@ -17,6 +17,22 @@ export default defineConfig({
     ),
   },
   plugins: [
+    process.env.DOOLITTLE_DESKTOP_EDITOR === "plain" && {
+      name: "doolittle-plain-editor",
+      enforce: "pre",
+      resolveId(source, importer) {
+        if (
+          importer?.startsWith(desktopRoot) &&
+          /^(?:\.\.\/components|\.)\/CodeEditor$/.test(source)
+        )
+          return fileURLToPath(
+            new URL(
+              "./src/renderer/components/PlainEditor.tsx",
+              import.meta.url,
+            ),
+          );
+      },
+    },
     desktopBuildInventoryPlugin({ surface: "renderer", desktopRoot }),
     react(),
     tailwindcss(),

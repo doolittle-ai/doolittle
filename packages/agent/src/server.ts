@@ -85,6 +85,10 @@ const interactiveTerminalRoutes = withDirectConversationWorkspace(
   () => true,
 );
 
+let idleGuard: (() => (() => boolean) | undefined) | undefined;
+export function captureDesktopIdle() {
+  return idleGuard?.();
+}
 let activeApiServer: Server | null = null;
 let activeApiServerAddress: string | null = null;
 
@@ -239,6 +243,7 @@ async function raceRequestAbort<T>(
 export async function stopApiServer(): Promise<void> {
   const server = activeApiServer;
   if (!server) return;
+  idleGuard = undefined;
   activeApiServer = null;
   activeApiServerAddress = null;
   activeApiServerInfo = null;
@@ -263,6 +268,7 @@ export async function startApiServer(
 
   const owned = await createApiServer(context, security);
   activeApiServer = owned.server;
+  if ("activate" in context) idleGuard = owned.captureIdle;
   activeApiServerAddress = address;
   activeApiServerInfo = owned.address;
   syncResolvedApiPort(process.env, owned.address.port);
@@ -285,10 +291,16 @@ export async function createApiServer(
     terminalOnly?: boolean;
     shutdownTimeoutMs?: number;
   } = {},
-): Promise<OwnedApiServer & { server: Server }> {
+): Promise<
+  OwnedApiServer & {
+    server: Server;
+    captureIdle(): (() => boolean) | undefined;
+  }
+> {
   const address = `${context.config.host}:${context.config.port}`;
   // An emergency stop also cancels work waiting for the first SDK activation.
   let stopGeneration = 0;
+  let generation = 0;
   const inFlight = new Set<Promise<void>>();
   const requestControllers = new Set<AbortController>();
   const connections = new Set<Socket>();
@@ -318,6 +330,7 @@ export async function createApiServer(
       requestTimeout: security.requestTimeoutMs ?? 120_000,
     },
     (incoming, outgoing) => {
+      generation++;
       const pending = (async () => {
         const requestLifecycle = createRequestAbortController(
           incoming,
@@ -630,6 +643,12 @@ export async function createApiServer(
   return {
     server,
     address: serverInfo,
+    captureIdle() {
+      if (inFlight.size || !server.listening) return;
+      const observed = generation;
+      return () =>
+        server.listening && generation === observed && !inFlight.size;
+    },
     close() {
       closing ??= (async () => {
         const closed = new Promise<void>((resolve, reject) => {

@@ -3,11 +3,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { IAgentRuntime } from "@elizaos/core";
 import { AgentSkillsService } from "@elizaos/plugin-agent-skills";
-import {
-  getCuratedActiveDir,
-  getSkillsDir,
-  type SkillCommandSpec,
-} from "@elizaos/skills/index";
+import type { SkillCommandSpec } from "@elizaos/skills/index";
+import { getCuratedActiveDir, getSkillsDir } from "@elizaos/skills/resolver";
 import type { SkillDocument } from "../../types/index";
 import {
   resolveWorkspaceDirectory,

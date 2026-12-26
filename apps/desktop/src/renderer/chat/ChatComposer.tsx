@@ -206,6 +206,7 @@ export interface ChatComposerProps {
   /** Read-only surfaces disable drafting; transient runtime states do not. */
   canDraft?: boolean;
   draft: string;
+  onCompose?: (value: string) => void;
   setDraft: Dispatch<SetStateAction<string>>;
   onSubmit: (event?: FormEvent<HTMLFormElement>) => void | Promise<void>;
   /** Sends a selector-submitted answer as the user's next message. */
@@ -285,6 +286,7 @@ export function ChatComposer({
   steerPending = false,
   canDraft = true,
   draft,
+  onCompose,
   setDraft,
   onSubmit,
   onSendAnswers,
@@ -1105,6 +1107,7 @@ export function ChatComposer({
           id={controlId("chat-composer-input")}
           disabled={!canDraft}
           onChange={(event) => {
+            onCompose?.(event.target.value);
             setDraft(event.target.value);
             setCommandMenuDismissed(false);
             setCommandSelection(0);

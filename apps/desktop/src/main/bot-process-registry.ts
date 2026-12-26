@@ -1195,15 +1195,41 @@ export class BotProcessRegistry {
     this.idleRetirementTimers.set(botId, timer);
   }
 
-  private async retireIdleBot(botId: string): Promise<void> {
+  // A provider grant can be in flight before the engine has a worker. Also
+  // cover requests waiting for a retiring generation to release its slot.
+  hasPendingWorkerActivity(): boolean {
+    return (
+      this.activations.size > 0 ||
+      this.activityLeases.size > 0 ||
+      this.stops.size > 0
+    );
+  }
+
+  /** At the hide deadline there is no benefit to retaining a warm spare.
+   * Keep the same host and worker vetoes as ordinary idle retirement. */
+  async retireIdleWorkers(stillHidden: () => boolean): Promise<void> {
+    if (!this.idleTimeoutMs || !stillHidden()) return;
+    await Promise.all(
+      [...this.backends.keys()].map((id) =>
+        this.retireIdleBot(id, stillHidden),
+      ),
+    );
+  }
+
+  private async retireIdleBot(
+    botId: string,
+    stillHidden?: () => boolean,
+  ): Promise<void> {
     if (this.retirements.has(botId)) return;
     const backend = this.backends.get(botId);
     const url = backend?.getState().url;
     if (!backend || !url || !this.isQuiescentNamedWorker(botId)) {
-      this.scheduleIdleRetirement(botId);
+      if (!stillHidden) this.scheduleIdleRetirement(botId);
       return;
     }
-    this.clearIdleRetirementTimer(botId);
+    // A cancelled or inconclusive hide probe must not postpone the worker's
+    // regular idle deadline. Fresh activity still aborts either kind of probe.
+    if (!stillHidden) this.clearIdleRetirementTimer(botId);
     const controller = new AbortController();
     this.retirements.set(botId, controller);
     try {
@@ -1229,16 +1255,18 @@ export class BotProcessRegistry {
         signal.aborted ||
         this.backends.get(botId) !== backend ||
         backend.getState().url !== url ||
+        (stillHidden && !stillHidden()) ||
         !this.isQuiescentNamedWorker(botId)
       )
         return;
-      await this.stop(botId);
+      await this.stopNamedBot(this.get(botId), "idle");
     } catch {
       // Failed checks retry on the next idle interval.
     } finally {
       if (this.retirements.get(botId) === controller) {
         this.retirements.delete(botId);
-        this.scheduleIdleRetirement(botId);
+        if (!this.idleRetirementTimers.has(botId))
+          this.scheduleIdleRetirement(botId);
       }
     }
   }
@@ -1483,7 +1511,10 @@ export class BotProcessRegistry {
 
   async backendFor(botId?: string): Promise<RuntimeEndpoint> {
     const definition = this.get(botId);
-    if (definition.isDefault) return this.defaultBackend;
+    if (definition.isDefault) {
+      await this.defaultBackend.waitForRetirement?.();
+      return this.defaultBackend;
+    }
     if (
       this.stops.has(definition.id) ||
       this.fleetStop ||
@@ -1519,6 +1550,13 @@ export class BotProcessRegistry {
       // A bot-card stop is not allowed to tear down the legacy desktop host.
       throw new Error("The lead runtime stays owned by the desktop host.");
     }
+    return this.stopNamedBot(definition);
+  }
+
+  private stopNamedBot(
+    definition: BotDefinition,
+    reason?: "idle",
+  ): Promise<BotSummary> {
     this.invalidateActivation(definition.id);
     this.clearIdleRetirementTimer(definition.id);
     const pending = this.stops.get(definition.id);
@@ -1526,7 +1564,7 @@ export class BotProcessRegistry {
     // Detach the stopping generation now. A request arriving during shutdown
     // can retain a lease while it waits for the replacement worker.
     this.activityLeases.delete(definition.id);
-    const stopping = this.stopRuntime(definition).finally(() => {
+    const stopping = this.stopRuntime(definition, reason).finally(() => {
       if (this.stops.get(definition.id) === stopping)
         this.stops.delete(definition.id);
     });
@@ -1534,13 +1572,19 @@ export class BotProcessRegistry {
     return stopping;
   }
 
-  private async stopRuntime(definition: BotDefinition): Promise<BotSummary> {
+  private async stopRuntime(
+    definition: BotDefinition,
+    reason?: "idle",
+  ): Promise<BotSummary> {
     try {
-      await this.cancelBrokerWork(definition.id);
+      // Idle retirement must never cancel pending work. New intent arriving
+      // during worker exit waits for the next generation in activate().
+      if (reason !== "idle") await this.cancelBrokerWork(definition.id);
     } finally {
       const backend = this.backends.get(definition.id);
       if (backend) {
-        await backend.stop();
+        if (reason === "idle") await backend.stop(reason);
+        else await backend.stop();
         if (this.backends.get(definition.id) === backend)
           this.backends.delete(definition.id);
       }

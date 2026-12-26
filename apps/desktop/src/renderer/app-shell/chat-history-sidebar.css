@@ -111,6 +111,11 @@
   background: var(--surface-hover);
 }
 
+[data-ui-material="flat"]
+  .chat-history-row:has(.chat-history-row-open[aria-current="page"]) {
+  background: var(--surface-soft);
+}
+
 .chat-history-row-open,
 .chat-history-row-actions {
   min-width: 0;

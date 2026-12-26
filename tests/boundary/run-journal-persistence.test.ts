@@ -243,3 +243,42 @@ it("indexes existing streams without losing valid JS payloads beyond SQLite's JS
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it("keeps the longest complete delta prefix within the escaped JSON budget", () => {
+  const store = new RunControllerStore();
+  for (const token of ["a", "λ", "🙂", "\ud800", '\u0000\n\t\b\r\f"\\漢🙂']) {
+    const delta = token.repeat(40000);
+    const envelope = { id: "message", part_id: "assistant-text", sequence: 1 };
+    const { event } = store.appendEvent("run", "response.output_text.delta", {
+      ...envelope,
+      delta,
+    });
+    const text = (event.data as { delta: string }).delta;
+    expect(delta.startsWith(text)).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(event.data))).toBeLessThanOrEqual(
+      32768,
+    );
+    const next = String.fromCodePoint(delta.codePointAt(text.length) ?? 0);
+    expect(
+      Buffer.byteLength(JSON.stringify({ ...envelope, delta: text + next })),
+    ).toBeGreaterThan(32768);
+    if (token.includes("🙂")) expect(text.isWellFormed()).toBe(true);
+  }
+  store.dispose();
+});
+
+it("isolates streamed delta snapshots from later journal reads", () => {
+  const store = new RunControllerStore();
+  try {
+    const { event } = store.appendEvent("run", "response.output_text.delta", {
+      delta: "first",
+    });
+    (event.data as { delta: string }).delta = "edited";
+    const [snapshot] = store.listEvents("run");
+    expect(snapshot.data).toEqual({ delta: "first" });
+    (snapshot.data as { delta: string }).delta = "edited again";
+    expect(store.listEvents("run")[0].data).toEqual({ delta: "first" });
+  } finally {
+    store.dispose();
+  }
+});

@@ -1,6 +1,6 @@
 {
   "name": "@doolittle/evals",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "evaluatorVersion": "0.2.21",
   "private": true,
   "type": "module",

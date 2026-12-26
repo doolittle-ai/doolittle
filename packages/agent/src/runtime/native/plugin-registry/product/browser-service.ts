@@ -5,11 +5,11 @@ import {
   type Service,
   type ServiceClass,
 } from "@elizaos/core";
+import type { BrowserWorkspaceCommand } from "@elizaos/plugin-browser";
 import {
   BROWSER_SERVICE_TYPE,
   type BrowserService,
-  type BrowserWorkspaceCommand,
-} from "@elizaos/plugin-browser";
+} from "@elizaos/plugin-browser/browser-service";
 import type { AppServices } from "../../../../services/index";
 import type { BrowserAnalysisBundle } from "../../../../services/web/service";
 import {

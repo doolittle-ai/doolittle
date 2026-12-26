@@ -676,3 +676,71 @@ it("checks the run owner before steering a restored run", async () => {
     ),
   ).rejects.toThrow(/different bot/);
 });
+
+it("commits native text ranges without crossing messages and resumes at the final cursor", async () => {
+  const { backend, runs, path, createBackend } = fixture();
+  const host = new UiExtensionHost(backend, path);
+  backend.attachHost(host);
+  const events: UiHostEvent[] = [];
+  host.subscribe((event) => events.push(event));
+  const commits = vi.spyOn(host, "publishCanonical");
+  for (const id of ["first", "second"]) {
+    for (let i = 0; i < 256; i++)
+      runs.appendTaskEvent(runId, "response.output_text.delta", {
+        id,
+        delta: "λ🙂",
+        sequence: i + 1,
+      });
+  }
+  runs.finishTurn(sessionId, "complete");
+  const terminal = await runs.finishTaskEvent(runId, "response.completed", {
+    response: "λ🙂".repeat(512),
+  });
+  await backend.readRun(target, runId);
+  expect(
+    events.filter((event) => event.type === "message.delta"),
+  ).toMatchObject([
+    { messageId: "first", text: "λ🙂".repeat(256) },
+    { messageId: "second", text: "λ🙂".repeat(256) },
+  ]);
+  expect(commits.mock.calls.map((call) => call[1])).toEqual([
+    256,
+    512,
+    terminal.id,
+  ]);
+  const restoredBackend = createBackend();
+  try {
+    const restored = new UiExtensionHost(restoredBackend, path);
+    restoredBackend.attachHost(restored);
+    const publish = vi.spyOn(restored, "publishCanonical");
+    await restoredBackend.readRun(target, runId);
+    expect(publish).not.toHaveBeenCalled();
+    expect(restored.canonicalCursor(commits.mock.calls[0][0]).cursor).toBe(
+      terminal.id,
+    );
+  } finally {
+    restoredBackend.dispose();
+  }
+});
+
+it("keeps a Unicode character intact across the native UI chunk boundary", async () => {
+  const { backend, runs, path } = fixture();
+  const host = new UiExtensionHost(backend, path);
+  backend.attachHost(host);
+  const chunks: string[] = [];
+  host.subscribe((event) => {
+    if (event.type === "message.delta") chunks.push(event.text);
+  });
+  const prefix = "a".repeat(2047);
+  for (const delta of [prefix, "🙂end"])
+    runs.appendTaskEvent(runId, "response.output_text.delta", {
+      id: "message",
+      delta,
+    });
+  runs.finishTurn(sessionId, "complete");
+  await runs.finishTaskEvent(runId, "response.completed", {
+    response: `${prefix}🙂end`,
+  });
+  await backend.readRun(target, runId);
+  expect(chunks).toEqual([prefix, "🙂end"]);
+});

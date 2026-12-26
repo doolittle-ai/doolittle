@@ -9,6 +9,7 @@ import {
 } from "@elizaos/core";
 import type { EnvConfig } from "../../../types/runtime/index";
 import { isRecord } from "../../../utils/records";
+import { localInference } from "./local-inference";
 import { checkOllamaReadiness } from "./ollama-readiness";
 
 type MutableRecord = Record<string, unknown>;
@@ -241,7 +242,16 @@ export function withOllamaTextReadiness(
                 runtime: IAgentRuntime,
                 params: GenerateTextParams,
               ) => Promise<string>;
-              return textHandler(runtime, params);
+              return localInference(
+                runtimeSetting(
+                  runtime,
+                  "OLLAMA_API_ENDPOINT",
+                  config.ollamaApiEndpoint,
+                ),
+                "text",
+                () => textHandler(runtime, params),
+                params?.signal,
+              );
             },
       ]),
     ),

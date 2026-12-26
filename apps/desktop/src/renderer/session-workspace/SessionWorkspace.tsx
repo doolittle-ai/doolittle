@@ -12,6 +12,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -364,7 +365,10 @@ function SessionWorkspaceContent({ renderPanel, ...props }: WorkspaceProps) {
     );
   }, []);
 
-  useEffect(() => {
+  // Reconcile the host selection before painting the conversation surface.
+  // Otherwise leaving History can expose the restored panel for one frame
+  // and deliver focus or the first keystroke to a panel about to be hidden.
+  useLayoutEffect(() => {
     if (externalSelectionRef.current === props.selectedId) return;
     externalSelectionRef.current = props.selectedId;
     const next = openWorkspaceSession(

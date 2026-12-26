@@ -22,6 +22,7 @@ import type { IpcMain, IpcMainInvokeEvent } from "electron";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   BackendManager,
+  findPackagedRuntime,
   sourceRuntimeTarget,
 } from "../../apps/desktop/src/main/backend";
 import { BotCatalog } from "../../apps/desktop/src/main/bot-catalog";
@@ -232,9 +233,26 @@ it("verifies health and identity before acknowledging a valid private endpoint r
 it("uses embedded Node for Electron source launches and honors the explicit Nub override", () => {
   const directory = createDirectory();
   vi.stubEnv("DOOLITTLE_NUB_PATH", undefined);
+  const flags = [
+    "--max-semi-space-size=2",
+    "--memory-saver-mode",
+    "--heap-growing-percent=40",
+    "--initial-old-space-size=40",
+    "--concurrent-marking-max-worker-num=1",
+    "--wasm-tiering-budget=130000000",
+  ];
+  const bin = join(directory, "runtime", "bin");
+  mkdirSync(bin, { recursive: true });
+  const entry = join(bin, "doolittle-runtime.mjs");
+  writeFileSync(entry, "");
+  expect(findPackagedRuntime(directory)?.args).toEqual([
+    ...flags,
+    entry,
+    "api",
+  ]);
   expect(sourceRuntimeTarget(directory, process.execPath)).toEqual({
     executable: process.execPath,
-    args: ["apps/cli/dist/managed-runtime.js", "api"],
+    args: [...flags, "apps/cli/dist/managed-runtime.js", "api"],
     repoRoot: directory,
     environment: { ELECTRON_RUN_AS_NODE: "1" },
   });

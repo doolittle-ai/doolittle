@@ -4,7 +4,7 @@ export async function checkOllamaReadiness(
   endpoint: string,
   model: string,
   fetchImpl?: typeof fetch | null,
-): Promise<{ ready: boolean; detail: string }> {
+): Promise<{ ready: boolean; detail: string; unreachable?: boolean }> {
   const result = await probeOllamaModel(endpoint, model, fetchImpl ?? fetch);
   switch (result.state) {
     case "ready":
@@ -19,6 +19,7 @@ export async function checkOllamaReadiness(
       };
     case "unreachable":
       return {
+        unreachable: true,
         ready: false,
         detail:
           "Cannot connect to Ollama. Start it with `ollama serve`, or use /model use to choose another provider.",

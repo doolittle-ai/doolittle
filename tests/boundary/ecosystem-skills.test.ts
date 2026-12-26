@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -11,6 +12,34 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { EcosystemService } from "../../packages/agent/src/services/ecosystem-service";
+import { writeConversationSkillDocument } from "../../packages/agent/src/services/skill-synthesis/conversation/writer";
+import { proposalDescriptionFromContent } from "../../packages/agent/src/services/skill-synthesis/proposal";
+
+it("round-trips generated skill frontmatter before opening the catalog", () => {
+  const generatedDir = mkdtempSync(join(tmpdir(), "doolittle-skill-"));
+  try {
+    const path = writeConversationSkillDocument({
+      generatedDir,
+      candidate: {
+        slug: "verify-release",
+        title: "Verify: Release #2",
+        rationale: "Check a release.",
+        category: "operator",
+        steps: ["Verify the artifact."],
+        signals: [],
+      },
+      messages: [],
+      sessionId: "example",
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+    expect(proposalDescriptionFromContent(readFileSync(path, "utf8"))).toBe(
+      "Conversation-derived skill for verify: release #2.",
+    );
+  } finally {
+    rmSync(generatedDir, { recursive: true, force: true });
+  }
+});
 
 it("discovers the optional packs in the bundled skills workspace", () => {
   const ecosystem = new EcosystemService(resolve("packages"));

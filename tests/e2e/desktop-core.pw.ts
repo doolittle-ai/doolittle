@@ -300,7 +300,7 @@ test.describe("fresh native desktop", () => {
         ),
       ).toBe("ready");
       // The private profile can serve history with locked accounts before
-      // the first full status read. Reopen must start the existing SQL store.
+      // the first full status read.
       expect(phases).toEqual(["deferred"]);
       expect(desktop.startup.apiReadyMs).toBeLessThanOrEqual(
         desktop.startup.coreReadyMs,
@@ -311,10 +311,9 @@ test.describe("fresh native desktop", () => {
           async () => (await window.doolittle.getBackendState()).phase,
         ),
       ).toBe("ready");
-      // The private host can now answer while the scheduler is recovering.
-      // A reopened database must activate even without a first user message.
-      expect(phases).toHaveLength(2);
-      expect(["warming", "ready"]).toContain(phases[1]);
+      // A clean shutdown with no scheduled work keeps the store cold.
+      // The explicit full status request still requires a ready runtime.
+      expect(phases).toEqual(["deferred", "deferred"]);
       expect(await agentRequest(desktop.page, "/runtime/status")).toMatchObject(
         {
           startup: {
@@ -1831,12 +1830,21 @@ test.describe("fresh native desktop", () => {
       const tabs = ide.getByRole("tablist", { name: "Open editors" });
       const editInput = (path: string) =>
         ide.getByRole("textbox", { name: `Edit ${path}` });
-      const editorText = ide.locator(".monaco-editor .view-lines");
+      const expectEditor = async (marker: string) => {
+        if (process.env.DOOLITTLE_DESKTOP_EDITOR === "plain") {
+          await expect(
+            ide.locator('textarea[aria-label^="Edit "]'),
+          ).toHaveValue(new RegExp(marker));
+        } else
+          await expect(ide.locator(".monaco-editor .view-lines")).toContainText(
+            marker,
+          );
+      };
       const edit = async (path: string, content: string, marker: string) => {
         await editInput(path).focus();
         await page.keyboard.press("ControlOrMeta+a");
         await page.keyboard.insertText(content);
-        await expect(editorText).toContainText(marker);
+        await expectEditor(marker);
       };
       const terminal = page.getByRole("region", {
         name: "Chat terminal panel",
@@ -1866,13 +1874,13 @@ test.describe("fresh native desktop", () => {
       await tree
         .getByRole("treeitem", { name: "engine.ts", exact: true })
         .click();
-      await expect(editorText).toContainText("originalEngine");
+      await expectEditor("originalEngine");
       await edit(first, firstEdit, "retainedEngine");
 
       await tree
         .getByRole("treeitem", { name: "helpers.ts", exact: true })
         .click();
-      await expect(editorText).toContainText("originalHelper");
+      await expectEditor("originalHelper");
       await edit(second, secondEdit, "retainedHelper");
       const engineTab = tabs.getByRole("tab", { name: /engine\.ts/u });
       const helperTab = tabs.getByRole("tab", { name: /helpers\.ts/u });
@@ -1915,7 +1923,7 @@ test.describe("fresh native desktop", () => {
       await ideView.click();
       await expect(ide).toBeVisible();
       await expect(helperTab).toHaveAttribute("aria-selected", "true");
-      await expect(editorText).toContainText("retainedHelper");
+      await expectEditor("retainedHelper");
       await expect(sourceFolder).toHaveAttribute("aria-expanded", "true");
       await expect(engineTab).toHaveAccessibleName(/Unsaved edits/u);
       await expect(helperTab).toHaveAccessibleName(/Unsaved edits/u);
@@ -1935,13 +1943,13 @@ test.describe("fresh native desktop", () => {
       await terminal.getByRole("button", { name: /^Hide terminal\b/u }).click();
       await expect(terminal).toBeHidden();
       await engineTab.click();
-      await expect(editorText).toContainText("retainedEngine");
+      await expectEditor("retainedEngine");
       await editInput(first).press("ControlOrMeta+s");
       await expect
         .poll(() => readFileSync(join(workspace, first), "utf8"))
         .toBe(firstEdit);
       await helperTab.click();
-      await expect(editorText).toContainText("retainedHelper");
+      await expectEditor("retainedHelper");
       await editInput(second).press("ControlOrMeta+s");
       await expect
         .poll(() => readFileSync(join(workspace, second), "utf8"))
@@ -2483,4 +2491,45 @@ test.describe("fresh native desktop", () => {
       await desktop.dispose();
     }
   });
+});
+
+test("overlaps first activation with composing without sending the draft", async () => {
+  const d = await launchDesktop(undefined, {
+    beforeRuntimeRequest: async (_, page) => {
+      const status = async () =>
+        (await agentRequest<{ runtime?: string }>(page, "/health")).runtime ??
+        "ready";
+      const composer = page.getByRole("combobox", {
+        name: "Message Doolittle",
+      });
+      await expect(composer).toBeVisible();
+      await composer.focus();
+      expect(await status()).toBe("deferred");
+      await composer.fill("/");
+      expect(await status()).toBe("deferred");
+      // A single character is below the saved profile lookup threshold.
+      // This isolates the intent signal from the existing debounced recall.
+      await composer.fill("A");
+      await expect.poll(status).not.toBe("deferred");
+      await composer.fill("A short offline hello");
+      const phase = await status();
+      expect(phase).not.toBe("deferred");
+      await expect(composer).toHaveValue("A short offline hello");
+      const start = performance.now();
+      await page
+        .getByRole("button", { name: "Send message", exact: true })
+        .first()
+        .click();
+      await page
+        .getByText("model provider is unavailable", { exact: false })
+        .first()
+        .waitFor({ timeout: 15000 });
+      console.log(
+        "first dispatch",
+        phase,
+        Math.round(performance.now() - start),
+      );
+    },
+  });
+  await d.dispose();
 });

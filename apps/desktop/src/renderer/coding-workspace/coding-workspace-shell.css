@@ -3,6 +3,27 @@
   background: var(--bg);
 }
 
+.coding-workspace-page > .empty-block--hero {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  padding: clamp(24px, 5cqi, 64px) 20px;
+}
+
+.coding-workspace-page > .empty-block--hero .dl-state-title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.8cqi, 28px);
+  font-weight: 570;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.coding-workspace-page > .empty-block--hero .dl-meta {
+  max-inline-size: 46ch;
+  text-wrap: pretty;
+}
+
 .coding-workspace-page
   :is(#coding-workspace-surface, #coding-preview-surface)[hidden] {
   display: none;

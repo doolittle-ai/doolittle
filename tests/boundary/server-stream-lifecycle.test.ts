@@ -747,3 +747,49 @@ it("stops inactivity observation when the run reaches a terminal receipt", () =>
     vi.useRealTimers();
   }
 });
+
+it("resumes native text from inside a range without crossing a control event", async () => {
+  const runController = new RunControllerService();
+  const context = { services: { runController } } as AppContext;
+  try {
+    for (const delta of ["old", "b", "c"])
+      runController.appendTaskEvent("run", "response.output_text.delta", {
+        id: "m",
+        delta,
+      });
+    runController.appendTaskEvent("run", "agent.progress", {
+      detail: "working",
+    });
+    runController.appendTaskEvent("run", "response.output_text.delta", {
+      id: "m",
+      delta: "d",
+    });
+    await runController.finishTaskEvent("run", "response.completed", {
+      response: "oldbcd",
+    });
+    const request = new Request(
+      "http://localhost/chat/runs/run/events?after=1",
+      { headers: { "x-doolittle-text-ranges": "1" } },
+    );
+    const text = await handleChatRunEventsRoute(context, request, "run").text();
+    expect(
+      text
+        .split("\n\n")
+        .filter(Boolean)
+        .map((block) => JSON.parse(block.split("data: ")[1])),
+    ).toEqual([
+      { id: "m", delta: "bc", first_event_id: 2, event_id: 3 },
+      { detail: "working", event_id: 4 },
+      { id: "m", delta: "d", event_id: 5 },
+      { response: "oldbcd", event_id: 6 },
+    ]);
+    const legacy = await handleChatRunEventsRoute(
+      context,
+      new Request(request.url),
+      "run",
+    ).text();
+    expect(legacy.match(/event: response.output_text.delta/g)).toHaveLength(3);
+  } finally {
+    runController.dispose();
+  }
+});

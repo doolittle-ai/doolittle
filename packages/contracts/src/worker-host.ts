@@ -18,6 +18,7 @@ export const WORKER_HOST_BOT_ID_PATTERN = BOT_ID_PATTERN;
 export const WORKER_HOST_OPERATIONS = [
   "codex.auth",
   "claude.invoke",
+  "handoff.dispatch",
   "workspace.resolve",
   "execution.claim",
   "execution.release",

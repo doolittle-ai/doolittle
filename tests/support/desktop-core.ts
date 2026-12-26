@@ -63,6 +63,8 @@ export async function launchDesktop(
   executablePath?: string,
   options: {
     liveCoding?: boolean;
+    hibernateMs?: number;
+    localModel?: { baseUrl: string; model: string; embedding: string };
     lockedAccounts?: boolean;
     sourceCheckout?: string;
     /** Observe browsing before issuing the explicit full SDK status request. */
@@ -113,7 +115,7 @@ export async function launchDesktop(
   }
   writeFileSync(
     join(runtime, "settings.json"),
-    `${JSON.stringify({ model: options.liveCoding ? liveCodexModel() : offlineModel })}\n`,
+    `${JSON.stringify({ model: options.localModel ? { provider: "ollama", model: options.localModel.model, baseUrl: options.localModel.baseUrl, temperature: 0, maxTokens: 512 } : options.liveCoding ? liveCodexModel() : offlineModel })}\n`,
   );
   writeFileSync(
     join(profile, "workspace-state.json"),
@@ -134,6 +136,15 @@ export async function launchDesktop(
       cwd: launchRoot,
       env: {
         ...isolatedRuntimeEnvironment(runtime),
+        DOOLITTLE_DESKTOP_HIBERNATE_MS: String(
+          options.hibernateMs ?? process.env.DOOLITTLE_TEST_HIBERNATE_MS ?? 0,
+        ),
+        ...(options.localModel
+          ? {
+              OLLAMA_API_ENDPOINT: `${options.localModel.baseUrl}/api`,
+              OLLAMA_EMBEDDING_MODEL: options.localModel.embedding,
+            }
+          : {}),
         // Historical builds probe their sandbox namespace under the OS temp directory.
         TMPDIR: temporary,
         TMP: temporary,

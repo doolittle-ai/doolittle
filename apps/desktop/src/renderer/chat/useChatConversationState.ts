@@ -396,6 +396,16 @@ export function useChatConversationState({
     [draftSessionId, updateDraft],
   );
 
+  const appendAgentReply = useCallback(
+    (sessionId: string, reply: string) => {
+      updateDraft(sessionId, (previous) => ({
+        ...previous,
+        text: previous.text ? `${previous.text}\n\n${reply}` : reply,
+      }));
+    },
+    [updateDraft],
+  );
+
   const setDraftForSession = useCallback(
     (
       sessionId: string,
@@ -727,6 +737,7 @@ export function useChatConversationState({
     setDraft,
     setDraftAttachments,
     setChatContextCapsule,
+    appendAgentReply,
     setDraftForSession,
     setMessages,
     togglePin,

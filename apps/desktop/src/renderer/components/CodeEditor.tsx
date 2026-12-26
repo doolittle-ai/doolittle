@@ -525,11 +525,19 @@ export function CodeEditor({
         checking = false;
       }
     };
-    const timer = window.setInterval(() => void checkRevision(), 2_500);
+    let timer: number | undefined;
+    const syncTimer = () => {
+      window.clearInterval(timer);
+      if (document.visibilityState !== "hidden")
+        timer = window.setInterval(() => void checkRevision(), 2500);
+    };
+    syncTimer();
+    document.addEventListener("visibilitychange", syncTimer);
     window.addEventListener("focus", checkRevision);
     return () => {
       current = false;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", syncTimer);
       window.removeEventListener("focus", checkRevision);
     };
   }, [active, language.id, path, workspacePath, botId, originConversationId]);

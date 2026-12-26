@@ -27,6 +27,7 @@ import { normalizePlugin } from "./support";
 
 type ProviderRuntime = Pick<IAgentRuntime, "registerPlugin">;
 type LoadPlugin = () => Promise<Plugin>;
+type DeferredProviders = Map<string, LoadPlugin | (() => Promise<Plugin[]>)>;
 const pendingProviders = new WeakMap<
   ProviderRuntime,
   Map<string, () => Promise<void>>
@@ -39,16 +40,21 @@ const pendingProviders = new WeakMap<
  */
 function bindDeferredProviders(
   runtime: ProviderRuntime,
-  deferred: Map<string, LoadPlugin>,
+  deferred: DeferredProviders,
 ) {
   if (!deferred.size) return;
   const routes = new Map<string, () => Promise<void>>();
   for (const [provider, load] of deferred) {
     let pending: Promise<void> | undefined;
+    let registered = 0;
     const register = async () => {
       // installRuntimePluginLifecycle handles schema migration and role gates
       // before making the newly selected plugin available.
-      await runtime.registerPlugin(await load());
+      const result = await load();
+      const plugins = Array.isArray(result) ? result : [result];
+      // A retry after a partial group failure must not install hooks twice.
+      for (; registered < plugins.length; registered++)
+        await runtime.registerPlugin(plugins[registered]);
       routes.delete(provider);
       if (!routes.size) pendingProviders.delete(runtime);
     };
@@ -98,7 +104,7 @@ export async function loadProviderPlugins(
   // A worker's provider grant is fixed at launch. Never install a host
   // credential loader or a route-switch hook into a named bot.
   const provider = workerBot?.model.provider ?? selectedProvider;
-  const deferred = new Map<string, LoadPlugin>();
+  const deferred: DeferredProviders = new Map();
   function optional(route: string, configured: boolean, load: LoadPlugin) {
     if (provider === route || configured) return load();
     if (!workerBot) deferred.set(route, load);
@@ -134,7 +140,11 @@ export async function loadProviderPlugins(
     optional("elizacloud", cloudConfigured(config), async () =>
       normalizePlugin((await import("@elizaos/plugin-elizacloud")).default),
     ),
-    loadOllamaProviders(config),
+    loadOllamaProviders(
+      config,
+      provider === "ollama",
+      workerBot ? undefined : deferred,
+    ),
     loadConfiguredOpenAiProvider(config),
   ]);
 
@@ -290,12 +300,37 @@ async function loadConfiguredOpenAiProvider(config: EnvConfig) {
   return normalizePlugin(openaiPlugin);
 }
 
-async function loadOllamaProviders(config: EnvConfig): Promise<Plugin[]> {
+async function loadOllamaProviders(
+  config: EnvConfig,
+  selected: boolean,
+  deferred?: DeferredProviders,
+): Promise<Plugin[]> {
   if (!config.ollamaApiEndpoint?.trim()) return [];
-  const [{ default: ollamaPlugin }, availability] = await Promise.all([
-    import("@elizaos/plugin-ollama"),
-    checkOllamaReadiness(config.ollamaApiEndpoint, config.ollamaEmbeddingModel),
-  ]);
+  const availability = await checkOllamaReadiness(
+    config.ollamaApiEndpoint,
+    config.ollamaEmbeddingModel,
+  );
+  // The default loopback URL exists even on machines without Ollama. Keep
+  // healthy embedding providers eager regardless of the selected chat model.
+  if (!selected && availability.unreachable) {
+    console.warn(
+      `Semantic memory is unavailable: ${availability.detail} Restart Doolittle after restoring Ollama to enable local embeddings.`,
+    );
+    // Only the lead can switch routes. A fixed-grant worker has no reason
+    // to import the text SDK when the optional embedding server is down.
+    deferred?.set("ollama", () =>
+      assembleOllamaProviders(config, availability),
+    );
+    return [];
+  }
+  return assembleOllamaProviders(config, availability);
+}
+
+async function assembleOllamaProviders(
+  config: EnvConfig,
+  availability: Awaited<ReturnType<typeof checkOllamaReadiness>>,
+): Promise<Plugin[]> {
+  const { default: ollamaPlugin } = await import("@elizaos/plugin-ollama");
   const embeddingReadyPlugin = await withOllamaEmbeddingStartupReadiness(
     withOllamaEmbeddingReadiness(
       withOllamaTextReadiness(normalizePlugin(ollamaPlugin), config),

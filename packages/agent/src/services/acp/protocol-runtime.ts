@@ -325,6 +325,10 @@ export class AcpProtocolRuntime {
     this.recordTelemetry("session.cancel", { sessionId });
   }
 
+  hasSessions() {
+    return this.sessions.size > 0 || this.activeClientScopes.size > 0;
+  }
+
   cancelAll(): number {
     let cancelled = 0;
     for (const session of this.sessions.values()) {

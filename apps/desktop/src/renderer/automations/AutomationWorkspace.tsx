@@ -3,7 +3,7 @@ import {
   ContextActionOverflowTrigger,
   ContextActionTriggerSlot,
 } from "@doolittle/ui";
-import { ArrowLeft, CalendarClock } from "lucide-react";
+import { ArrowLeft, CalendarClock, Sunrise, Webhook } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
@@ -446,16 +446,18 @@ export function AutomationWorkspace({
       {showList ? (
         <WorkRail
           controls={
-            <button
-              aria-controls="automation-builder"
-              aria-expanded={builderOpen}
-              className="secondary-button"
-              disabled={Boolean(busy)}
-              onClick={onToggleBuilder}
-              type="button"
-            >
-              {builderOpen ? "Close builder" : "New automation"}
-            </button>
+            jobs.length || jobsLoading || jobsError ? (
+              <button
+                aria-controls="automation-builder"
+                aria-expanded={builderOpen}
+                className="secondary-button"
+                disabled={Boolean(busy)}
+                onClick={onToggleBuilder}
+                type="button"
+              >
+                {builderOpen ? "Close builder" : "New automation"}
+              </button>
+            ) : undefined
           }
           heading="Automations"
           meta={jobs.length ? `${jobs.length}` : undefined}
@@ -506,7 +508,7 @@ export function AutomationWorkspace({
                   onClick={onToggleBuilder}
                   type="button"
                 >
-                  New automation
+                  {builderOpen ? "Close builder" : "New automation"}
                 </button>
               }
               icon={CalendarClock}
@@ -565,6 +567,7 @@ export function AutomationWorkspace({
                       onClick={() => onCreate("weekday-brief")}
                       type="button"
                     >
+                      <Sunrise aria-hidden size={17} />
                       Weekday brief
                     </button>
                     <button
@@ -572,14 +575,15 @@ export function AutomationWorkspace({
                       onClick={() => onCreate("webhook-triage")}
                       type="button"
                     >
+                      <Webhook aria-hidden size={17} />
                       Webhook triage
                     </button>
                   </>
                 }
-                icon={CalendarClock}
-                title="No automations yet"
+                title="Start from an example"
               >
-                Starter automations prefill a name, trigger, and prompt.
+                Plan your morning or respond to an incoming webhook. You can
+                edit the trigger and instructions before saving.
               </WorkbenchEmpty>
             )}
           </WorkDetail>

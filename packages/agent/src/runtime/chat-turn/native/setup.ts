@@ -50,10 +50,11 @@ export async function prepareNativeTurnSetup(input: {
       recentMutationHistory(input.context.services.sessions, turn.sessionId),
     ),
   );
-  const routingOwner = resolveRegisteredClientControl(
+  const routingOwner = (await resolveRegisteredClientControl(
     input.context.runtime,
     input.effectiveInput.message,
-  )
+    turn.connectionSource,
+  ))
     ? "doolittle"
     : "eliza-message-service";
   await startTrackedTurn(input.input, input.context, turn, {

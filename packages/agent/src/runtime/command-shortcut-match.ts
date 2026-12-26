@@ -1,3 +1,7 @@
+import {
+  explicitWebSearchQuery,
+  hasExaKey,
+} from "@doolittle/plugins/doolittle-plugin/web-search-query";
 import type { IAgentRuntime } from "@elizaos/core";
 import { commandShortcutAliases } from "../actions/command-action";
 
@@ -17,10 +21,20 @@ export function matchesRegisteredCommandShortcut(
   return commandShortcutAliases().includes(command);
 }
 
-export function resolveRegisteredClientControl(
+export async function resolveRegisteredClientControl(
   runtime: IAgentRuntime,
   text: string,
-): string | undefined {
+  source: string,
+): Promise<string | { name: "WEB_SEARCH"; query: string } | undefined> {
+  if (source === "desktop" || source === "cli") {
+    const query = explicitWebSearchQuery(text);
+    if (
+      query !== undefined &&
+      runtime.actions.some((action) => action.name === "WEB_SEARCH") &&
+      (await hasExaKey(runtime))
+    )
+      return { name: "WEB_SEARCH", query };
+  }
   if (matchesRegisteredCommandShortcut(runtime, text))
     return DOOLITTLE_COMMAND_ACTION;
   const trimmed = text.trim();

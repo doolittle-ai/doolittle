@@ -1,4 +1,4 @@
-import { parseFrontmatter } from "@elizaos/skills/index";
+import { skillTools } from "../skills/sdk";
 
 export const MAX_SKILL_PROPOSAL_CONTENT_LENGTH = 16_000;
 export const MAX_SKILL_PROPOSAL_TITLE_LENGTH = 120;
@@ -156,7 +156,7 @@ export function validateSkillProposal(
 
   if (content) {
     try {
-      const { frontmatter } = parseFrontmatter(content);
+      const { frontmatter } = skillTools().parseFrontmatter(content);
       if (!frontmatter.name || typeof frontmatter.name !== "string") {
         errors.push("frontmatter.name is required");
       } else if (frontmatter.name !== slug) {
@@ -187,7 +187,7 @@ export function proposalTitleFromContent(
 
 export function proposalDescriptionFromContent(content: string): string {
   try {
-    const { frontmatter } = parseFrontmatter(content);
+    const { frontmatter } = skillTools().parseFrontmatter(content);
     return typeof frontmatter.description === "string"
       ? frontmatter.description
       : "";

@@ -1,0 +1,1152 @@
+diff --git a/plugins/plugin-agent-orchestrator/src/api/routes.ts b/plugins/plugin-agent-orchestrator/src/api/routes.ts
+index 3a1baed..0c40794 100644
+--- a/plugins/plugin-agent-orchestrator/src/api/routes.ts
++++ b/plugins/plugin-agent-orchestrator/src/api/routes.ts
+@@ -12,11 +12,5 @@ import type { IAgentRuntime } from "@elizaos/core";
+ import { getAcpService } from "../actions/common.js";
+ import { getCodingWorkspaceService } from "../services/workspace-service.js";
+-import { handleAgentRoutes } from "./agent-routes.js";
+-import { handleBridgeRoutes } from "./bridge-routes.js";
+-import { handleIssueRoutes } from "./issue-routes.js";
+-import { handleOrchestratorRoutes } from "./orchestrator-routes.js";
+-import { handleParentContextRoutes } from "./parent-context-routes.js";
+ import type { RouteContext } from "./route-utils.js";
+-import { handleWorkspaceRoutes } from "./workspace-routes.js";
+ 
+ /**
+@@ -34,24 +28,30 @@ export async function handleCodingAgentRoutes(
+     : pathname;
+ 
++  const { handleOrchestratorRoutes } = await import("./orchestrator-routes.js");
+   if (await handleOrchestratorRoutes(req, res, normalizedPathname, ctx)) {
+     return true;
+   }
+ 
++  const { handleParentContextRoutes } = await import("./parent-context-routes.js");
+   if (await handleParentContextRoutes(req, res, normalizedPathname, ctx)) {
+     return true;
+   }
+ 
++  const { handleBridgeRoutes } = await import("./bridge-routes.js");
+   if (await handleBridgeRoutes(req, res, normalizedPathname, ctx)) {
+     return true;
+   }
+ 
++  const { handleAgentRoutes } = await import("./agent-routes.js");
+   if (await handleAgentRoutes(req, res, normalizedPathname, ctx)) {
+     return true;
+   }
+ 
++  const { handleWorkspaceRoutes } = await import("./workspace-routes.js");
+   if (await handleWorkspaceRoutes(req, res, normalizedPathname, ctx)) {
+     return true;
+   }
+ 
++  const { handleIssueRoutes } = await import("./issue-routes.js");
+   if (await handleIssueRoutes(req, res, normalizedPathname, ctx)) {
+     return true;
+diff --git a/plugins/plugin-agent-orchestrator/src/services/smithers-task-integration.ts b/plugins/plugin-agent-orchestrator/src/services/smithers-task-integration.ts
+index 3de7a57..0b285a8 100644
+--- a/plugins/plugin-agent-orchestrator/src/services/smithers-task-integration.ts
++++ b/plugins/plugin-agent-orchestrator/src/services/smithers-task-integration.ts
+@@ -8,9 +8,4 @@
+ import { ElizaError } from "@elizaos/core";
+ import type { AcpLike } from "./smithers-task-executor";
+-import { SmithersTaskExecutor } from "./smithers-task-executor";
+-import {
+-  collectDurableTaskTurns,
+-  runTaskWithSmithers,
+-} from "./smithers-task-runner";
+ import type { ApprovalPreset } from "./types";
+ 
+@@ -230,4 +225,9 @@ export async function runDurableTask(
+   turns: number;
+ }> {
++  const [{ SmithersTaskExecutor }, { collectDurableTaskTurns, runTaskWithSmithers }] =
++    await Promise.all([
++      import("./smithers-task-executor"),
++      import("./smithers-task-runner"),
++    ]);
+   const executor = new SmithersTaskExecutor(
+     acpServiceToAcpLike(service, opts),
+diff --git a/plugins/plugin-agent-orchestrator/src/services/workspace-github.ts b/plugins/plugin-agent-orchestrator/src/services/workspace-github.ts
+index 2ba9774..5dfb361 100644
+--- a/plugins/plugin-agent-orchestrator/src/services/workspace-github.ts
++++ b/plugins/plugin-agent-orchestrator/src/services/workspace-github.ts
+@@ -11,5 +11,4 @@ import { createRequire } from "node:module";
+ import type { IAgentRuntime } from "@elizaos/core";
+ import { ElizaError } from "@elizaos/core";
+-import { Octokit } from "@octokit/rest";
+ import type {
+   CreateIssueOptions,
+@@ -92,7 +91,14 @@ export type GitHubRequest = <T>(
+ ) => Promise<GitHubResponse<T>>;
+ 
+-function createGitHubRequest(token: string): GitHubRequest {
+-  const octokit = new Octokit({ auth: token });
+-  return octokit.request.bind(octokit) as GitHubRequest;
++export function createGitHubRequest(token: string): GitHubRequest {
++  let ready: Promise<GitHubRequest> | undefined;
++  return async <T>(route: string, parameters: Record<string, unknown>) => {
++    ready ??= import("@octokit/rest").then(({ Octokit }) => {
++      const client = new Octokit({ auth: token });
++      return client.request.bind(client) as GitHubRequest;
++    });
++    const request = await ready;
++    return request<T>(route, parameters);
++  };
+ }
+ 
+diff --git a/plugins/plugin-agent-orchestrator/src/services/workspace-service.ts b/plugins/plugin-agent-orchestrator/src/services/workspace-service.ts
+index 9fe51b6..3fdcd3e 100644
+--- a/plugins/plugin-agent-orchestrator/src/services/workspace-service.ts
++++ b/plugins/plugin-agent-orchestrator/src/services/workspace-service.ts
+@@ -19,5 +19,4 @@ import * as path from "node:path";
+ import type { IAgentRuntime } from "@elizaos/core";
+ import { ElizaError, logger } from "@elizaos/core";
+-import { Octokit } from "@octokit/rest";
+ import type {
+   CreateIssueOptions,
+@@ -81,4 +80,5 @@ import type { AuthPromptCallback, GitHubRequest } from "./workspace-github.js";
+ import {
+   type GitHubContext,
++  createGitHubRequest,
+   addComment as ghAddComment,
+   addLabels as ghAddLabels,
+@@ -306,10 +306,5 @@ export function createGitHubPatProvider(
+   const createClient =
+     options.createClient ?? ((token) => new GitHubPatClient({ token }));
+-  const createRequest =
+-    options.createRequest ??
+-    ((token) => {
+-      const octokit = new Octokit({ auth: token });
+-      return octokit.request.bind(octokit) as GitHubRequest;
+-    });
++  const createRequest = options.createRequest ?? createGitHubRequest;
+ 
+   return {
+@@ -590,5 +585,5 @@ export class CodingWorkspaceService {
+     if (githubToken) {
+       this.githubClient = new GitHubPatClient({ token: githubToken });
+-      this.githubRequest = this.createGitHubRequest(githubToken);
++      this.githubRequest = createGitHubRequest(githubToken);
+       this.log("GitHubPatClient initialized with PAT");
+     } else {
+@@ -1127,9 +1122,4 @@ export class CodingWorkspaceService {
+   }
+ 
+-  private createGitHubRequest(token: string): GitHubRequest {
+-    const octokit = new Octokit({ auth: token });
+-    return octokit.request.bind(octokit) as GitHubRequest;
+-  }
+-
+   /** Set a callback to surface OAuth auth prompts to the user. */
+   setAuthPromptCallback(callback: AuthPromptCallback): void {
+diff --git a/plugins/plugin-assistant/src/index.ts b/plugins/plugin-assistant/src/index.ts
+index bcc0a26..e75b709 100644
+--- a/plugins/plugin-assistant/src/index.ts
++++ b/plugins/plugin-assistant/src/index.ts
+@@ -272,6 +272,6 @@ export * from "./runtime/native-owned-domains.ts";
+ export {
+   FAILED_TOOL_FALLBACK_MESSAGE,
+-  runPlannerLoop,
+-} from "./runtime/planner-loop.ts";
++} from "./runtime/planner-policy.ts";
++export { runPlannerLoop } from "./runtime/planner-service.ts";
+ export {
+   projectToolResultForModel,
+diff --git a/plugins/plugin-assistant/src/runtime/evaluator.ts b/plugins/plugin-assistant/src/runtime/evaluator.ts
+index 252579b..19586cf 100644
+--- a/plugins/plugin-assistant/src/runtime/evaluator.ts
++++ b/plugins/plugin-assistant/src/runtime/evaluator.ts
+@@ -1,2 +1,4 @@
++import { declaredIntentsFromContext, hasSuccessfulToolResult, repairFinishWithProgressPromise } from "./planner-policy.ts";
++export { declaredIntentsFromContext, repairFinishWithProgressPromise } from "./planner-policy.ts";
+ import { projectBackgroundHistory } from "../services/message/history-discovery.ts";
+ import {
+@@ -2365,25 +2367,4 @@ function repairFinishedToolTurnWithoutUserMessage(
+ }
+ 
+-/**
+- * A FINISH whose user message promises ongoing work is self-contradictory:
+- * the evaluator ends the turn while telling the user the work continues, so
+- * the promised delivery never happens (observed live twice on web-search
+- * turns: a bare final "checking.", and "<link> … checking this list for the
+- * top pick under $150." posted as the turn's last message with no pick ever
+- * delivered). Coerce to CONTINUE and drop the promise text — the planner gets
+- * the iteration the message promised, bounded by the loop's existing caps.
+- *
+- * Matching is deliberately narrow to keep substantive answers final: either
+- * the whole message is a short bare ack ("checking.", "on it", "one moment"),
+- * or the LAST sentence opens with a progress verb aimed at a referent
+- * ("checking this list …", "looking into that now"). Informative statements
+- * that merely open with a gerund ("Checking accounts are bank accounts …")
+- * fail the determiner test and stay final.
+- */
+-const FINISH_BARE_PROGRESS_ACK_RE =
+-  /^(?:checking|fetching|gathering|reading|scanning|looking (?:up|into)|working on it|on it|one (?:moment|sec(?:ond)?)|give me a (?:sec(?:ond)?|moment)|let me (?!know\b)[a-z]+)[.…!\s]*$/i;
+-const FINISH_PROGRESS_PROMISE_TAIL_RE =
+-  /(?:^|[.!?…]\s+|\n\s*)(?:checking|reading|opening|fetching|scanning|pulling(?: up)?|going through|digging into|looking (?:up|into)|working on)\s+(?:this|that|these|those|it\b|the\b)[^.!?\n]{0,80}[.!?…]?\s*$/i;
+-
+ /**
+  * A FINISH that leaves declared multi-step work unserved is a broken promise:
+@@ -2399,38 +2380,4 @@ const FINISH_PROGRESS_PROMISE_TAIL_RE =
+ const UNSERVED_INTENTS_THOUGHT_MARKER = "unserved declared intents";
+ 
+-export function declaredIntentsFromContext(context: ContextObject): string[] {
+-  const events = Array.isArray(context.events) ? context.events : [];
+-  const plan = [...events]
+-    .reverse()
+-    .find((event) => event.type === "message_handler")?.metadata?.plan;
+-  if (
+-    plan &&
+-    typeof plan === "object" &&
+-    !Array.isArray(plan) &&
+-    Array.isArray(plan.intents)
+-  ) {
+-    return plan.intents.filter(
+-      (intent: unknown): intent is string =>
+-        typeof intent === "string" && intent.trim().length > 0,
+-    );
+-  }
+-  for (const event of events) {
+-    if (
+-      event &&
+-      typeof event === "object" &&
+-      (event as { id?: unknown }).id === "stage1-declared-intents"
+-    ) {
+-      const content = (event as { content?: unknown }).content;
+-      if (typeof content !== "string") return [];
+-      return content
+-        .split("\n")
+-        .filter((line) => line.startsWith("- "))
+-        .map((line) => line.slice(2).trim())
+-        .filter(Boolean);
+-    }
+-  }
+-  return [];
+-}
+-
+ function evaluatorIntentSources(
+   context: ContextObject,
+@@ -3584,27 +3531,4 @@ function repairFinishWithUnservedDeclaredIntents(
+ }
+ 
+-export function repairFinishWithProgressPromise(
+-  output: EvaluatorOutput,
+-  trajectory: PlannerTrajectory,
+-): EvaluatorOutput {
+-  if (output.decision !== "FINISH") return output;
+-  const message = (output.messageToUser ?? "").trim();
+-  if (!message) return output;
+-  if (!hasSuccessfulToolResult(trajectory)) return output;
+-  const bareAck =
+-    message.length <= 64 && FINISH_BARE_PROGRESS_ACK_RE.test(message);
+-  if (!bareAck && !FINISH_PROGRESS_PROMISE_TAIL_RE.test(message)) {
+-    return output;
+-  }
+-  return {
+-    ...output,
+-    success: false,
+-    decision: "CONTINUE",
+-    messageToUser: undefined,
+-    thought:
+-      "Evaluator finished while promising ongoing work; continuing so the promised result is actually delivered.",
+-  };
+-}
+-
+ function recoverEvaluatorTextOutput(
+   output: EvaluatorOutput,
+@@ -4046,8 +3970,4 @@ function rawText(raw: string | { text?: string; object?: unknown }): string {
+ }
+ 
+-function hasSuccessfulToolResult(trajectory: PlannerTrajectory): boolean {
+-  return trajectory.steps.some((step) => step.result?.success === true);
+-}
+-
+ /**
+  * True when the recovered text invokes a tool this trajectory actually
+diff --git a/plugins/plugin-assistant/src/runtime/planner-loop.ts b/plugins/plugin-assistant/src/runtime/planner-loop.ts
+index 29b2eec..81710c1 100644
+--- a/plugins/plugin-assistant/src/runtime/planner-loop.ts
++++ b/plugins/plugin-assistant/src/runtime/planner-loop.ts
+@@ -1,7 +1,25 @@
+ import {
+-  bindRequestOperationProjection,
+-  bindRequestOperationResult,
+-  copyBoundOperationDenial,
+-  copyRequestOperationResult,
++  PostEffectEvaluationError,
++  isTerminalPlannerToolName,
++  hasNonRetryableToolFailure,
++  FAILED_TOOL_FALLBACK_MESSAGE,
++  HANDLED_STEP_FALLBACK_MESSAGE,
++  PROGRESS_ONLY_REPLY_OPENERS_PATTERN,
++  PROGRESS_ONLY_ANSWER_REJECT,
++  declaredIntentsFromContext,
++  repairFinishWithProgressPromise,
++} from "./planner-policy.ts";
++export {
++  PostEffectEvaluationError,
++  isTerminalPlannerToolName,
++  hasNonRetryableToolFailure,
++  FAILED_TOOL_FALLBACK_MESSAGE,
++  HANDLED_STEP_FALLBACK_MESSAGE,
++  PROGRESS_ONLY_REPLY_OPENERS_PATTERN,
++  PROGRESS_ONLY_ANSWER_REJECT,
++  actionResultToPlannerToolResult,
++  summarizeActionResultForPlanner,
++} from "./planner-policy.ts";
++import {
+   getBoundOperationDenialAttempt,
+   getBoundOperationDenialOperation,
+@@ -42,5 +60,4 @@ import {
+ 
+ import type {
+-  Action,
+   ActionParameterSchema,
+   ActionResult,
+@@ -60,5 +77,4 @@ import type {
+   PlannerToolResult,
+   PlannerTrajectory,
+-  ProviderDataRecord,
+   RecordedStage,
+   RecordedToolCall,
+@@ -193,11 +209,4 @@ import {
+   transformSourceReplyProse,
+ } from "../services/message/source-reply.ts";
+-import {
+-  applyEvaluatorEffects,
+-  declaredIntentsFromContext,
+-  repairFinishWithProgressPromise,
+-  runEvaluator,
+-  validatedOutcomeCoverage,
+-} from "./evaluator";
+ import { computeCallCostUsd } from "./model-pricing";
+ import {
+@@ -1321,9 +1330,9 @@ async function runPlannerLoopIterations(
+         'If no operation remains and you agree with the recorded evaluator FINISH, call native REPLY alone with arguments {"eliza_turn_scope":"final"}; omit text. The already verified evaluator reply will be delivered. REPLY with {} does not release pending scope. Do not regenerate narration or replay a tool just to release scope.'
+       : "The evaluator verified the results but supplied no user-facing reply. If no operation remains and you agree with that verdict, call native REPLY alone with final scope, the complete grounded text, and effectReceiptIds selected from the supplied results for the changes your text claims. Use [] for replies without change claims. Include the actual requested outcome; do not replay a settled operation or claim unrecorded work. An empty or unscoped REPLY does not supply the missing answer.";
+-  const correctPendingSuccessfulFinish = (
++  const correctPendingSuccessfulFinish = async (
+     evaluator: EvaluatorOutput,
+     iteration: number,
+     source: "evaluator" | "terminal" | "terminal-evaluator" = "evaluator",
+-  ): EvaluatorOutput | null => {
++  ): Promise<EvaluatorOutput | null> => {
+     const latestResult = [...trajectory.archivedSteps, ...trajectory.steps]
+       .reverse()
+@@ -1499,5 +1508,5 @@ async function runPlannerLoopIterations(
+       source !== "terminal" &&
+       evaluator.messageToUser?.trim() &&
+-      validatedOutcomeCoverage({
++      (await import("./evaluator.ts")).validatedOutcomeCoverage({
+         output: evaluator,
+         context: trajectory.context,
+@@ -2442,5 +2451,5 @@ async function runPlannerLoopIterations(
+             };
+           }
+-          const pendingCompletionCorrection = correctPendingSuccessfulFinish(
++          const pendingCompletionCorrection = await correctPendingSuccessfulFinish(
+             evaluator,
+             iteration,
+@@ -2536,5 +2545,5 @@ async function runPlannerLoopIterations(
+         ) {
+           gated =
+-            correctPendingSuccessfulFinish(
++            await correctPendingSuccessfulFinish(
+               {
+                 ...gated,
+@@ -2823,5 +2832,5 @@ async function runPlannerLoopIterations(
+             throw error;
+           }
+-          const pendingCompletionCorrection = correctPendingSuccessfulFinish(
++          const pendingCompletionCorrection = await correctPendingSuccessfulFinish(
+             evaluator,
+             iteration,
+@@ -3103,5 +3112,5 @@ async function runPlannerLoopIterations(
+         );
+         const pendingCompletionCorrection = hasReplyCall
+-          ? correctPendingSuccessfulFinish(
++          ? await correctPendingSuccessfulFinish(
+               terminalEvaluator,
+               iteration,
+@@ -3965,5 +3974,5 @@ async function runPlannerLoopIterations(
+     const pendingCompletionCorrection = replanAfterPreparedNavigation
+       ? null
+-      : correctPendingSuccessfulFinish(evaluator, iteration);
++      : await correctPendingSuccessfulFinish(evaluator, iteration);
+     evaluator = pendingCompletionCorrection ?? evaluator;
+     trajectory.evaluatorOutputs.push(
+@@ -6229,19 +6238,4 @@ function extractProviderName(
+ }
+ 
+-/** Preserves a failed evaluator's complete evidence for the outer message boundary. */
+-export class PostEffectEvaluationError extends ElizaError {
+-  readonly trajectory: PlannerTrajectory;
+-
+-  constructor(cause: unknown, trajectory: PlannerTrajectory) {
+-    super("Evaluation failed after a recorded action outcome.", {
+-      code: "POST_EFFECT_EVALUATION_FAILED",
+-      cause,
+-      severity: "fatal",
+-      context: { contextId: trajectory.context.id },
+-    });
+-    this.trajectory = trajectory;
+-  }
+-}
+-
+ function evaluatorFailureAfterInternalEffect(
+   trajectory: PlannerTrajectory,
+@@ -6318,4 +6312,5 @@ async function evaluateTrajectory(
+   }
+ 
++  const { runEvaluator, applyEvaluatorEffects } = await import("./evaluator.ts");
+   const output = await runEvaluator({
+     ...typedReadOptions,
+@@ -7216,22 +7211,4 @@ function normalizeArgs(value: unknown): Record<string, unknown> | undefined {
+ }
+ 
+-/**
+- * REPLY / IGNORE / STOP / NONE are the planner's terminal signals — they mean
+- * "I have nothing further to dispatch, end the turn." `NONE` was missing here,
+- * so when the planner emitted it after a successful tool call the loop tried
+- * to EXECUTE NONE as a real action. NONE's contextGate (`contexts:
+- * ["general"]`) commonly fails when the surface narrowed to a non-general
+- * tier-A context, the call returned "Action NONE is not allowed in the current
+- * context", and the planner retried until hitting the repeated-tool-failure
+- * limit — at which point the runtime shipped a generic "something flaked"
+- * reply even though the previous action's work had succeeded. Treating NONE as
+- * terminal makes the loop stop cleanly instead. Exported so the message
+- * service's preserved-tool-result rescue agrees with the loop on what counts
+- * as a real tool.
+- */
+-export function isTerminalPlannerToolName(name: string): boolean {
+-  return ["REPLY", "IGNORE", "STOP", "NONE"].includes(name.toUpperCase());
+-}
+-
+ function isTerminalToolCall(toolCall: PlannerToolCall): boolean {
+   return isTerminalPlannerToolName(toolCall.name);
+@@ -9162,23 +9139,4 @@ function isRepeatableObservation(result: PlannerToolResult): boolean {
+ }
+ 
+-/** Canonical failed receipts carry retry policy even without legacy data markers. */
+-export function hasNonRetryableToolFailure(result: PlannerToolResult): boolean {
+-  if (
+-    result.failureProvenance?.retryable === false ||
+-    result.data?.retryable === false
+-  )
+-    return true;
+-  try {
+-    return normalizeEffectReceipts(result.effectReceipts).some(
+-      (receipt) =>
+-        receipt.outcome === "failed" && receipt.failure.retryable === false,
+-    );
+-  } catch {
+-    // error-policy:J3 malformed receipt lookalikes cannot establish retry policy.
+-    // The original result remains intact for its existing validation/failure path.
+-    return false;
+-  }
+-}
+-
+ /**
+  * Separate settled operations from executable calls across the complete turn.
+@@ -11136,16 +11094,4 @@ function shouldRecoverSilentFailedFinish(args: {
+ }
+ 
+-/**
+- * Generic last-resort reply for a turn that ends on a failed tool with no
+- * user-safe tool-owned text. Since #17948 this ships only when the
+- * failure-aware synthesis pass in `ensureFailedTurnFinalMessage` itself fails
+- * or produces nothing usable — every model-reachable failed turn instead gets
+- * a model-authored reply naming what failed and why. Exported so the message
+- * service can recognize it and drop it as redundant when the failed tool's
+- * own callback already told the user what happened.
+- */
+-export const FAILED_TOOL_FALLBACK_MESSAGE =
+-  "I tried to complete that, but the available runtime step failed before it produced a usable result.";
+-
+ function failedToolFallbackMessage(
+   trajectory: PlannerTrajectory,
+@@ -12130,12 +12076,4 @@ function userSafeFinalMessage(
+ }
+ 
+-/**
+- * Last-ditch placeholder `userSafeFinalMessage` emits when the planner's
+- * candidate text was unsafe and no tool exposed user-facing text. The
+- * tool-turn reply guarantee treats it as "no usable reply" and synthesizes a
+- * grounded one instead of shipping this non-answer after real tool work.
+- */
+-export const HANDLED_STEP_FALLBACK_MESSAGE = "I handled the available step.";
+-
+ const PLANNER_PROTOCOL_JSON_KEYS = new Set([
+   "plannerCompleted",
+@@ -12415,12 +12353,4 @@ function userSafeRefusalCandidate(
+ }
+ 
+-// Progress/ack reply openers shared with the message service's
+-// looksLikeProgressOnlyReply classifier (services/message.ts). Single-sourced
+-// HERE because message.ts imports from this module and the reverse import
+-// would be a cycle. The two consumers deliberately extend it differently —
+-// see PROGRESS_ONLY_ANSWER_REJECT below.
+-export const PROGRESS_ONLY_REPLY_OPENERS_PATTERN =
+-  "calling|checking|fetching|gathering|looking (?:up|into)|running|using|spawning|starting|working on|one moment|let me|i(?:'|’)ll|i will";
+-
+ // Bare opener screen (no final-answer-only extensions) for text where a
+ // progress-shaped opener is disqualifying but "Okay, …" openings are
+@@ -12431,21 +12361,4 @@ const PROGRESS_ONLY_OPENER_RE = new RegExp(
+ );
+ 
+-// Progress/ack-shaped openers that must never be surfaced as a final answer
+-// from the required-tool exhaustion path: once the loop gives up, no further
+-// tool work happens, so "Checking the price now." style text is a false
+-// promise. Extends the shared opener set with final-answer-only rejects
+-// ("opening", "got it", "okay", "ok", "on it"): a bare acknowledgement must
+-// never ship as the WHOLE turn here, but a reply beginning "Okay, …" is
+-// routinely a legitimate finished answer for the message service's
+-// classifier — widening that side would defeat its complete-direct-reply
+-// valve. Exported so message.ts can apply the same answer-shape gate when
+-// deciding whether a Stage-1 reply qualifies for the reduced view-overlap
+-// miss budget (requiredToolMissBudget), keeping both sides of that handshake
+-// on one vocabulary.
+-export const PROGRESS_ONLY_ANSWER_REJECT = new RegExp(
+-  `^(?:${PROGRESS_ONLY_REPLY_OPENERS_PATTERN}|opening|got it|okay|ok|on it)\\b`,
+-  "i",
+-);
+-
+ // Shape gate for surfacing an already-produced ANSWER — the Stage-1 replyText
+ // or the planner's own explicit terminal reply the required-tool gate kept
+@@ -12560,89 +12473,4 @@ function ensureToolCallId(
+ }
+ 
+-/**
+- * Canonical conversion from {@link ActionResult} to {@link PlannerToolResult}.
+- * Both the top-level executor and the sub-planner produce ActionResults from
+- * action handlers; the planner queue consumes PlannerToolResults. Keeping the
+- * mapping in one place avoids drift between the two paths.
+- */
+-export function actionResultToPlannerToolResult(
+-  result: ActionResult,
+-  options: {
+-    summary?: string;
+-    requestOperationIssuer?: PlannerLoopParams["requestOperationIssuer"];
+-  } = {},
+-): PlannerToolResult {
+-  const data: Record<string, unknown> = {};
+-  if (result.data) {
+-    Object.assign(data, result.data as ProviderDataRecord);
+-  }
+-  if (result.values) {
+-    data.values = result.values;
+-  }
+-  const plannerResult: PlannerToolResult = {
+-    emptyTrackedState: result.emptyTrackedState,
+-    success: result.success,
+-    verification: result.verification,
+-    text: result.text,
+-    transcriptVisibility: result.transcriptVisibility,
+-    userFacingText: result.userFacingText,
+-    verifiedUserFacing: result.verifiedUserFacing,
+-    effectReceipts: result.effectReceipts,
+-    userFacingEffectReceiptIds: result.userFacingEffectReceiptIds,
+-    data: Object.keys(data).length > 0 ? data : undefined,
+-    promptData:
+-      result.promptDataMode === "replace-data" && result.promptData
+-        ? {
+-            ...result.promptData,
+-            ...(result.values ? { values: result.values } : {}),
+-          }
+-        : result.promptData,
+-    promptDataMode: result.promptDataMode,
+-    error: result.error,
+-    failureProvenance: result.failureProvenance,
+-    replyFailure: result.replyFailure,
+-    turnComplete: result.turnComplete,
+-    modelReplyRequired: result.modelReplyRequired,
+-    modelReplyFallback: result.modelReplyFallback,
+-    continueChain: result.continueChain,
+-  };
+-  if (options.summary) {
+-    plannerResult.summary = options.summary;
+-  }
+-  if (options.requestOperationIssuer) {
+-    bindRequestOperationProjection(
+-      result,
+-      plannerResult,
+-      options.requestOperationIssuer,
+-    );
+-    copyRequestOperationResult(result, plannerResult);
+-  }
+-  const projectionAttempt = getBoundOperationDenialAttempt(result);
+-  if (projectionAttempt)
+-    bindRequestOperationResult(plannerResult, projectionAttempt);
+-  copyBoundOperationDenial(result, plannerResult, projectionAttempt);
+-  return plannerResult;
+-}
+-
+-export function summarizeActionResultForPlanner(
+-  action: Pick<Action, "summarize"> | undefined,
+-  result: ActionResult,
+-  params: Record<string, unknown> = {},
+-  runtime?: Pick<PlannerRuntime, "redactSecrets">,
+-): string | undefined {
+-  if (result.success !== true || typeof action?.summarize !== "function") {
+-    return undefined;
+-  }
+-  const redactDiagnosticText = composeToolDiagnosticRedactor(runtime);
+-  const diagnosticResult = projectToolDiagnosticValue(
+-    result,
+-    redactDiagnosticText,
+-  ) as ActionResult;
+-  const diagnosticParams =
+-    projectToolDiagnosticArgs(params, redactDiagnosticText) ?? {};
+-  const summary = action.summarize(diagnosticResult, diagnosticParams)?.trim();
+-  return summary ? redactDiagnosticText(summary) : undefined;
+-}
+-
+ function getNonEmptyString(value: unknown): string | undefined {
+   return typeof value === "string" && value.trim().length > 0
+diff --git a/plugins/plugin-assistant/src/runtime/planner-policy.ts b/plugins/plugin-assistant/src/runtime/planner-policy.ts
+new file mode 100644
+index 0000000..f1291cf
+--- /dev/null
++++ b/plugins/plugin-assistant/src/runtime/planner-policy.ts
+@@ -0,0 +1,295 @@
++// Synchronous policy shared by message admission, the planner and sub-plans.
++import {
++  type Action,
++  type EvaluatorOutput,
++  type ActionResult,
++  type ContextObject,
++  type PlannerLoopParams,
++  type PlannerRuntime,
++  type PlannerToolResult,
++  type PlannerTrajectory,
++  type ProviderDataRecord,
++  ElizaError,
++  bindRequestOperationProjection,
++  bindRequestOperationResult,
++  composeToolDiagnosticRedactor,
++  copyBoundOperationDenial,
++  copyRequestOperationResult,
++  getBoundOperationDenialAttempt,
++  normalizeEffectReceipts,
++  projectToolDiagnosticArgs,
++  projectToolDiagnosticValue,
++} from "@elizaos/core";
++
++export type {
++  PlannerLoopParams,
++  PlannerLoopResult,
++  PlannerRuntime,
++  PlannerToolCall,
++  PlannerToolResult,
++  PlannerTrajectory,
++} from "@elizaos/core";
++
++/** Preserves a failed evaluator's complete evidence for the outer message boundary. */
++export class PostEffectEvaluationError extends ElizaError {
++  readonly trajectory: PlannerTrajectory;
++
++  constructor(cause: unknown, trajectory: PlannerTrajectory) {
++    super("Evaluation failed after a recorded action outcome.", {
++      code: "POST_EFFECT_EVALUATION_FAILED",
++      cause,
++      severity: "fatal",
++      context: { contextId: trajectory.context.id },
++    });
++    this.trajectory = trajectory;
++  }
++}
++
++/**
++ * REPLY / IGNORE / STOP / NONE are the planner's terminal signals — they mean
++ * "I have nothing further to dispatch, end the turn." `NONE` was missing here,
++ * so when the planner emitted it after a successful tool call the loop tried
++ * to EXECUTE NONE as a real action. NONE's contextGate (`contexts:
++ * ["general"]`) commonly fails when the surface narrowed to a non-general
++ * tier-A context, the call returned "Action NONE is not allowed in the current
++ * context", and the planner retried until hitting the repeated-tool-failure
++ * limit — at which point the runtime shipped a generic "something flaked"
++ * reply even though the previous action's work had succeeded. Treating NONE as
++ * terminal makes the loop stop cleanly instead. Exported so the message
++ * service's preserved-tool-result rescue agrees with the loop on what counts
++ * as a real tool.
++ */
++export function isTerminalPlannerToolName(name: string): boolean {
++  return ["REPLY", "IGNORE", "STOP", "NONE"].includes(name.toUpperCase());
++}
++
++/** Canonical failed receipts carry retry policy even without legacy data markers. */
++export function hasNonRetryableToolFailure(result: PlannerToolResult): boolean {
++  if (
++    result.failureProvenance?.retryable === false ||
++    result.data?.retryable === false
++  )
++    return true;
++  try {
++    return normalizeEffectReceipts(result.effectReceipts).some(
++      (receipt) =>
++        receipt.outcome === "failed" && receipt.failure.retryable === false,
++    );
++  } catch {
++    // error-policy:J3 malformed receipt lookalikes cannot establish retry policy.
++    // The original result remains intact for its existing validation/failure path.
++    return false;
++  }
++}
++
++/**
++ * Generic last-resort reply for a turn that ends on a failed tool with no
++ * user-safe tool-owned text. Since #17948 this ships only when the
++ * failure-aware synthesis pass in `ensureFailedTurnFinalMessage` itself fails
++ * or produces nothing usable — every model-reachable failed turn instead gets
++ * a model-authored reply naming what failed and why. Exported so the message
++ * service can recognize it and drop it as redundant when the failed tool's
++ * own callback already told the user what happened.
++ */
++export const FAILED_TOOL_FALLBACK_MESSAGE =
++  "I tried to complete that, but the available runtime step failed before it produced a usable result.";
++
++/**
++ * Last-ditch placeholder `userSafeFinalMessage` emits when the planner's
++ * candidate text was unsafe and no tool exposed user-facing text. The
++ * tool-turn reply guarantee treats it as "no usable reply" and synthesizes a
++ * grounded one instead of shipping this non-answer after real tool work.
++ */
++export const HANDLED_STEP_FALLBACK_MESSAGE = "I handled the available step.";
++
++// Progress/ack reply openers shared with the message service's
++// looksLikeProgressOnlyReply classifier (services/message.ts). Single-sourced
++// HERE because message.ts imports from this module and the reverse import
++// would be a cycle. The two consumers deliberately extend it differently —
++// see PROGRESS_ONLY_ANSWER_REJECT below.
++export const PROGRESS_ONLY_REPLY_OPENERS_PATTERN =
++  "calling|checking|fetching|gathering|looking (?:up|into)|running|using|spawning|starting|working on|one moment|let me|i(?:'|’)ll|i will";
++
++// Progress/ack-shaped openers that must never be surfaced as a final answer
++// from the required-tool exhaustion path: once the loop gives up, no further
++// tool work happens, so "Checking the price now." style text is a false
++// promise. Extends the shared opener set with final-answer-only rejects
++// ("opening", "got it", "okay", "ok", "on it"): a bare acknowledgement must
++// never ship as the WHOLE turn here, but a reply beginning "Okay, …" is
++// routinely a legitimate finished answer for the message service's
++// classifier — widening that side would defeat its complete-direct-reply
++// valve. Exported so message.ts can apply the same answer-shape gate when
++// deciding whether a Stage-1 reply qualifies for the reduced view-overlap
++// miss budget (requiredToolMissBudget), keeping both sides of that handshake
++// on one vocabulary.
++export const PROGRESS_ONLY_ANSWER_REJECT = new RegExp(
++  `^(?:${PROGRESS_ONLY_REPLY_OPENERS_PATTERN}|opening|got it|okay|ok|on it)\\b`,
++  "i",
++);
++
++/**
++ * Canonical conversion from {@link ActionResult} to {@link PlannerToolResult}.
++ * Both the top-level executor and the sub-planner produce ActionResults from
++ * action handlers; the planner queue consumes PlannerToolResults. Keeping the
++ * mapping in one place avoids drift between the two paths.
++ */
++export function actionResultToPlannerToolResult(
++  result: ActionResult,
++  options: {
++    summary?: string;
++    requestOperationIssuer?: PlannerLoopParams["requestOperationIssuer"];
++  } = {},
++): PlannerToolResult {
++  const data: Record<string, unknown> = {};
++  if (result.data) {
++    Object.assign(data, result.data as ProviderDataRecord);
++  }
++  if (result.values) {
++    data.values = result.values;
++  }
++  const plannerResult: PlannerToolResult = {
++    emptyTrackedState: result.emptyTrackedState,
++    success: result.success,
++    verification: result.verification,
++    text: result.text,
++    transcriptVisibility: result.transcriptVisibility,
++    userFacingText: result.userFacingText,
++    verifiedUserFacing: result.verifiedUserFacing,
++    effectReceipts: result.effectReceipts,
++    userFacingEffectReceiptIds: result.userFacingEffectReceiptIds,
++    data: Object.keys(data).length > 0 ? data : undefined,
++    promptData:
++      result.promptDataMode === "replace-data" && result.promptData
++        ? {
++            ...result.promptData,
++            ...(result.values ? { values: result.values } : {}),
++          }
++        : result.promptData,
++    promptDataMode: result.promptDataMode,
++    error: result.error,
++    failureProvenance: result.failureProvenance,
++    replyFailure: result.replyFailure,
++    turnComplete: result.turnComplete,
++    modelReplyRequired: result.modelReplyRequired,
++    modelReplyFallback: result.modelReplyFallback,
++    continueChain: result.continueChain,
++  };
++  if (options.summary) {
++    plannerResult.summary = options.summary;
++  }
++  if (options.requestOperationIssuer) {
++    bindRequestOperationProjection(
++      result,
++      plannerResult,
++      options.requestOperationIssuer,
++    );
++    copyRequestOperationResult(result, plannerResult);
++  }
++  const projectionAttempt = getBoundOperationDenialAttempt(result);
++  if (projectionAttempt)
++    bindRequestOperationResult(plannerResult, projectionAttempt);
++  copyBoundOperationDenial(result, plannerResult, projectionAttempt);
++  return plannerResult;
++}
++
++export function summarizeActionResultForPlanner(
++  action: Pick<Action, "summarize"> | undefined,
++  result: ActionResult,
++  params: Record<string, unknown> = {},
++  runtime?: Pick<PlannerRuntime, "redactSecrets">,
++): string | undefined {
++  if (result.success !== true || typeof action?.summarize !== "function") {
++    return undefined;
++  }
++  const redactDiagnosticText = composeToolDiagnosticRedactor(runtime);
++  const diagnosticResult = projectToolDiagnosticValue(
++    result,
++    redactDiagnosticText,
++  ) as ActionResult;
++  const diagnosticParams =
++    projectToolDiagnosticArgs(params, redactDiagnosticText) ?? {};
++  const summary = action.summarize(diagnosticResult, diagnosticParams)?.trim();
++  return summary ? redactDiagnosticText(summary) : undefined;
++}
++
++export function declaredIntentsFromContext(context: ContextObject): string[] {
++  const events = Array.isArray(context.events) ? context.events : [];
++  const plan = [...events]
++    .reverse()
++    .find((event) => event.type === "message_handler")?.metadata?.plan;
++  if (
++    plan &&
++    typeof plan === "object" &&
++    !Array.isArray(plan) &&
++    Array.isArray(plan.intents)
++  ) {
++    return plan.intents.filter(
++      (intent: unknown): intent is string =>
++        typeof intent === "string" && intent.trim().length > 0,
++    );
++  }
++  for (const event of events) {
++    if (
++      event &&
++      typeof event === "object" &&
++      (event as { id?: unknown }).id === "stage1-declared-intents"
++    ) {
++      const content = (event as { content?: unknown }).content;
++      if (typeof content !== "string") return [];
++      return content
++        .split("\n")
++        .filter((line) => line.startsWith("- "))
++        .map((line) => line.slice(2).trim())
++        .filter(Boolean);
++    }
++  }
++  return [];
++}
++
++/**
++ * A FINISH whose user message promises ongoing work is self-contradictory:
++ * the evaluator ends the turn while telling the user the work continues, so
++ * the promised delivery never happens (observed live twice on web-search
++ * turns: a bare final "checking.", and "<link> … checking this list for the
++ * top pick under $150." posted as the turn's last message with no pick ever
++ * delivered). Coerce to CONTINUE and drop the promise text — the planner gets
++ * the iteration the message promised, bounded by the loop's existing caps.
++ *
++ * Matching is deliberately narrow to keep substantive answers final: either
++ * the whole message is a short bare ack ("checking.", "on it", "one moment"),
++ * or the LAST sentence opens with a progress verb aimed at a referent
++ * ("checking this list …", "looking into that now"). Informative statements
++ * that merely open with a gerund ("Checking accounts are bank accounts …")
++ * fail the determiner test and stay final.
++ */
++const FINISH_BARE_PROGRESS_ACK_RE =
++  /^(?:checking|fetching|gathering|reading|scanning|looking (?:up|into)|working on it|on it|one (?:moment|sec(?:ond)?)|give me a (?:sec(?:ond)?|moment)|let me (?!know\b)[a-z]+)[.…!\s]*$/i;
++const FINISH_PROGRESS_PROMISE_TAIL_RE =
++  /(?:^|[.!?…]\s+|\n\s*)(?:checking|reading|opening|fetching|scanning|pulling(?: up)?|going through|digging into|looking (?:up|into)|working on)\s+(?:this|that|these|those|it\b|the\b)[^.!?\n]{0,80}[.!?…]?\s*$/i;
++
++export function hasSuccessfulToolResult(trajectory: PlannerTrajectory): boolean {
++  return trajectory.steps.some((step) => step.result?.success === true);
++}
++
++export function repairFinishWithProgressPromise(
++  output: EvaluatorOutput,
++  trajectory: PlannerTrajectory,
++): EvaluatorOutput {
++  if (output.decision !== "FINISH") return output;
++  const message = (output.messageToUser ?? "").trim();
++  if (!message) return output;
++  if (!hasSuccessfulToolResult(trajectory)) return output;
++  const bareAck =
++    message.length <= 64 && FINISH_BARE_PROGRESS_ACK_RE.test(message);
++  if (!bareAck && !FINISH_PROGRESS_PROMISE_TAIL_RE.test(message)) {
++    return output;
++  }
++  return {
++    ...output,
++    success: false,
++    decision: "CONTINUE",
++    messageToUser: undefined,
++    thought:
++      "Evaluator finished while promising ongoing work; continuing so the promised result is actually delivered.",
++  };
++}
+diff --git a/plugins/plugin-assistant/src/runtime/planner-service.ts b/plugins/plugin-assistant/src/runtime/planner-service.ts
+new file mode 100644
+index 0000000..8a7c4c9
+--- /dev/null
++++ b/plugins/plugin-assistant/src/runtime/planner-service.ts
+@@ -0,0 +1,13 @@
++// Keep SDK calls on the same ESM instance, even for simultaneous first turns.
++export async function runPlannerLoop(
++  params: import("@elizaos/core").PlannerLoopParams,
++): Promise<import("@elizaos/core").PlannerLoopResult> {
++  const planner = await import("./planner-loop.ts");
++  return planner.runPlannerLoop(params);
++}
++
++export const runEvaluator: typeof import("./evaluator.ts").runEvaluator =
++  async (params) => {
++    const evaluator = await import("./evaluator.ts");
++    return evaluator.runEvaluator(params);
++  };
+diff --git a/plugins/plugin-assistant/src/runtime/sub-planner.ts b/plugins/plugin-assistant/src/runtime/sub-planner.ts
+index 7d2fb6a..2529cf4 100644
+--- a/plugins/plugin-assistant/src/runtime/sub-planner.ts
++++ b/plugins/plugin-assistant/src/runtime/sub-planner.ts
+@@ -48,7 +48,7 @@ import {
+   type PlannerRuntime,
+   type PlannerToolCall,
+-  runPlannerLoop,
+   summarizeActionResultForPlanner,
+-} from "./planner-loop";
++} from "./planner-policy.ts";
++import { runPlannerLoop } from "./planner-service.ts";
+ 
+ function normalizeSubPlannerActionIdentifier(actionName: string): string {
+diff --git a/plugins/plugin-assistant/src/services/device-actions/read-completion.ts b/plugins/plugin-assistant/src/services/device-actions/read-completion.ts
+index 93749a7..4cb948a 100644
+--- a/plugins/plugin-assistant/src/services/device-actions/read-completion.ts
++++ b/plugins/plugin-assistant/src/services/device-actions/read-completion.ts
+@@ -42,5 +42,5 @@ import {
+   validateReviewedAvailabilityRequest,
+ } from "../../../../plugin-calendar/src/internal/reviewed-availability.ts";
+-import { runPlannerLoop } from "../../runtime/planner-loop.ts";
++import { runPlannerLoop } from "../../runtime/planner-service.ts";
+ import { createJsonFileTrajectoryRecorder } from "../../runtime/trajectory-recorder.ts";
+ import {
+diff --git a/plugins/plugin-assistant/src/services/message.ts b/plugins/plugin-assistant/src/services/message.ts
+index 551e4f3..689ac60 100644
+--- a/plugins/plugin-assistant/src/services/message.ts
++++ b/plugins/plugin-assistant/src/services/message.ts
+@@ -39,5 +39,5 @@ export {
+ } from "./message/egress-policy.ts";
+ export { persistInferenceTimingSummary } from "./message/inference-timing.ts";
+-export { runV5MessageRuntimeStage1 } from "./message/pipeline.ts";
++export { runV5MessageRuntimeStage1 } from "./message/pipeline-loader.ts";
+ export {
+   __buildV5ExecutorContextForTests,
+diff --git a/plugins/plugin-assistant/src/services/message/pipeline-loader.ts b/plugins/plugin-assistant/src/services/message/pipeline-loader.ts
+new file mode 100644
+index 0000000..9978505
+--- /dev/null
++++ b/plugins/plugin-assistant/src/services/message/pipeline-loader.ts
+@@ -0,0 +1,6 @@
++// Keep the synchronous message service available before the first inference.
++export const runV5MessageRuntimeStage1: typeof import("./pipeline.ts").runV5MessageRuntimeStage1 =
++  async (params) => {
++    const pipeline = await import("./pipeline.ts");
++    return pipeline.runV5MessageRuntimeStage1(params);
++  };
+diff --git a/plugins/plugin-assistant/src/services/message/pipeline.ts b/plugins/plugin-assistant/src/services/message/pipeline.ts
+index f57a80d..e2dcc28 100644
+--- a/plugins/plugin-assistant/src/services/message/pipeline.ts
++++ b/plugins/plugin-assistant/src/services/message/pipeline.ts
+@@ -62,5 +62,6 @@ import {
+   parseCodingActionProfile,
+ } from "../../runtime/coding-action-profile.ts";
+-import { type EvaluatorEffects, runEvaluator } from "../../runtime/evaluator";
++import type { EvaluatorEffects } from "../../runtime/evaluator";
++import { runEvaluator } from "../../runtime/planner-service.ts";
+ import {
+   type FactsAndRelationshipsRunResult,
+@@ -80,6 +81,6 @@ import {
+   PostEffectEvaluationError,
+   PROGRESS_ONLY_ANSWER_REJECT,
+-  runPlannerLoop,
+-} from "../../runtime/planner-loop";
++} from "../../runtime/planner-policy.ts";
++import { runPlannerLoop } from "../../runtime/planner-service.ts";
+ import { createJsonFileTrajectoryRecorder } from "../../runtime/trajectory-recorder";
+ import { deviceActionForCapabilities } from "../device-actions/action.ts";
+diff --git a/plugins/plugin-assistant/src/services/message/planned-tool.ts b/plugins/plugin-assistant/src/services/message/planned-tool.ts
+index a5fcdd1..f0231be 100644
+--- a/plugins/plugin-assistant/src/services/message/planned-tool.ts
++++ b/plugins/plugin-assistant/src/services/message/planned-tool.ts
+@@ -72,5 +72,5 @@ import {
+   type PlannerTrajectory,
+   summarizeActionResultForPlanner,
+-} from "../../runtime/planner-loop";
++} from "../../runtime/planner-policy.ts";
+ import {
+   actionHasSubActions,
+diff --git a/plugins/plugin-assistant/src/services/message/planner-reply.ts b/plugins/plugin-assistant/src/services/message/planner-reply.ts
+index a520d05..2553248 100644
+--- a/plugins/plugin-assistant/src/services/message/planner-reply.ts
++++ b/plugins/plugin-assistant/src/services/message/planner-reply.ts
+@@ -14,5 +14,5 @@ import {
+   type PlannerToolResult,
+   PROGRESS_ONLY_ANSWER_REJECT,
+-} from "../../runtime/planner-loop";
++} from "../../runtime/planner-policy.ts";
+ import type { V5MessageRuntimeStage1Result } from "./contracts.js";
+ import {
+diff --git a/plugins/plugin-assistant/src/services/message/processor.ts b/plugins/plugin-assistant/src/services/message/processor.ts
+index 43faa2b..970c42d 100644
+--- a/plugins/plugin-assistant/src/services/message/processor.ts
++++ b/plugins/plugin-assistant/src/services/message/processor.ts
+@@ -86,5 +86,5 @@ import {
+ import type { MessageFailures } from "./failures.js";
+ import { resolveEffectiveMuteState } from "./mute-state";
+-import { runV5MessageRuntimeStage1 } from "./pipeline.js";
++import { runV5MessageRuntimeStage1 } from "./pipeline-loader.js";
+ import {
+   hasPostTurnSemanticSignal,
+diff --git a/plugins/plugin-assistant/src/services/message/reply-policy.ts b/plugins/plugin-assistant/src/services/message/reply-policy.ts
+index 32505ae..e016c0e 100644
+--- a/plugins/plugin-assistant/src/services/message/reply-policy.ts
++++ b/plugins/plugin-assistant/src/services/message/reply-policy.ts
+@@ -35,5 +35,5 @@ import {
+   isTerminalPlannerToolName,
+   type PlannerToolResult,
+-} from "../../runtime/planner-loop";
++} from "../../runtime/planner-policy.ts";
+ import type { StrategyMode, StrategyResult } from "./contracts.js";
+ import { normalizeActionIdentifier } from "./direct-action-heuristics";
+diff --git a/plugins/plugin-assistant/src/services/message/stage1-decision.ts b/plugins/plugin-assistant/src/services/message/stage1-decision.ts
+index 8661b77..8f8035b 100644
+--- a/plugins/plugin-assistant/src/services/message/stage1-decision.ts
++++ b/plugins/plugin-assistant/src/services/message/stage1-decision.ts
+@@ -53,5 +53,5 @@ import {
+ } from "../../runtime/builtin-field-evaluators";
+ import { getMessageHandlerReply } from "../../runtime/message-handler";
+-import { cacheProviderOptions } from "../../runtime/planner-loop";
++import { cacheProviderOptions } from "../../runtime/planner-rendering.ts";
+ import { getEvaluatorProgressState } from "../evaluator-progress.ts";
+ import { HISTORY_RETENTION_EVALUATOR } from "../history-retention.ts";
+diff --git a/plugins/plugin-assistant/src/services/message/stage1-reply-policy.ts b/plugins/plugin-assistant/src/services/message/stage1-reply-policy.ts
+index 664bbe6..feaff29 100644
+--- a/plugins/plugin-assistant/src/services/message/stage1-reply-policy.ts
++++ b/plugins/plugin-assistant/src/services/message/stage1-reply-policy.ts
+@@ -14,5 +14,5 @@ import {
+   PROGRESS_ONLY_ANSWER_REJECT,
+   PROGRESS_ONLY_REPLY_OPENERS_PATTERN,
+-} from "../../runtime/planner-loop";
++} from "../../runtime/planner-policy.ts";
+ import { canonicalPlannerControlActionName } from "./action-identifiers.js";
+ import {
+diff --git a/plugins/plugin-assistant/src/text/template-engine.ts b/plugins/plugin-assistant/src/text/template-engine.ts
+index 6f68a4a..85863d6 100644
+--- a/plugins/plugin-assistant/src/text/template-engine.ts
++++ b/plugins/plugin-assistant/src/text/template-engine.ts
+@@ -4,5 +4,14 @@
+  * full values opaque and shares the same implementation across host environments.
+  */
+-import Handlebars from "handlebars";
++import { createRequire } from "node:module";
++import type Handlebars from "handlebars";
++
++// Keep synchronous rendering and the package's shared helper registry. Loading
++// the parser is only necessary once a template is actually compiled.
++const requireTemplate = createRequire(import.meta.url);
++let engine: typeof Handlebars | undefined;
++function handlebars(): typeof Handlebars {
++  return (engine ??= requireTemplate("handlebars"));
++}
+ 
+ type Renderer = Handlebars.TemplateDelegate<unknown>;
+@@ -305,5 +314,5 @@ function statement(node: hbs.AST.Statement, frame: Frame): string {
+     const value = invoke(node, frame);
+     return node.escaped
+-      ? Reflect.apply(Handlebars.escapeExpression, Handlebars, [value])
++      ? Reflect.apply(handlebars().escapeExpression, handlebars(), [value])
+       : value == null
+         ? ""
+@@ -346,5 +355,5 @@ function statement(node: hbs.AST.Statement, frame: Frame): string {
+     else if (typeof partial === "string")
+       output = program(
+-        Handlebars.parse(partial),
++        handlebars().parse(partial),
+         { ...next, context, parent: null, bindings: [] },
+         context,
+@@ -369,4 +378,5 @@ export function compileTemplate(source: string): Renderer {
+   if (typeof source !== "string")
+     throw new TypeError("Template source must be a string");
++  const Handlebars = handlebars();
+   const ast = Handlebars.parse(source);
+   return (context, options = {}) =>
+diff --git a/plugins/plugin-calendar/src/internal/request-time.ts b/plugins/plugin-calendar/src/internal/request-time.ts
+--- a/plugins/plugin-calendar/src/internal/request-time.ts
++++ b/plugins/plugin-calendar/src/internal/request-time.ts
+@@ -11,9 +11,11 @@
+   const map: Record<string, number> = {};
+   for (const locale of I18N_LOCALES) {
++    const formats = (["long", "short"] as const).map(
++      (style) => new Intl.DateTimeFormat(locale, { month: style }),
++    );
+     for (let month = 0; month < 12; month++) {
+       const date = new Date(2024, month, 15);
+-      for (const style of ["long", "short"] as const) {
+-        const name = new Intl.DateTimeFormat(locale, { month: style })
+-          .format(date)
++      for (const format of formats) {
++        const name = format.format(date)
+           .toLowerCase()
+           .replace(/\.$/, "");
+@@ -28,9 +30,11 @@
+   const map: Record<string, number> = {};
+   for (const locale of I18N_LOCALES) {
++    const formats = (["long", "short"] as const).map(
++      (style) => new Intl.DateTimeFormat(locale, { weekday: style }),
++    );
+     for (let dow = 0; dow < 7; dow++) {
+       const date = new Date(2024, 0, 7 + dow);
+-      for (const style of ["long", "short"] as const) {
+-        const name = new Intl.DateTimeFormat(locale, { weekday: style })
+-          .format(date)
++      for (const format of formats) {
++        const name = format.format(date)
+           .toLowerCase()
+           .replace(/\.$/, "");
+diff --git a/plugins/plugin-assistant/src/features/advanced-capabilities/evaluators/skill-items.ts b/plugins/plugin-assistant/src/features/advanced-capabilities/evaluators/skill-items.ts
+--- a/plugins/plugin-assistant/src/features/advanced-capabilities/evaluators/skill-items.ts
++++ b/plugins/plugin-assistant/src/features/advanced-capabilities/evaluators/skill-items.ts
+@@ -36,5 +36,5 @@
+   resolveStateDir,
+ } from "@elizaos/core";
+-import { stringify as stringifyYaml } from "yaml";
++import { createRequire } from "node:module";
+ import { EvaluatorPriority } from "../../../services/evaluator-priorities.ts";
+ import {
+@@ -211,4 +211,5 @@
+   body: string,
+ ): string {
++  const { stringify: stringifyYaml } = createRequire(import.meta.url)("yaml") as typeof import("yaml");
+   return `---\n${stringifyYaml(frontmatter).trimEnd()}\n---\n\n${body.trimEnd()}\n`;
+ }

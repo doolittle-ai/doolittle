@@ -20,6 +20,14 @@
   margin: 0;
 }
 
+/* Keep browser search and accessibility while skipping offscreen layout.
+   Leave the live tail and focused controls fully laid out. */
+.chat-messages
+  > .chat-transcript-entry:nth-last-child(n + 10):not(:focus-within) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 140px;
+}
+
 .chat-turn-header {
   display: flex;
   min-inline-size: 0;

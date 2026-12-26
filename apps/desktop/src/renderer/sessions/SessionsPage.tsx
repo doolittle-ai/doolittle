@@ -42,7 +42,7 @@ export function SessionsPage({
   active: boolean;
   sessions: SessionSummary[];
   refresh: () => void;
-  openChat: (sessionId: string) => void;
+  openChat: (sessionId: string, branchReply?: string) => void;
   onNewConversation: () => void;
   onSessionMessageCountObserved?: (
     sessionId: string,

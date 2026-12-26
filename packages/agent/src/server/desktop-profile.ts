@@ -8,6 +8,12 @@ import {
   getPgliteDataDir,
 } from "../runtime/bootstrap/env/pglite";
 import { getNativePluginCatalog } from "../runtime/native/plugin-catalog";
+import {
+  invalidateWake,
+  nextWake,
+  publishWake,
+  readWake,
+} from "./desktop-wake";
 import { json } from "./responses";
 import {
   hasDesktopControlCapability,
@@ -16,18 +22,19 @@ import {
 
 export interface DesktopProfile
   extends Pick<AppContext, "config" | "services"> {
-  readonly hasExistingStore: boolean;
+  readonly requiresTaskRecovery: boolean;
   profileAgentId: string;
   phase(): ApplicationSession["phase"];
   activate(): Promise<AppContext>;
+  probeIdle(): Promise<(() => boolean) | undefined>;
+  prepareClose(): Promise<(() => void) | undefined>;
 }
 
 export type DesktopProfileBootMode = "deferred" | "eager";
 
-/** Local PGlite profiles can expose passive data before activation. Existing
- * stores activate eagerly so owned scheduled work recovers; fresh stores stay
- * deferred. Connector, worker, non-loopback and external database runtimes use
- * the normal boot path. */
+/** Local PGlite profiles can expose passive data before activation. A clean
+ * receipt allows deferred recovery until the next scheduled task. Connector,
+ * worker, non-loopback and external database runtimes use normal boot. */
 export function resolveDesktopProfileBootMode(
   session: ApplicationSession,
 ): DesktopProfileBootMode | null {
@@ -55,7 +62,11 @@ export function resolveDesktopProfileBootMode(
     )
   )
     return null;
-  return reopened ? "eager" : "deferred";
+  if (!reopened) return "deferred";
+  const wake = readWake(path);
+  return wake === undefined || (wake !== null && wake <= Date.now() + 5000)
+    ? "eager"
+    : "deferred";
 }
 
 export function desktopProfile(
@@ -68,14 +79,65 @@ export function desktopProfile(
     "Waiting for an action that needs the agent.",
   );
   let activation: Promise<AppContext> | undefined;
-  return {
+  const path = getPgliteDataDir(config);
+  const due = mode === "deferred" ? readWake(path) : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function arm() {
+    if (typeof due !== "number" || session.shutdownSignal.aborted) return;
+    const wait = due - Date.now() - 5000;
+    if (wait > 0) {
+      timer = setTimeout(arm, Math.min(wait, 60000));
+      timer.unref?.();
+    } else
+      void profile.activate().catch((error) => {
+        services.logger.captureError("scheduled-wake-failed", error);
+        if (!session.shutdownSignal.aborted) timer = setTimeout(arm, 10000);
+      });
+  }
+  session.shutdownSignal.addEventListener("abort", () => clearTimeout(timer), {
+    once: true,
+  });
+  const profile: DesktopProfile = {
+    async probeIdle() {
+      if (!activation || session.phase !== "ready") return;
+      const quiet = () =>
+        session.phase === "ready" &&
+        services.startupState.getSnapshot().deferredReady &&
+        !services.runController.listReceiptStatuses(0).length &&
+        !services.terminal.hasLiveWork() &&
+        !services.acp.hasProtocolSessions() &&
+        !services.executionApprovals.list("pending").length &&
+        !services.inputRequests.list("pending").length &&
+        resolveDesktopProfileBootMode(session) !== null;
+      if (
+        !quiet() ||
+        (await nextWake((await activation).runtime, true)) !== null
+      )
+        return;
+      return quiet;
+    },
+    async prepareClose() {
+      clearTimeout(timer);
+      if (!activation || session.phase !== "ready") return;
+      try {
+        const due = await nextWake((await activation).runtime);
+        if (due !== undefined) return () => publishWake(path, due);
+      } catch (error) {
+        services.logger.captureError("wake-snapshot-failed", error);
+      }
+    },
     config,
     services,
-    hasExistingStore: mode === "eager",
+    requiresTaskRecovery: mode === "eager",
     profileAgentId: character.id ?? stringToUuid(config.agentName),
     phase: () => session.phase,
     activate() {
       if (activation) return activation;
+      try {
+        invalidateWake(path);
+      } catch (error) {
+        return Promise.reject(error);
+      }
       services.startupState.markWarming(
         "runtime",
         "Opening the agent and its database.",
@@ -84,6 +146,7 @@ export function desktopProfile(
         .ensureRuntime({ startupMode: "api", eagerDeferredHydration: false })
         .then((context) => {
           session.shutdownSignal.throwIfAborted();
+          clearTimeout(timer);
           try {
             context.gateway.startIngress();
           } catch (error) {
@@ -92,14 +155,19 @@ export function desktopProfile(
               error,
             );
           }
-          void context
-            .ensureDeferredHydration("desktop-api")
-            .catch((error) =>
-              services.logger.captureError(
-                "background-deferred-hydration-failed",
-                error,
-              ),
-            );
+          // Let the request that woke us run before background imports take
+          // the event loop. Turns still await the same shared tool loader.
+          setImmediate(() => {
+            if (session.shutdownSignal.aborted) return;
+            void context
+              .ensureDeferredHydration("desktop-api")
+              .catch((error) =>
+                services.logger.captureError(
+                  "background-deferred-hydration-failed",
+                  error,
+                ),
+              );
+          });
           return context;
         })
         .catch((error) => {
@@ -109,6 +177,8 @@ export function desktopProfile(
       return activation;
     },
   };
+  arm();
+  return profile;
 }
 
 const commandInventory = withDirectConversationWorkspace<DesktopProfile>(
@@ -198,7 +268,7 @@ export async function readDesktopProfile(
       return commandInventory(profile, request, url);
     case "/delegation/tasks":
       // Existing stores may own tasks that need recovery before we can answer.
-      if (profile.hasExistingStore) return null;
+      if (profile.requiresTaskRecovery) return null;
       return url.searchParams.get("status") === "running"
         ? json({ tasks: [] })
         : null;

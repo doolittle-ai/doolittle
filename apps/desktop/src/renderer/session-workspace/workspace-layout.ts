@@ -5,7 +5,7 @@ export const SESSION_WORKSPACE_STORAGE_KEY =
 export const LEGACY_SESSION_WORKSPACE_STORAGE_KEY =
   "doolittle.desktop.session-workspace.v1";
 export const MAX_OPEN_PANELS = 12;
-export const MAX_RETAINED_CLOSED_PANELS = 12;
+export const MAX_RETAINED_CLOSED_PANELS = 2;
 
 export type SplitAxis = "horizontal" | "vertical";
 export type WorkspaceNode =

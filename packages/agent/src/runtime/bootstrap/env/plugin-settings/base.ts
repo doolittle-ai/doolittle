@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@elizaos/core";
-import { getSkillsDir } from "@elizaos/skills/index";
+import { getSkillsDir } from "@elizaos/skills/resolver";
 import { featureMap } from "../../../../config/feature-map";
 import type { AppServices } from "../../../../services/index";
 import { describeAutonomousAlignment } from "../../../native/autonomous-stack/index";

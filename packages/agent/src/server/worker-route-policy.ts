@@ -48,6 +48,7 @@ const READABLE_PATHS = new Set([
 
 const POSTABLE_PATHS = new Set([
   "/chat/runs",
+  "/runtime/handoff",
   "/runtime/executions/stop-all",
   "/sessions/title",
   "/sessions/fork",

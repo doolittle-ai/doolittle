@@ -1,6 +1,6 @@
 {
   "name": "@doolittle/agent",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "Shared ElizaOS runtime, API, gateway and product services for Doolittle applications.",
@@ -62,6 +62,7 @@
     "./gateway/transport": "./src/gateway/transport/index.ts",
     "./logging/entrypoint-logger": "./src/logging/entrypoint-logger.ts",
     "./logging/logger": "./src/logging/logger.ts",
+    "./runtime/application/eliza-services": "./src/runtime/application/eliza-services.ts",
     "./runtime/bootstrap": "./src/runtime/bootstrap/index.ts",
     "./runtime/bootstrap/bot-profile": "./src/runtime/bootstrap/bot-profile.ts",
     "./runtime/bootstrap/env": "./src/runtime/bootstrap/env/index.ts",

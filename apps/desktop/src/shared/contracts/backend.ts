@@ -2,6 +2,8 @@ export type BackendPhase = "booting" | "ready" | "degraded" | "stopped";
 
 export interface BackendState {
   phase: BackendPhase;
+  /** A ready event that replaces a hidden booting → ready cycle. */
+  reconnected?: boolean;
   url?: string;
   /** Public runtime identity; the loopback URL remains main-process-only. */
   agentId?: string;

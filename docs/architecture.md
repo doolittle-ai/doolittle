@@ -57,10 +57,24 @@ for workspace, terminal, approvals, session origins, and turn execution. Its
 session and terminal maps survive lazy model activation. The services that
 accepted an ACP session are the services used by that session's later turns.
 
-The private desktop API can serve a fresh profile before loading ElizaOS.
-The first action requiring the engine activates that same application session.
-An existing SQL store, external database or configured ingress keeps the eager
-recovery path so scheduled tasks and connectors can resume.
+The private desktop API serves fresh and cleanly closed local profiles before loading ElizaOS.
+The first ordinary composer edit on the lead starts that same application
+session with a small status request. This request carries no draft text.
+The separate saved-profile lookup still uses the draft after its debounce.
+Focus and command prefixes alone do not request warmup.
+At shutdown the lead checks SDK tasks and delegation state. After a successful
+database close it writes a wakeup record beside the store, tied to its PGlite
+control file. The next activation removes the record before opening the store.
+Missing or stale records, due work, unknown tasks, large task inventories,
+external databases and configured connectors retain eager recovery. While
+the app is open, a timer starts ElizaOS five seconds before the earliest
+scheduled trigger. ElizaOS still owns dispatch, retries and completion.
+
+The shared engine schedules local Ollama calls across worker threads using
+one generation slot and one embedding slot per loopback server. Ollama owns
+model residency. Each runtime keeps credentials, input and embedding reuse
+private. On hosts without worker locks, dispatch goes directly to the provider.
+External ACP agents keep their own provider configuration and scheduling.
 
 ElizaOS's native ACP client handles outbound coding delegation. The desktop
 checks the conversation's workspace grant before starting or prompting a
@@ -230,3 +244,81 @@ transcript index uses FTS5 and the desktop host reads project consent directly
 from SQLite. Both need equivalent search and authorization behavior before
 retiring that store. Verify existing profiles against staged copies and keep
 the legacy database available for rollback until the new reads are verified.
+
+## Reviewed desktop handoffs
+
+Open **Conversation options → Conversation history**, select a personal
+transcript, and open **Agent branches**. Select Hermes or OpenClaw and type
+the task. **Use recent messages** fills the editor with up to six visible
+user and assistant messages. Review the newest 16,000 characters and remove
+anything private. The native confirmation names the executable and shows
+the text. The original conversation keeps its existing agent.
+
+The desktop looks for a configured Unix executable in `~/.local/bin`,
+`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` or `/bin`. It starts
+[Hermes](https://hermesagent.com/docs/user-guide/features/acp) or
+[OpenClaw](https://docs.openclaw.ai/cli/acp) over ACP only after confirmation.
+OpenClaw uses its configured gateway and a unique session key on the main agent.
+Each handoff gets a fresh ACP session and temporary working directory.
+The desktop can reuse one healthy connection for up to eight handoffs
+with a 30-second idle limit. Switching executable, bot, project or source
+conversation closes it. Failures, cancellation and permission requests also
+retire the connection. Doolittle supplies no
+MCP servers, attachments, terminal or filesystem services and declines ACP
+permission requests. **Only run trusted installations.** A temporary directory
+does not sandbox a process. Agents can use their own accounts, tools, files
+and remote services. Cancellation cannot undo work already performed.
+
+One handoff runs at a time with a two-minute timeout. The private local
+record under `runtime/agent-branches` is keyed by conversation owner,
+project, session and creation time. Up to 20 entries are kept per source.
+Use **Remove branch and memory** to delete an entry and its ElizaOS report. These records are separate from
+session exports and deletion, and external agents may retain their own copies.
+**Continue from here** prepares a new editable handoff. **Add reply to original
+draft** appends quoted text for review. Sending that draft adds it to the
+original transcript. Cross-bot knowledge sharing still requires separate
+promotion and access grants.
+
+ElizaOS coordinates approved desktop handoffs. The desktop holds a single-use
+approval for the selected bot, project, external agent and request. The runtime
+redeems it over worker-host RPC. Only the desktop can launch the reviewed
+command. A runtime failure never triggers a direct retry.
+
+After successful completion, the runtime scans the reply for credential patterns
+and prompt injection. It extracts up to three short statements (600 characters
+total). ElizaOS stores each report as semantic long-term memory keyed by a
+branch-specific UUID. A separate entity per bot and project keeps personal
+chats in their own scope. The runtime imports one old cache entry per turn
+and removes it from the cache after a successful write.
+
+On a desktop turn, ElizaOS searches the scoped long-term table by vector
+similarity. The database returns up to three matches without the vectors.
+On local PGlite the background handoff service creates a partial index on
+agent and entity for long-term memories. Shared Postgres schema is untouched.
+Word matches from the newest 12 reports and pending imports can fill empty
+slots. An empty scope skips embedding. A local Ollama provider or the
+configured Eliza Cloud embedding service receives report and query text.
+If embeddings are unavailable, the runtime keeps the report and retries
+indexing in a runtime service. The service checks one pending report at a
+time, backs off for a minute after provider failure and stops polling when
+the queue is empty. No new chat or external agent is required. Restart
+after enabling a local embedding model that was missing at startup.
+
+The desktop save label confirms storage. It does not guarantee indexing.
+Direct replies and planning receive up to three attributed, unverified
+reports. Filters are heuristic, so omit sensitive details before sending.
+Remove the branch before deleting or moving its source conversation to
+erase the report. This leaves prior chat replies and copies held by an
+external agent untouched.
+
+For an opt-in live check, set `DOOLITTLE_HANDOFF_TEST_HOME` to a dedicated
+test home with configured Hermes and OpenClaw launchers under `.local/bin`,
+start the gateways and set `DOOLITTLE_HANDOFF_MODEL` and
+`DOOLITTLE_HANDOFF_OLLAMA_PORT` for a local Ollama-compatible chat model. Set
+`DOOLITTLE_HANDOFF_EMBEDDING` to the installed embedding model (default
+`nomic-embed-text:latest`).
+Run `playwright test tests/e2e/desktop-branch.pw.ts` after building CLI and
+desktop. The test sends synthetic facts, restarts Electron, opens a new
+personal chat and asks for both answers using different vocabulary. Both
+agent launchers are removed from the test profile before reopening. Without
+the test home the same command exercises a disposable ACP fixture.

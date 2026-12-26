@@ -82,6 +82,7 @@ import { useChatAttachments } from "./chat/useChatAttachments";
 import { useChatComposerSupport } from "./chat/useChatComposerSupport";
 import { useChatMessageActions } from "./chat/useChatMessageActions";
 import { useChatRunLifecycle } from "./chat/useChatRunLifecycle";
+import { ConversationShortcuts } from "./chat/Welcome";
 import type {
   ChatContextCapsule,
   ChatContextHandoff,
@@ -349,6 +350,7 @@ export function ChatSessionPanel({
     coordinator,
     // The desktop host owns saved transcripts and drafts. Both remain
     // available between named-worker activations.
+    projectTranscript: visible && !coordinator,
     paneReady: hostBackend.phase === "ready" && !coordinator && visible,
     nativeHostReady: hostBackend.phase === "ready",
     selectedId,
@@ -385,6 +387,7 @@ export function ChatSessionPanel({
     setDraft,
     setDraftAttachments,
     setChatContextCapsule,
+    appendAgentReply,
     setDraftForSession,
     setMessages,
     retryHistory,
@@ -651,7 +654,6 @@ export function ChatSessionPanel({
     commandCatalog,
     commandSuggestions,
     memoryMatches,
-    refreshSessionUsage,
     selectCommandSuggestion,
     selectedContext,
     selectedContextLabel,
@@ -660,6 +662,9 @@ export function ChatSessionPanel({
     selectedUsageError,
     usageLoading,
   } = useChatComposerSupport({
+    usageReady:
+      !activeRequest &&
+      ((selectedSession?.messageCount ?? 0) > 0 || selectedMessages.length > 0),
     backendReady: backend.phase === "ready" && !coordinator && visible,
     commandMenuDismissed,
     composerRef,
@@ -672,18 +677,6 @@ export function ChatSessionPanel({
     setQueueAnnouncement,
     workspacePath,
   });
-  const previousActiveRequest = useRef(activeRequest);
-  useEffect(() => {
-    if (
-      previousActiveRequest.current &&
-      !activeRequest &&
-      !coordinator &&
-      visible
-    ) {
-      void refreshSessionUsage(selectedId);
-    }
-    previousActiveRequest.current = activeRequest;
-  }, [activeRequest, coordinator, refreshSessionUsage, selectedId, visible]);
   const {
     copyMessage,
     copyStates,
@@ -874,9 +867,13 @@ export function ChatSessionPanel({
 
   const selectedMessageCount =
     selectedSession?.messageCount ?? selectedMessages.length;
-  const latestAssistant = [...selectedMessages]
-    .reverse()
-    .find((message) => message.role === "assistant");
+  let latestAssistant: DisplayMessage | undefined;
+  for (let i = selectedMessages.length - 1; i >= 0; i--) {
+    if (selectedMessages[i].role === "assistant") {
+      latestAssistant = selectedMessages[i];
+      break;
+    }
+  }
   const accessibilityStatus =
     loadingHistory === selectedId
       ? "Loading conversation."
@@ -1737,6 +1734,10 @@ export function ChatSessionPanel({
     selectedMessages.length === 0 &&
     (selectedSession?.messageCount ?? 0) === 0 &&
     !activeRequest;
+  function selectStarter(prompt: string) {
+    setDraft(prompt);
+    requestAnimationFrame(() => composerRef.current?.focus());
+  }
   // History recovery stays in the active layout until its outcome is known.
   // Only presentation changes; the composer and transcript keep their identity.
   const isEmptyConversation =
@@ -1744,6 +1745,23 @@ export function ChatSessionPanel({
     !readOnlyChat &&
     loadingHistory !== selectedId &&
     !historyError;
+  // Only a real edit indicates intent. Restoring drafts, focusing and
+  // browsing History must not wake the lead or pass draft text to the host.
+  const requestedWarmup = useRef(false);
+  function warmForEdit(value: string) {
+    if (
+      requestedWarmup.current ||
+      backend.phase !== "ready" ||
+      !(currentBot?.isDefault ?? currentBotId === defaultBotId) ||
+      !value.trim() ||
+      isCommandMessage(value.trim())
+    )
+      return;
+    requestedWarmup.current = true;
+    void desktopRequest("/runtime/status?view=activation", "GET").catch(() => {
+      requestedWarmup.current = false;
+    });
+  }
   const composerDockRef = useRef<HTMLDivElement>(null);
   const inspectorPresence = useSurfacePresence(inspectorVisible);
   useLiquidLayout(
@@ -1816,60 +1834,59 @@ export function ChatSessionPanel({
         }
       >
         <div className="chat-transcript-region">
-          <ChatTranscript
-            sessionId={selectedId}
-            botId={currentBotId || undefined}
-            botName={currentBot?.name}
-            activeRequest={activeRequest}
-            backendReady={backend.phase === "ready" && !readOnlyChat}
-            copyStates={copyStates}
-            endRef={endRef}
-            forkingMessageId={forkingMessageId}
-            historyError={historyError}
-            hasEarlierMessages={hasEarlierMessages}
-            loadingEarlierHistory={
-              loadingEarlierHistory === selectedId ||
-              loadingHistory === selectedId
-            }
-            loading={loadingHistory === selectedId}
-            messages={selectedMessages}
-            presentationMessages={selectedPresentationMessages}
-            onBranch={(message, mode) => void branchMessage(message, mode)}
-            onCopy={(message) => {
-              const presentation = selectedPresentationMessages.find(
-                (value) => value.id === message.id,
-              );
-              return void copyMessage(
-                message.id,
-                presentation?.legacyContent ?? message.content,
-              );
-            }}
-            onRead={readMessage}
-            onPromote={
-              currentBotId && !readOnlyChat ? promoteMessage : undefined
-            }
-            onRetryHistory={() => retryHistory(selectedId)}
-            onRetryMessage={
-              readOnlyChat
-                ? undefined
-                : (message) => void branchMessage(message, "retry")
-            }
-            onLoadEarlier={() => loadEarlierHistory(selectedId)}
-            onViewChanges={() => {
-              setInspectorVisible(true);
-              setInspectorTab("changes");
-            }}
-            onSelectPrompt={(prompt) => {
-              setDraft(prompt);
-              requestAnimationFrame(() => composerRef.current?.focus());
-            }}
-            onStopReading={stopSpeaking}
-            progress={runConnection ? "" : progress}
-            projectName={activeProject?.name}
-            runReceipts={runReceipts}
-            speakingMessageId={speakingMessageId}
-            speechSupported={speechSupported}
-          />
+          {visible && (
+            <ChatTranscript
+              sessionId={selectedId}
+              botId={currentBotId || undefined}
+              botName={currentBot?.name}
+              activeRequest={activeRequest}
+              backendReady={backend.phase === "ready" && !readOnlyChat}
+              copyStates={copyStates}
+              endRef={endRef}
+              forkingMessageId={forkingMessageId}
+              historyError={historyError}
+              hasEarlierMessages={hasEarlierMessages}
+              loadingEarlierHistory={
+                loadingEarlierHistory === selectedId ||
+                loadingHistory === selectedId
+              }
+              loading={loadingHistory === selectedId}
+              messages={selectedMessages}
+              presentationMessages={selectedPresentationMessages}
+              onBranch={(message, mode) => void branchMessage(message, mode)}
+              onCopy={(message) => {
+                const presentation = selectedPresentationMessages.find(
+                  (value) => value.id === message.id,
+                );
+                return void copyMessage(
+                  message.id,
+                  presentation?.legacyContent ?? message.content,
+                );
+              }}
+              onRead={readMessage}
+              onPromote={
+                currentBotId && !readOnlyChat ? promoteMessage : undefined
+              }
+              onRetryHistory={() => retryHistory(selectedId)}
+              onRetryMessage={
+                readOnlyChat
+                  ? undefined
+                  : (message) => void branchMessage(message, "retry")
+              }
+              onLoadEarlier={() => loadEarlierHistory(selectedId)}
+              onViewChanges={() => {
+                setInspectorVisible(true);
+                setInspectorTab("changes");
+              }}
+              onSelectPrompt={selectStarter}
+              onStopReading={stopSpeaking}
+              progress={runConnection ? "" : progress}
+              projectName={activeProject?.name}
+              runReceipts={runReceipts}
+              speakingMessageId={speakingMessageId}
+              speechSupported={speechSupported}
+            />
+          )}
           <div className="chat-transcript-bottom">
             {unreadMessageCount > 0 ? (
               <button
@@ -2059,6 +2076,7 @@ export function ChatSessionPanel({
             )}
             canDraft={canDraft}
             draft={draft}
+            onCompose={warmForEdit}
             setDraft={setDraft}
             onSubmit={submit}
             onSendAnswers={(text) =>
@@ -2114,6 +2132,12 @@ export function ChatSessionPanel({
             runningTasks={runningTasks}
           />
         </div>
+        {isEmptyConversation && !draft && (
+          <ConversationShortcuts
+            projectName={activeProject?.name}
+            onSelect={selectStarter}
+          />
+        )}
       </ConversationFrame>
       <section
         aria-hidden={surface !== "history" ? "true" : undefined}
@@ -2137,7 +2161,8 @@ export function ChatSessionPanel({
                 onSurfaceChange?.("conversation");
                 requestAnimationFrame(() => composerRef.current?.focus());
               }}
-              openChat={(sessionId) => {
+              openChat={(sessionId, branchReply) => {
+                if (branchReply) appendAgentReply(sessionId, branchReply);
                 onSelect(sessionId);
                 onSurfaceChange?.("conversation");
                 requestAnimationFrame(() => composerRef.current?.focus());

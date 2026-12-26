@@ -16,39 +16,55 @@ import { dirname } from "node:path";
 import { writeJsonAtomicSync } from "@elizaos/core";
 
 export function ensureGatewayJournalFile(pathname: string): void {
-  const directory = dirname(pathname);
+  ensureGatewayJournalFiles([pathname]);
+}
+
+/** Publish a group of sibling journals with one directory durability barrier. */
+export function ensureGatewayJournalFiles(paths: readonly string[]): void {
+  const first = paths[0];
+  if (!first) return;
+  const directory = dirname(first);
+  if (paths.some((path) => dirname(path) !== directory))
+    throw new Error("Gateway journals must share a directory.");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   chmodSync(directory, 0o700);
   let created = false;
-  let descriptor: number;
   try {
-    descriptor = openSync(
-      pathname,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL,
-      0o600,
-    );
-    created = true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    descriptor = openJournalAppend(pathname);
-  }
-  try {
-    if (!fstatSync(descriptor).isFile())
-      throw new Error("Journal is not a regular file.");
-    fchmodSync(descriptor, 0o600);
+    for (const pathname of paths) {
+      let descriptor: number;
+      try {
+        descriptor = openSync(
+          pathname,
+          constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL,
+          0o600,
+        );
+        created = true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        // openJournalAppend validates type, refuses symlinks and restores mode.
+        closeSync(openJournalAppend(pathname));
+        continue;
+      }
+      try {
+        if (!fstatSync(descriptor).isFile())
+          throw new Error("Journal is not a regular file.");
+        fchmodSync(descriptor, 0o600);
+      } finally {
+        closeSync(descriptor);
+      }
+    }
   } finally {
-    closeSync(descriptor);
-  }
-  if (created && process.platform !== "win32") {
-    // A file fsync does not necessarily make a newly-created directory entry
-    // durable. Sync the journal directory before returning a provider receipt.
-    // Windows does not support opening directories this way; NTFS persists the
-    // newly-created file through the file handle's close path instead.
-    const directoryDescriptor = openSync(directory, "r");
-    try {
-      fsyncSync(directoryDescriptor);
-    } finally {
-      closeSync(directoryDescriptor);
+    if (created && process.platform !== "win32") {
+      // A file fsync does not necessarily make a newly-created directory entry
+      // durable. Sync the journal directory before returning a provider receipt.
+      // Windows does not support opening directories this way; NTFS persists the
+      // newly-created file through the file handle's close path instead.
+      const directoryDescriptor = openSync(directory, "r");
+      try {
+        fsyncSync(directoryDescriptor);
+      } finally {
+        closeSync(directoryDescriptor);
+      }
     }
   }
 }

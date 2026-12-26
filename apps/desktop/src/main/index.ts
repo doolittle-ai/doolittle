@@ -25,6 +25,7 @@ import {
 import { readManagedAttachment } from "./attachment-read";
 import {
   BackendManager,
+  desktopHibernateDelay,
   findPackagedRuntime,
   findRepoRoot,
   sourceRuntimeTarget,
@@ -48,6 +49,7 @@ import {
   handleWindowClose,
   shouldQuitAfterAllWindowsClosed,
   shouldStayOnDirtyClosePrompt,
+  watchWindowVisibility,
 } from "./desktop-lifecycle";
 import { DesktopPreferences } from "./desktop-preferences";
 import { createDesktopQuitHandler } from "./desktop-quit";
@@ -110,6 +112,23 @@ let uiBackend: NativeUiBackend | null = null;
 let uiInterfaces: UiInterfaceController | null = null;
 let disposeUiWorkspace: (() => void) | null = null;
 const mainBundleDirectory = import.meta.dirname;
+// A fixed tile budget can leave visible Retina regions unpainted. Let
+// Chromium size its tiles and rasterize on CPU to keep Metal allocations
+// down. GPU compositing and WebGL stay enabled.
+if (
+  process.platform === "darwin" &&
+  !app.commandLine.hasSwitch("enable-gpu-rasterization") &&
+  !app.commandLine.hasSwitch("disable-gpu-rasterization")
+)
+  app.commandLine.appendSwitch("disable-gpu-rasterization");
+// Let idle renderers reclaim detached documents and chat trees soon after
+// a burst. V8 still decides when to collect and how often to run again.
+// Respect explicit Chromium flags, including profiling configurations.
+if (process.platform === "darwin" && !app.commandLine.hasSwitch("js-flags"))
+  app.commandLine.appendSwitch(
+    "js-flags",
+    "--gc-memory-reducer-start-delay-ms=6000",
+  );
 registerUiExtensionScheme(protocol);
 
 function protectedNative<T>(operation: () => Promise<T>): Promise<T> {
@@ -465,7 +484,11 @@ function requestQuit(): void {
 
 function installTray(): void {
   tray?.destroy();
-  tray = new Tray(resolve(app.getAppPath(), "assets/icon.png"));
+  tray = new Tray(
+    process.platform === "darwin"
+      ? resolve(mainBundleDirectory, "tray.png")
+      : resolve(app.getAppPath(), "assets/icon.png"),
+  );
   tray.setToolTip("Doolittle");
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -573,6 +596,9 @@ function createWindow(): BrowserWindow {
     { displayBounds, displayWorkAreas },
   );
   const persistWindowState = () => windowState.requestPersist();
+  watchWindowVisibility(window, desktopHibernateDelay(), (hidden) => {
+    if (mainWindow === window && !quitting) backend?.setHidden(hidden);
+  });
   window.on("resize", persistWindowState);
   window.on("move", persistWindowState);
   window.on("maximize", persistWindowState);
@@ -710,6 +736,16 @@ if (ownsSingleInstance)
       fetch,
       {
         beforeSpawn,
+        retireIdleWorkers: async (stillHidden) =>
+          bots?.retireIdleWorkers(stillHidden),
+        hasPendingWorkerActivity: () =>
+          bots?.hasPendingWorkerActivity() ?? false,
+        isWindowHidden: () =>
+          Boolean(
+            mainWindow &&
+              !mainWindow.isDestroyed() &&
+              (!mainWindow.isVisible() || mainWindow.isMinimized()),
+          ),
         sharedEngine: true,
         hostRpcBotId: "default",
         ...createWorkerHostBridge({

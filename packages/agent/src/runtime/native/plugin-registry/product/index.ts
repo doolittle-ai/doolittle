@@ -36,7 +36,10 @@ import { createMemoryNudgeEvaluator } from "../../../../evaluators/memory-nudge-
 import { noToolsResponseField } from "../../../../evaluators/no-tools-response-field";
 import { noToolsRoutingEvaluator } from "../../../../evaluators/no-tools-routing-evaluator";
 import { workspaceMutationRoutingEvaluator } from "../../../../evaluators/workspace-mutation-routing-evaluator";
-import { createAgentContextProviders } from "../../../../providers/agent-context/index";
+import {
+  createAgentContextProviders,
+  handoffSourcesField,
+} from "../../../../providers/agent-context/index";
 import { createSelfAwarenessProvider } from "../../../../providers/self-awareness/index";
 import type { AppServices } from "../../../../services/index";
 import type { EnvConfig } from "../../../../types/runtime/index";
@@ -48,6 +51,7 @@ import {
   createRunProgressRuntimeService,
 } from "../../../bootstrap/runtime/index";
 import { PgliteMaintenanceService } from "../../../bootstrap/runtime/pglite-maintenance";
+import { HandoffIndex } from "../../../handoff-memory";
 import { createAwarenessRuntimeService } from "./awareness-service";
 import { createGatewayRuntimeService } from "./gateway-service";
 import { createMcpRuntimeService } from "./mcp-service";
@@ -126,7 +130,10 @@ export async function createDoolittleProductPlugin(
         workspaceMutationRoutingEvaluator,
         noToolsRoutingEvaluator,
       ],
-      responseHandlerFieldEvaluators: [noToolsResponseField],
+      responseHandlerFieldEvaluators: [
+        noToolsResponseField,
+        handoffSourcesField,
+      ],
       events: {
         ...createRunProgressEvents(services),
         ...createSdkCapabilityEvents(),
@@ -134,6 +141,7 @@ export async function createDoolittleProductPlugin(
       routes: createDoolittleRuntimeRoutes({ services, config }),
       services: [
         PgliteMaintenanceService,
+        HandoffIndex,
         createAwarenessRuntimeService(services),
         ...(workerBot
           ? []

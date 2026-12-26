@@ -1,3 +1,9 @@
+// Private lead IPC. The host fences new requests before committing an idle probe.
+export const IDLE_PROBE = "doolittle-idle-probe";
+export const IDLE_READY = "doolittle-idle-ready";
+export const IDLE_COMMIT = "doolittle-idle-commit";
+export const IDLE_BUSY = "doolittle-idle-busy";
+
 /** Production shared-engine fleet limits; custom host test overrides may differ. */
 export const SHARED_ENGINE_MAX_WORKERS = 64;
 export const SHARED_ENGINE_DEFAULT_CONCURRENT_STARTS = 2;

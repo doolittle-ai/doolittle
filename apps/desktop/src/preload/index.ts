@@ -199,6 +199,10 @@ const bridge: DoolittleDesktopBridge = {
       desktopIpcChannels.invoke.providerAuthAcknowledge,
       provider,
     ),
+  agentBranch: (request) =>
+    ipcRenderer.invoke(desktopIpcChannels.invoke.agentBranch, request),
+  onBranchText: (listener) =>
+    subscribeToDesktopEvent(desktopIpcChannels.event.branchText, listener),
   requestAgent: (request: AgentTransportRequest) =>
     ipcRenderer.invoke(desktopIpcChannels.invoke.agentRequest, request),
   cancelAgentRequest: (requestId: string, botId?: string) =>

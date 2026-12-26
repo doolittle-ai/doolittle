@@ -111,6 +111,8 @@ it("authorizes passive reads, reports cold status and shares one activation with
     } as unknown as AppContext);
     await Promise.all([one, two]);
     expect(startIngress).toHaveBeenCalledOnce();
+    expect(hydrate).not.toHaveBeenCalled();
+    await new Promise<void>((resolve) => setImmediate(resolve));
     expect(hydrate).toHaveBeenCalledOnce();
   } finally {
     await listener.close();
@@ -237,4 +239,136 @@ it("serves reopened history while waiting for the original scheduler to recover 
   } finally {
     await listener.close();
   }
+});
+
+it("defers only a clean matching store and consumes the receipt before activation", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const { publishWake, readWake } = await import(
+    "../../packages/agent/src/server/desktop-wake"
+  );
+  const { owner, config } = profileFixture();
+  const path = join(config.dataDir, "pglite");
+  mkdirSync(join(path, "global"), { recursive: true });
+  const control = join(path, "global", "pg_control");
+  writeFileSync(control, "store");
+  publishWake(path, null);
+  expect(resolveDesktopProfileBootMode(owner)).toBe("deferred");
+  writeFileSync(control, "changed");
+  expect(resolveDesktopProfileBootMode(owner)).toBe("eager");
+  publishWake(path, Date.now() - 1);
+  expect(resolveDesktopProfileBootMode(owner)).toBe("eager");
+  publishWake(path, Date.now() + 60000);
+  expect(resolveDesktopProfileBootMode(owner)).toBe("deferred");
+  const profile = desktopProfile(owner);
+  void profile.activate();
+  expect(readWake(path)).toBeUndefined();
+});
+it("recovers unknown work immediately and chooses the earliest active scheduled task", async () => {
+  const { nextWake } = await import(
+    "../../packages/agent/src/server/desktop-wake"
+  );
+  const tasks = [40000, 20000, 10000].map((time) => ({
+    name: "TRIGGER_DISPATCH",
+    metadata: {
+      trigger: {
+        triggerId: "t",
+        enabled: time !== 10000,
+        triggerType: "once",
+        nextRunAtMs: time,
+      },
+    },
+  }));
+  const runtime = { getTasks: async () => tasks } as unknown as Parameters<
+    typeof nextWake
+  >[0];
+  expect(await nextWake(runtime)).toBe(20000);
+  expect(await nextWake(runtime, true)).toBeUndefined();
+  tasks[0].name = "UNKNOWN";
+  expect(await nextWake(runtime)).toBeUndefined();
+});
+
+it("retries a failed foreground activation that overlapped a scheduled wake", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const { publishWake } = await import(
+    "../../packages/agent/src/server/desktop-wake"
+  );
+  const { owner, config, session, gate } = profileFixture();
+  const path = join(config.dataDir, "pglite");
+  mkdirSync(join(path, "global"), { recursive: true });
+  writeFileSync(join(path, "global", "pg_control"), "store");
+  vi.useFakeTimers();
+  try {
+    publishWake(path, Date.now() + 6000);
+    const profile = desktopProfile(owner);
+    const foreground = profile.activate();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(session.ensureRuntime).toHaveBeenCalledOnce();
+    gate.reject(new Error("transient"));
+    await expect(foreground).rejects.toThrow("transient");
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(session.ensureRuntime).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("invalidates an idle observation even when intervening requests complete", async () => {
+  const { owner } = profileFixture();
+  const listener = await createApiServer(desktopProfile(owner));
+  try {
+    const check = listener.captureIdle();
+    expect(check?.()).toBe(true);
+    const response = await fetch(`${listener.address.url}/health`, {
+      headers: { authorization: "Bearer fixture-token" },
+    });
+    await response.text();
+    expect(response.status).toBe(200);
+    expect(check?.()).toBe(false);
+    expect(listener.captureIdle()?.()).toBe(true);
+  } finally {
+    await listener.close();
+  }
+});
+
+it("refuses idle retirement on live work, approvals, connectors or unknown tasks and rechecks before commit", async () => {
+  const { owner, session, services, gate } = profileFixture();
+  const profile = desktopProfile(owner);
+  expect(await profile.probeIdle()).toBeUndefined();
+  const activation = profile.activate();
+  const tasks: { name: string }[] = [];
+  const flags = new Set<string>();
+  Object.assign(services, {
+    executionApprovals: { list: () => (flags.has("approval") ? [{}] : []) },
+    inputRequests: { list: () => (flags.has("input") ? [{}] : []) },
+  });
+  Object.assign(services.terminal, {
+    hasLiveWork: () => flags.has("terminal"),
+  });
+  Object.assign(services.runController, {
+    listReceiptStatuses: () => (flags.has("run") ? [{}] : []),
+  });
+  Object.assign(services.acp, { hasProtocolSessions: () => flags.has("acp") });
+  gate.resolve({
+    runtime: { getTasks: async () => tasks },
+    gateway: { startIngress() {} },
+    ensureDeferredHydration: async () => {},
+  } as unknown as AppContext);
+  await activation;
+  session.phase = "ready";
+  expect(await profile.probeIdle()).toBeUndefined();
+  for (const phase of Object.values(services.startupState.getSnapshot().phases))
+    services.startupState.markReady(phase.id);
+  const check = await profile.probeIdle();
+  expect(check?.()).toBe(true);
+  for (const flag of ["terminal", "approval", "input", "run", "acp"]) {
+    flags.add(flag);
+    expect(check?.()).toBe(false);
+    expect(await profile.probeIdle()).toBeUndefined();
+    flags.clear();
+  }
+  services.gatewayConfig.platforms.discord.enabled = true;
+  expect(check?.()).toBe(false);
+  services.gatewayConfig.platforms.discord.enabled = false;
+  tasks.push({ name: "UNKNOWN" });
+  expect(await profile.probeIdle()).toBeUndefined();
 });

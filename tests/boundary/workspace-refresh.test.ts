@@ -264,6 +264,8 @@ it("uses a new catalog generation after a runtime restart", async () => {
   expect(value.backendGeneration).toBe(originalGeneration + 1);
   await act(async () => listener({ ...ready, message: "Still ready" }));
   expect(value.backendGeneration).toBe(originalGeneration + 1);
+  await act(async () => listener({ ...ready, reconnected: true }));
+  expect(value.backendGeneration).toBe(originalGeneration + 2);
 });
 
 it("keeps an unsent chat out of history while unrelated history loads", async () => {

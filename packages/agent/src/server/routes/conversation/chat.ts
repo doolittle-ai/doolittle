@@ -638,6 +638,57 @@ function resolveAfterCursor(request: Request, url?: URL): number {
   return Number.isSafeInteger(cursor) && cursor >= 0 ? cursor : 0;
 }
 
+function nativeTextPart(
+  data: unknown,
+): data is { id: string; delta: string; part_id?: string } {
+  return (
+    !!data &&
+    typeof data === "object" &&
+    "id" in data &&
+    typeof data.id === "string" &&
+    data.id.length <= 128 &&
+    "delta" in data &&
+    typeof data.delta === "string" &&
+    data.delta.length > 0
+  );
+}
+
+// Only combine text already available to the native UI. A control event,
+// missing cursor or different message part always ends the range.
+function nativeTextRange(events: TaskRunEvent[], start: number) {
+  const event = events[start];
+  const data = event.data;
+  if (!nativeTextPart(data)) return;
+  let delta = data.delta;
+  let end = start;
+  while (end + 1 < events.length) {
+    const next = events[end + 1];
+    const part = next.data;
+    if (
+      next.type !== event.type ||
+      next.terminal ||
+      next.id !== events[end].id + 1 ||
+      !nativeTextPart(part) ||
+      part.id !== data.id ||
+      part.part_id !== data.part_id ||
+      delta.length + part.delta.length > 16_384
+    )
+      break;
+    delta += part.delta;
+    end++;
+  }
+  if (end > start)
+    return {
+      end,
+      frame: {
+        id: data.id,
+        delta,
+        first_event_id: event.id,
+        event_id: events[end].id,
+      },
+    };
+}
+
 export function handleChatRunEventsRoute(
   context: AppContext,
   request: Request,
@@ -647,6 +698,7 @@ export function handleChatRunEventsRoute(
   const runs = context.services.runController;
   if (!runs.hasTaskJournal(runId)) return json({ error: "run not found" }, 404);
   const after = resolveAfterCursor(request, url);
+  const compact = request.headers.get("x-doolittle-text-ranges") === "1";
   let detached = false;
   let wake: (() => void) | undefined;
   return streamSse(
@@ -685,6 +737,13 @@ export function handleChatRunEventsRoute(
               event.type === "response.output_text.delta" &&
               !event.terminal
             ) {
+              const range = compact && nativeTextRange(events, index);
+              if (range) {
+                index = range.end;
+                cursor = range.frame.event_id;
+                await emit("response.output_text.range", range.frame);
+                continue;
+              }
               const frames = [frame];
               while (frames.length < 64 && index + 1 < events.length) {
                 const next = events[index + 1];

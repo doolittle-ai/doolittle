@@ -170,6 +170,16 @@ function main() {
     ...rendererBundleBudgetFailures(entries),
     ...rendererStylesheetBudgetFailures(stylesheets),
   ];
+  if (
+    process.env.DOOLITTLE_DESKTOP_EDITOR === "plain" &&
+    (entries.some((entry) =>
+      /^(?:ts\.worker|editor\.api|CodeEditor)-/.test(entry.name),
+    ) ||
+      entries.reduce((n, e) => n + e.bytes, 0) > 5_000_000)
+  )
+    failures.push(
+      "Plain editor must omit Monaco and stay under 5 MB of JavaScript.",
+    );
   if (failures.length > 0) {
     throw new Error(
       `Renderer bundle budget failed:\n- ${failures.join("\n- ")}`,

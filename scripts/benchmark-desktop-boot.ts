@@ -1,5 +1,4 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -7,11 +6,13 @@ import {
   type DesktopStartupTimings,
   launchDesktop,
 } from "../tests/support/desktop-core";
+import { sampleTree } from "../tests/support/desktop-resources";
 
 const { values, positionals } = parseArgs({
   options: {
     runs: { type: "string", default: "5" },
     history: { type: "boolean" },
+    "force-recovery": { type: "boolean" },
     resources: { type: "boolean" },
     footprint: { type: "boolean" },
     idle: { type: "boolean" },
@@ -33,6 +34,8 @@ if (profile !== "fresh" && profile !== "reopened" && profile !== "both") {
   throw new Error("--profile must be fresh, reopened, or both.");
 }
 
+if (values["force-recovery"] && !values.history)
+  throw new Error("--force-recovery requires --history");
 if (values.history && profile === "fresh") {
   throw new Error("--history needs a reopened profile.");
 }
@@ -48,62 +51,6 @@ if (
   (process.platform !== "darwin" || !(values.resources || values.idle))
 )
   throw new Error("--footprint needs --resources or --idle on macOS.");
-
-function physicalMiB(pid: number): number {
-  const summary = execFileSync("vmmap", ["-summary", String(pid)], {
-    encoding: "utf8",
-    maxBuffer: 8 * 1024 * 1024,
-  });
-  const match = /^Physical footprint:\s+([0-9.]+)([KMG])/m.exec(summary);
-  if (!match) throw new Error("Missing physical memory measurement.");
-  return (
-    Number(match[1]) *
-    (match[2] === "G" ? 1024 : match[2] === "K" ? 1 / 1024 : 1)
-  );
-}
-
-// Use process IDs only. Chromium can share pages, so summed RSS is an
-// upper estimate. CPU time excludes children that have already exited.
-function sampleTree(root: number | undefined) {
-  if (!root) throw new Error("Missing Electron process ID");
-  const rows = execFileSync("ps", ["-axo", "pid=,ppid=,rss=,time="], {
-    encoding: "utf8",
-  })
-    .trim()
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/));
-  const family = new Set([root]);
-  let count = 0;
-  while (count !== family.size) {
-    count = family.size;
-    for (const [pid, parent] of rows)
-      if (family.has(Number(parent))) family.add(Number(pid));
-  }
-  let rssKiB = 0;
-  let cpuSeconds = 0;
-  for (const [pid, , rss, time] of rows) {
-    if (!family.has(Number(pid))) continue;
-    rssKiB += Number(rss);
-    cpuSeconds += time
-      .split(":")
-      .reduce((seconds, part) => 60 * seconds + Number(part), 0);
-  }
-  if (!rssKiB || !Number.isFinite(cpuSeconds))
-    throw new Error("Incomplete process tree sample");
-  return {
-    rssKiB,
-    cpuSeconds,
-    processes: family.size,
-    ...(values.footprint
-      ? {
-          physicalMiB: [...family].reduce(
-            (sum, pid) => sum + physicalMiB(pid),
-            0,
-          ),
-        }
-      : {}),
-  };
-}
 
 const targets = (positionals.length ? positionals : [undefined]).map(
   (input) => {
@@ -194,7 +141,7 @@ for (let round = 0; round < runs; round++) {
             });
             await delay(1000);
             const dwellMs = Date.now() - profileRead.at;
-            const metrics = sampleTree(app.process().pid);
+            const metrics = sampleTree(app.process().pid, values.footprint);
             console.log(
               JSON.stringify({
                 target: target.label,
@@ -224,6 +171,12 @@ for (let round = 0; round < runs; round++) {
             "../tests/support/benchmark-history"
           );
           seedRunHistory(join(desktop.profile, "runtime"), 128, 1400, true);
+          // Only the benchmark-owned disposable profile. Fail if shutdown
+          // never published a receipt so a false comparison cannot pass.
+          if (values["force-recovery"])
+            unlinkSync(
+              join(desktop.profile, "runtime", "pglite.desktop-wake.json"),
+            );
         }
         await desktop.restart();
         record(target, "reopened", round + 1, desktop.startup);
@@ -234,7 +187,7 @@ for (let round = 0; round < runs; round++) {
           JSON.stringify({
             target: target.label,
             run: round + 1,
-            ...sampleTree(desktop.app.process().pid),
+            ...sampleTree(desktop.app.process().pid, values.footprint),
           }),
         );
       }

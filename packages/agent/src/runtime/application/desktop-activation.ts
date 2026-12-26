@@ -1,5 +1,4 @@
 import { lstatSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { Worker } from "node:worker_threads";
 import {
   assertPgliteRepairIdle,
@@ -7,19 +6,28 @@ import {
 } from "../bootstrap/env/pglite";
 import type { RuntimeOwnershipObserver } from "../bootstrap/runtime/initialization";
 import { appendBootstrapTrace } from "../bootstrap/trace";
+import { tuneDesktopPglite } from "./desktop-pglite-memory";
+import { registerDesktopActivationHooks } from "./eliza-services";
 import type { ApplicationServiceGraph } from "./service-graph";
 
-async function prepareDatabase(graph: ApplicationServiceGraph) {
+function prepareDatabase(graph: ApplicationServiceGraph) {
   if (process.env.DOOLITTLE_KNOWLEDGE_BROKER === "1") return;
   const path = getPgliteDataDir(graph.config);
   assertPgliteRepairIdle(path);
   if (
     process.env.DATABASE_URL?.trim() ||
     process.env.POSTGRES_URL?.trim() ||
-    process.env.ELIZA_PGLITE_DISABLE_EXTENSIONS === "1" ||
-    lstatSync(path, { throwIfNoEntry: false })
+    process.env.ELIZA_PGLITE_DISABLE_EXTENSIONS === "1"
   )
     return;
+  if (lstatSync(path, { throwIfNoEntry: false })) {
+    tuneDesktopPglite(graph.config.dataDir, path);
+    return { reopening: true, ready: Promise.resolve() };
+  }
+  return { reopening: false, ready: seedDatabase(graph, path) };
+}
+
+async function seedDatabase(graph: ApplicationServiceGraph, path: string) {
   appendBootstrapTrace("phase:pglite-seed:start");
   // Tar extraction and SDK parsing both take a CPU core. Join on worker exit
   // so a failed extraction can never race the SDK opening its own database.
@@ -44,42 +52,24 @@ async function prepareDatabase(graph: ApplicationServiceGraph) {
     });
     worker.once("exit", (code) => resolve(code === 0 && installed));
   }).catch(() => false);
+  if (published) tuneDesktopPglite(graph.config.dataDir, path);
   appendBootstrapTrace(
     published ? "phase:pglite-seed:published" : "phase:pglite-seed:skipped",
   );
 }
 
-// Drizzle imports the same ESM files from hundreds of relative paths.
-// Reuse only canonical file URLs that Node has already resolved unchanged.
-// Bare specifiers, custom import attributes and all other packages go
-// through normal resolution. Drop the cache before any user plugin runs.
-async function importDesktopContext() {
-  const seen = new Set<string>();
-  const hooks = registerHooks({
-    resolve(specifier, context, next) {
-      const parent = context.parentURL;
-      if (
-        !parent?.includes("/node_modules/drizzle-orm/") ||
-        !parent.startsWith("file:") ||
-        !/^\.{1,2}\/[A-Za-z0-9_./-]+\.js$/u.test(specifier) ||
-        Object.keys(context.importAttributes ?? {}).length ||
-        !context.conditions.includes("import")
-      )
-        return next(specifier, context);
-      const url = new URL(specifier, parent).href;
-      if (seen.has(url)) return { url, format: "module", shortCircuit: true };
-      const resolved = next(specifier, context);
-      if (
-        resolved.url === url &&
-        resolved.format === "module" &&
-        url.includes("/node_modules/drizzle-orm/")
-      )
-        seen.add(url);
-      return resolved;
-    },
-  });
+async function importDesktopContext(lead: boolean, reopening: boolean) {
+  const hooks = registerDesktopActivationHooks(reopening);
   try {
-    return await import("../bootstrap/app-context");
+    // The managed lead always needs the assistant and orchestrator. Let
+    // Node link both graphs together instead of waiting for settings and
+    // account setup before starting the orchestrator's dependency walk.
+    // Assembly still owns registration, order and execution admission.
+    const [context] = await Promise.all([
+      import("../bootstrap/app-context"),
+      lead ? import("../native/plugin-registry/hot-execution") : undefined,
+    ]);
+    return context;
   } finally {
     hooks.deregister();
   }
@@ -93,10 +83,14 @@ export async function activateDesktopContext(
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();
-  const databaseReady = prepareDatabase(graph);
+  const preparation = prepareDatabase(graph);
+  const databaseReady = preparation?.ready ?? Promise.resolve();
   const [database, activation] = await Promise.allSettled([
     databaseReady,
-    importDesktopContext().then(({ buildAppContext }) => {
+    importDesktopContext(
+      !graph.workerBot && process.env.DOOLITTLE_KNOWLEDGE_BROKER !== "1",
+      preparation?.reopening === true,
+    ).then(({ buildAppContext }) => {
       signal.throwIfAborted();
       return buildAppContext(graph, ownership, { databaseReady, signal });
     }),

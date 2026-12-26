@@ -89,6 +89,6 @@ export async function loadFoundationPlugins(worker = false): Promise<Plugin[]> {
     },
     ...(worker
       ? []
-      : [(await import("@elizaos/plugin-browser")).browserPlugin]),
+      : [(await import("@elizaos/plugin-browser/plugin")).browserPlugin]),
   ];
 }

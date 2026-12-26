@@ -1,8 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { serializeSkillFile } from "@elizaos/skills/index";
-
 import type { DelegationTaskRecord } from "../../types/index";
+import { skillTools } from "../skills/sdk";
 
 import type { GeneratedSkillRecord } from "./storage";
 
@@ -73,7 +72,7 @@ export function synthesizeGeneratedSkillFromTask(
     "## Usage",
     "Apply this skill when a similar delegated workflow needs to be repeated.",
   ].join("\n");
-  const content = serializeSkillFile(
+  const content = skillTools().serializeSkillFile(
     {
       name: slug,
       description,

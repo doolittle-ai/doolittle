@@ -376,3 +376,24 @@ describe("terminal application lifecycle", () => {
     }
   });
 });
+
+it("uses one graceful shutdown when hibernation and host disconnect race", async () => {
+  const signalHost = new EventEmitter();
+  const close = vi.fn(async () => undefined);
+  const onExit = vi.fn();
+  const lifecycle = installRuntimeProcessLifecycle({
+    label: "Lead",
+    signalHost,
+    close,
+    onExit,
+    watchHostDisconnect: true,
+  });
+  const done = lifecycle.hibernate();
+  signalHost.emit("disconnect");
+  expect(lifecycle.hibernate()).toBe(done);
+  await done;
+  expect(close).toHaveBeenCalledExactlyOnceWith(
+    "Lead received idle hibernation",
+  );
+  expect(onExit).toHaveBeenCalledExactlyOnceWith(0);
+});

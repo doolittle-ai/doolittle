@@ -54,7 +54,9 @@ export function installRuntimeProcessLifecycle({
     signalHost.removeListener("uncaughtExceptionMonitor", handleFatal);
   };
 
-  const shutdown = (signal: RuntimeShutdownReason): Promise<void> => {
+  const shutdown = (
+    signal: RuntimeShutdownReason | "idle hibernation",
+  ): Promise<void> => {
     if (!shutdownPromise) {
       dispose();
       const exitCode =
@@ -111,6 +113,7 @@ export function installRuntimeProcessLifecycle({
 
   return {
     dispose,
+    hibernate: () => shutdown("idle hibernation"),
     get closing() {
       return shutdownPromise;
     },

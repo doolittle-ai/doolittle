@@ -248,6 +248,11 @@ it("offers automation creation from the empty rail and starter detail", () => {
       ".workbench-empty__actions button",
     );
     expect(railAction?.textContent).toContain("New automation");
+    expect(
+      [...host.querySelectorAll("button")].filter(
+        (button) => button.textContent?.trim() === "New automation",
+      ),
+    ).toHaveLength(1);
     act(() => railAction?.click());
     expect(onToggleBuilder).toHaveBeenCalledOnce();
 

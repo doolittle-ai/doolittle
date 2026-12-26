@@ -3,6 +3,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Plus,
   RefreshCw,
@@ -39,6 +40,7 @@ import {
 
 interface SecretsResponse {
   keys?: unknown[];
+  exaFromEnvironment?: boolean;
 }
 
 interface SecretValueResponse {
@@ -56,14 +58,21 @@ export function KeysPage({ active }: { active: boolean }) {
   const [draftValue, setDraftValue] = useState("");
   const [revealedValue, setRevealedValue] = useState("");
   const [valueVisible, setValueVisible] = useState(false);
-  const [busy, setBusy] = useState<"load" | "save" | "">("");
+  const [busy, setBusy] = useState<"load" | "save" | "test" | "remove" | "">(
+    "",
+  );
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const exa = draftKey.trim() === "EXA_API_KEY";
+  const exaEnv = !!secrets.data?.exaFromEnvironment;
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null);
   const [failedSaves, setFailedSaves] = useState<Set<string>>(() => new Set());
   const operationInFlight = useRef(false);
   const revealRevision = useRef(0);
+  const valueRef = useRef<HTMLInputElement>(null);
   const keyNameRef = useRef<HTMLInputElement>(null);
   const clearSensitiveValue = useCallback(() => {
     revealRevision.current += 1;
+    setConfirmRemoval(false);
     setDraftValue("");
     setRevealedValue("");
     setValueVisible(false);
@@ -146,17 +155,63 @@ export function KeysPage({ active }: { active: boolean }) {
     }
   };
 
+  const manageExa = async (action: "test" | "remove") => {
+    if (!active || !exa || operationInFlight.current || draftValue) return;
+    if (action === "remove" && !confirmRemoval) {
+      setConfirmRemoval(true);
+      return;
+    }
+    operationInFlight.current = true;
+    setBusy(action);
+    setFeedback(null);
+    setConfirmRemoval(false);
+    try {
+      const response = await desktopRequest<{
+        ok?: boolean;
+        message?: string;
+        removed?: boolean;
+      }>(`/secrets/exa/${action}`, "POST", { key: "EXA_API_KEY" });
+      if (response.removed) {
+        setSelectedKey(null);
+        clearSensitiveValue();
+        secrets.reload();
+        setFeedback({
+          message: exaEnv
+            ? "Saved key removed. The environment key is still active."
+            : "Exa disconnected. Web search will use the default provider.",
+          tone: "good",
+        });
+      } else {
+        setFeedback({
+          message: response.message ?? "Exa did not return a test result.",
+          tone: response.ok ? "good" : "bad",
+        });
+      }
+    } catch (error) {
+      setFeedback({ message: errorMessage(error), tone: "bad" });
+    } finally {
+      operationInFlight.current = false;
+      setBusy("");
+    }
+  };
+
   const saveValue = async (event: FormEvent) => {
     event.preventDefault();
     const key = draftKey.trim();
-    if (!active || !key || operationInFlight.current) return;
+    if (
+      !active ||
+      !key ||
+      operationInFlight.current ||
+      (exa && !draftValue.trim())
+    )
+      return;
     operationInFlight.current = true;
     setBusy("save");
     setFeedback(null);
     try {
       await desktopRequest("/secrets/set", "POST", {
         key,
-        value: draftValue,
+        value: exa ? draftValue.trim() : draftValue,
       });
       setFailedSaves((current) => {
         const next = new Set(current);
@@ -165,7 +220,14 @@ export function KeysPage({ active }: { active: boolean }) {
       });
       setSelectedKey(key);
       clearSensitiveValue();
-      setFeedback({ message: `Stored ${key}.`, tone: "good" });
+      setFeedback({
+        message: exa
+          ? exaEnv
+            ? "Saved. The environment key still takes priority."
+            : "Exa key saved. Test a search or try /web in the lead chat."
+          : `Stored ${key}.`,
+        tone: "good",
+      });
       secrets.reload();
     } catch (error) {
       setFailedSaves((current) => new Set(current).add(key));
@@ -179,15 +241,34 @@ export function KeysPage({ active }: { active: boolean }) {
   return (
     <WorkbenchSection
       actions={
-        <WorkbenchAction
-          aria-label="Refresh secret inventory"
-          className="keys-refresh-action"
-          disabled={!active}
-          icon={RefreshCw}
-          onClick={secrets.reload}
-        >
-          <span className="keys-refresh-action__label">Refresh</span>
-        </WorkbenchAction>
+        <>
+          <WorkbenchAction
+            icon={Globe}
+            disabled={!active || !!busy || !!draftValue}
+            onClick={() => {
+              clearSensitiveValue();
+              setFeedback(null);
+              setDraftKey("EXA_API_KEY");
+              setSelectedKey(
+                keys.includes("EXA_API_KEY") ? "EXA_API_KEY" : null,
+              );
+              valueRef.current?.focus();
+            }}
+          >
+            {keys.includes("EXA_API_KEY") || exaEnv
+              ? "Exa search"
+              : "Set up Exa"}
+          </WorkbenchAction>
+          <WorkbenchAction
+            aria-label="Refresh secret inventory"
+            className="keys-refresh-action"
+            disabled={!active}
+            icon={RefreshCw}
+            onClick={secrets.reload}
+          >
+            <span className="keys-refresh-action__label">Refresh</span>
+          </WorkbenchAction>
+        </>
       }
       className="settings-workbench-section settings-keys-section provider-settings provider-settings--keys provider-settings--unframed"
       description="Manage credentials for this computer. The inventory loads key names only."
@@ -267,13 +348,22 @@ export function KeysPage({ active }: { active: boolean }) {
           ) : null}
           <WorkbenchSection
             description={
-              inventoryEmpty
-                ? "Save the first credential in this local store."
-                : "Values stay concealed until you choose to reveal them. Revealing copies the value into the desktop renderer, so reveal only to inspect or replace it."
+              exa ? (
+                <>
+                  {exaEnv
+                    ? "The launch environment supplies the active key and overrides the secret store."
+                    : "The lead agent sends public search terms and filters to Exa. Searches can use paid credits."}{" "}
+                  Test search sends one query for Exa’s API documentation.
+                </>
+              ) : inventoryEmpty ? (
+                "Save the first credential in this local store."
+              ) : (
+                "Values stay concealed until you choose to reveal them. Revealing copies the value into the desktop renderer, so reveal only to inspect or replace it."
+              )
             }
             headingLevel={3}
             icon={ShieldCheck}
-            title={selectedKey ?? "Add a key"}
+            title={exa ? "Exa web search" : (selectedKey ?? "Add a key")}
           >
             <form
               aria-busy={Boolean(busy)}
@@ -295,6 +385,8 @@ export function KeysPage({ active }: { active: boolean }) {
                       if (revealedValue && nextKey.trim() !== draftKey.trim())
                         clearSensitiveValue();
                       setDraftKey(nextKey);
+                      setConfirmRemoval(false);
+                      setFeedback(null);
                     }}
                   />
                 </label>
@@ -304,10 +396,15 @@ export function KeysPage({ active }: { active: boolean }) {
                     autoComplete="off"
                     disabled={Boolean(busy)}
                     id="secret-key-value"
+                    ref={valueRef}
                     placeholder="Paste the local secret value"
                     type={valueVisible ? "text" : "password"}
                     value={draftValue}
-                    onChange={(event) => setDraftValue(event.target.value)}
+                    onChange={(event) => {
+                      setDraftValue(event.target.value);
+                      setConfirmRemoval(false);
+                      setFeedback(null);
+                    }}
                   />
                 </label>
               </div>
@@ -315,6 +412,32 @@ export function KeysPage({ active }: { active: boolean }) {
                 <Notice id="secret-editor-feedback" tone={feedback.tone}>
                   {feedback.message}
                 </Notice>
+              ) : null}
+              {exa && (keys.includes("EXA_API_KEY") || exaEnv) ? (
+                <div className="provider-form-actions">
+                  {keys.includes("EXA_API_KEY") ? (
+                    <WorkbenchAction
+                      disabled={!!busy || !!draftValue}
+                      emphasis={confirmRemoval ? "danger" : "quiet"}
+                      onClick={() => void manageExa("remove")}
+                    >
+                      {confirmRemoval ? "Confirm removal" : "Remove saved key"}
+                    </WorkbenchAction>
+                  ) : null}
+                  {confirmRemoval ? (
+                    <WorkbenchAction onClick={() => setConfirmRemoval(false)}>
+                      Cancel
+                    </WorkbenchAction>
+                  ) : (
+                    <WorkbenchAction
+                      disabled={!!busy || !!draftValue}
+                      icon={Globe}
+                      onClick={() => void manageExa("test")}
+                    >
+                      {busy === "test" ? "Searching…" : "Test search"}
+                    </WorkbenchAction>
+                  )}
+                </div>
               ) : null}
               <div className="provider-form-actions">
                 <WorkbenchAction
@@ -325,7 +448,11 @@ export function KeysPage({ active }: { active: boolean }) {
                   {busy === "load" ? "Loading…" : "Reveal value"}
                 </WorkbenchAction>
                 <WorkbenchAction
-                  disabled={Boolean(busy) || !draftKey.trim()}
+                  disabled={
+                    Boolean(busy) ||
+                    !draftKey.trim() ||
+                    (exa && !draftValue.trim())
+                  }
                   emphasis="primary"
                   icon={Save}
                   type="submit"

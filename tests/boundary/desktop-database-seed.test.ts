@@ -15,6 +15,7 @@ import { PGlite } from "@electric-sql/pglite";
 import type { UUID } from "@elizaos/core";
 import { createDatabaseAdapter, plugin } from "@elizaos/plugin-sql";
 import { expect, it } from "vitest";
+import { tuneDesktopPglite } from "../../packages/agent/src/runtime/application/desktop-pglite-memory";
 import {
   archiveClosedPgliteDataDirectory,
   DESKTOP_PGLITE_SEED_FILE,
@@ -50,6 +51,16 @@ it("recovers an abandoned seed and retains a saved agent on reopen", async () =>
     const archive = await readFile(archivePath);
     expect(await seedPgliteDataDirectory(database, archive)).toBe(true);
 
+    expect(tuneDesktopPglite(directory, source)).toBe(false);
+    const config = join(database, "postgresql.conf");
+    const original = await readFile(config, "utf8");
+    const custom = original + "\nshared_buffers = 64MB\n";
+    await writeFile(config, custom);
+    expect(tuneDesktopPglite(directory, database)).toBe(false);
+    expect(await readFile(config, "utf8")).toBe(custom);
+    await writeFile(config, original);
+    expect(tuneDesktopPglite(directory, database)).toBe(true);
+    expect(tuneDesktopPglite(directory, database)).toBe(false);
     const adapter = createDatabaseAdapter({ dataDir: database }, agentId);
     try {
       await adapter.initialize();
@@ -67,6 +78,9 @@ it("recovers an abandoned seed and retains a saved agent on reopen", async () =>
     // second migration or creation of a parallel empty database.
     const reader = new PGlite(database);
     try {
+      expect((await reader.query("SHOW shared_buffers")).rows).toEqual([
+        { shared_buffers: "16MB" },
+      ]);
       const result = await reader.query(
         "SELECT name FROM agents WHERE id = $1",
         [agentId],

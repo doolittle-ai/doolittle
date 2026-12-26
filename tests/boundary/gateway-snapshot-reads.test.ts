@@ -1,4 +1,12 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -9,6 +17,7 @@ import {
 import type { GatewayOutboxRecord } from "../../packages/agent/src/gateway/read/history-view";
 import { bootstrapGatewayRunnerReadPlane } from "../../packages/agent/src/gateway/runner/bootstrap";
 import { resolveNativeMessagingPlugin } from "../../packages/agent/src/gateway/runner/native-resolution";
+import { initializeGatewayRunnerPersistence } from "../../packages/agent/src/gateway/runner/persistence";
 import { GatewayRunnerRuntimeState } from "../../packages/agent/src/gateway/runner/service-runtime/state";
 import { getNativeTransportControlPlane } from "../../packages/agent/src/runtime/native/service-bridge/transport-control";
 import type { GatewayConfig } from "../../packages/agent/src/types/gateway";
@@ -172,3 +181,43 @@ it("samples each adapter once, preserves platform windows and only persists expl
     rmSync(gatewayDataDir, { recursive: true, force: true });
   }
 });
+
+it.skipIf(process.platform === "win32")(
+  "keeps batched journals private, preserves records on reopen and refuses links",
+  () => {
+    const gatewayDataDir = mkdtempSync(join(tmpdir(), "doolittle-journals-"));
+    const open = () =>
+      initializeGatewayRunnerPersistence({
+        config: { gatewayDataDir },
+        services: {
+          delivery: { recent: () => [] },
+          gatewaySessions: { list: () => [] },
+        },
+      });
+    try {
+      const state = open();
+      expect(statSync(state.journalDir).mode & 0o777).toBe(0o700);
+      for (const path of [
+        state.inboxPath,
+        state.outboxPath,
+        state.attachmentsPath,
+        state.supervisionPath,
+      ]) {
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+      }
+      const record = sent("slack", 1);
+      writeFileSync(state.outboxPath, JSON.stringify(record));
+      rmSync(state.inboxPath);
+      expect(open().outboxLog).toEqual([record]);
+      expect(existsSync(state.inboxPath)).toBe(true);
+      rmSync(state.supervisionPath);
+      symlinkSync(state.outboxPath, state.supervisionPath);
+      expect(open).toThrow();
+      expect(readFileSync(state.outboxPath, "utf8")).toBe(
+        JSON.stringify(record),
+      );
+    } finally {
+      rmSync(gatewayDataDir, { recursive: true, force: true });
+    }
+  },
+);

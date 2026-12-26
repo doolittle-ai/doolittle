@@ -122,23 +122,25 @@ export class EngineBotBackend extends RuntimeEndpoint {
     }
   }
 
-  override async stop(): Promise<void> {
+  override async stop(reason?: "idle"): Promise<void> {
     if (this.botStopping) return this.botStopping;
     this.generation++;
-    this.botStopping = this.stopNamed().finally(() => {
+    this.botStopping = this.stopNamed(reason).finally(() => {
       this.botStopping = null;
     });
     return this.botStopping;
   }
 
-  private async stopNamed(): Promise<void> {
+  private async stopNamed(reason?: "idle"): Promise<void> {
     const startup = this.botStartup;
     const engine = this.owner;
     if (engine) {
-      try {
-        await this.stopAllOwnedExecutions();
-      } catch {
-        // Engine stop still drains the addressed worker.
+      if (reason !== "idle") {
+        try {
+          await this.stopAllOwnedExecutions();
+        } catch {
+          // Engine stop still drains the addressed worker.
+        }
       }
       try {
         await engine.stopBot(this.botId);

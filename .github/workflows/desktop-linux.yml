@@ -48,6 +48,9 @@ jobs:
           nub run check
           nub run check:acceptance
 
+      - name: Build pinned ElizaOS runtime bundles
+        run: nub run sdk:split
+
       - name: Verify desktop
         run: nub run desktop:test
 

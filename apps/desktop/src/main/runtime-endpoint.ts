@@ -13,7 +13,7 @@ export abstract class RuntimeEndpoint {
   ) {}
 
   abstract start(): Promise<BackendState>;
-  abstract stop(): Promise<void>;
+  abstract stop(reason?: "idle"): Promise<void>;
   abstract hasLiveRuntime(): boolean;
   abstract getWorkspaceDirectory(): string;
 
@@ -43,6 +43,36 @@ export abstract class RuntimeEndpoint {
     if (!state.url)
       throw new Error("Runtime execution stop could not be confirmed.");
     await this.stopExecutionsAt(state.url);
+  }
+
+  async handoff(job: object, signal: AbortSignal) {
+    const state = this.getState();
+    if (state.phase !== "ready" || !state.url)
+      throw new Error("ElizaOS is unavailable.");
+    const timeout = AbortSignal.any([signal, AbortSignal.timeout(165000)]);
+    const response = await this.runtimeFetch(`${state.url}/runtime/handoff`, {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        "x-doolittle-desktop-control-token": this.controlToken,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(job),
+      signal: timeout,
+    });
+    if (!response.ok)
+      throw new Error("ElizaOS could not coordinate the handoff.");
+    const { memory } = JSON.parse(
+      await readBoundedResponseText(response, 4096, timeout),
+    );
+    if (
+      memory === "saved" ||
+      memory === "removed" ||
+      memory === "skipped" ||
+      memory === "unavailable"
+    )
+      return memory as "saved" | "removed" | "skipped" | "unavailable";
+    throw new Error("Invalid handoff result.");
   }
 
   protected async stopExecutionsAt(url: string): Promise<void> {

@@ -65,3 +65,28 @@ export function handleWindowClose(
 export function shouldStayOnDirtyClosePrompt(response: number): boolean {
   return response === 0;
 }
+
+/** Events give prompt feedback. Reconcile dropped native transitions even
+ * when a window never received focus. Never treat loss of focus as hiding. */
+export function watchWindowVisibility(
+  window: Pick<
+    BrowserWindow,
+    "on" | "once" | "isVisible" | "isMinimized" | "isDestroyed"
+  >,
+  delay: number,
+  notify: (hidden: boolean) => void,
+) {
+  if (!delay) return;
+  const reconcile = () => {
+    if (!window.isDestroyed())
+      notify(!window.isVisible() || window.isMinimized());
+  };
+  window.on("hide", () => notify(true));
+  window.on("minimize", () => notify(true));
+  window.on("restore", () => notify(false));
+  window.on("show", () => notify(false));
+  window.on("focus", reconcile);
+  const timer = setInterval(reconcile, Math.min(delay, 30_000));
+  timer.unref();
+  window.once("closed", () => clearInterval(timer));
+}

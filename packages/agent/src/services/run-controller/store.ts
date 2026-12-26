@@ -175,6 +175,15 @@ export class RunControllerStore {
     }
     const { event, appended } = this.recordEvent(runId, type, data, terminal);
     if (appended) this.schedulePersistence();
+    // Fresh deltas have only scalar fields after normalization.
+    if (appended && type === "response.output_text.delta")
+      return {
+        event: {
+          ...event,
+          data: { ...(event.data as Record<string, unknown>) },
+        },
+        appended,
+      };
     return { event: cloneTaskEvent(event), appended };
   }
 
@@ -237,8 +246,9 @@ export class RunControllerStore {
     // The exact encoding used to enforce the byte limit is also the durable
     // payload. Only pending writes retain it, until the next flush.
     const payload = JSON.stringify(event);
-    journal.bytes +=
-      Buffer.byteLength(payload) + (journal.events.length ? 1 : 0);
+    const bytes = Buffer.byteLength(payload);
+    eventSizes.set(event, bytes);
+    journal.bytes += bytes + (journal.events.length ? 1 : 0);
     journal.lastId = event.id;
     journal.events.push(event);
     if (terminal) journal.terminalEvent = event;
@@ -395,7 +405,8 @@ export class RunControllerStore {
       const oldest = events.findIndex((event) => !event.terminal);
       if (oldest < 0) return;
       const [removed] = events.splice(oldest, 1);
-      journal.bytes -= eventBytes(removed) + (events.length ? 1 : 0);
+      const size = eventSizes.get(removed) ?? eventBytes(removed);
+      journal.bytes -= size + (events.length ? 1 : 0);
       if (change) {
         if (change.appended[0]?.event === removed) change.appended.shift();
         else change.trimmed += 1;
@@ -598,7 +609,9 @@ function normalizeEventData(
     normalized.sequence = source.sequence;
   }
   if (typeof source.delta === "string") {
-    normalized.delta = truncateUtf8(source.delta, MAX_DELTA_EVENT_BYTES);
+    normalized.delta = terminal
+      ? truncateUtf8(source.delta, MAX_DELTA_EVENT_BYTES)
+      : source.delta;
   } else if (source.delta != null) {
     normalized.delta = String(source.delta);
   } else {
@@ -614,8 +627,9 @@ function normalizeEventData(
   if (
     !terminal &&
     textLength * 6 + 80 > MAX_DELTA_EVENT_BYTES &&
-    Buffer.byteLength(JSON.stringify(normalized), "utf8") >
-      MAX_DELTA_EVENT_BYTES
+    (textLength > MAX_DELTA_EVENT_BYTES ||
+      Buffer.byteLength(JSON.stringify(normalized), "utf8") >
+        MAX_DELTA_EVENT_BYTES)
   ) {
     const delta = String(normalized.delta);
     normalized.delta = "";
@@ -631,20 +645,32 @@ function normalizeEventData(
 function truncateJsonString(value: string, maxBytes: number): string {
   let bytes = 0;
   let end = 0;
-  for (const character of value) {
-    const encodedBytes =
-      Buffer.byteLength(JSON.stringify(character), "utf8") - 2;
-    if (bytes + encodedBytes > maxBytes) break;
-    bytes += encodedBytes;
-    end += character.length;
+  // Count JSON escapes and UTF-8 bytes without allocating a JSON string
+  // for every code point. Lone surrogates are escaped as six ASCII bytes.
+  while (end < value.length) {
+    const code = value.codePointAt(end) ?? 0;
+    if (code < 32) {
+      bytes +=
+        code === 8 || code === 9 || code === 10 || code === 12 || code === 13
+          ? 2
+          : 6;
+    } else if (code === 34 || code === 92) bytes += 2;
+    else if (code < 128) bytes++;
+    else if (code < 2048) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdfff) bytes += 6;
+    else bytes += code <= 0xffff ? 3 : 4;
+    if (bytes > maxBytes) break;
+    end += code > 0xffff ? 2 : 1;
   }
-  return value.slice(0, end);
+  // A sliced string can otherwise pin the entire provider response.
+  return JSON.parse(JSON.stringify(value.slice(0, end)));
 }
 
 function truncateUtf8(value: string, maxBytes: number): string {
-  if (Buffer.byteLength(value, "utf8") <= maxBytes) return value;
+  if (value.length <= maxBytes && Buffer.byteLength(value, "utf8") <= maxBytes)
+    return value;
   let low = 0;
-  let high = value.length;
+  let high = Math.min(value.length, maxBytes);
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
     if (Buffer.byteLength(value.slice(0, mid), "utf8") <= maxBytes) {
@@ -658,11 +684,16 @@ function truncateUtf8(value: string, maxBytes: number): string {
   return value.slice(0, low);
 }
 
+// Private journal events are immutable. Trimming a large delta should not
+// serialize it again. Restored events have no cached length.
+const eventSizes = new WeakMap<TaskRunEvent, number>();
 function eventBytes(event: TaskRunEvent): number {
   return Buffer.byteLength(JSON.stringify(event), "utf8");
 }
 
 function cloneTaskEvent(event: TaskRunEvent): TaskRunEvent {
+  if (event.type === "response.output_text.delta" && eventSizes.has(event))
+    return { ...event, data: { ...(event.data as Record<string, unknown>) } };
   return { ...event, data: cloneEventData(event.data) };
 }
 

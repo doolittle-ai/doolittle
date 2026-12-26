@@ -37,46 +37,7 @@ export function Welcome({
     () => "flat",
   );
   const illustrated = material === "cel" || material === "glass";
-  const prompts = projectName
-    ? [
-        {
-          prompt: "Explain this project",
-          icon: FileCode2,
-          detail: "Map its structure and important files",
-        },
-        {
-          prompt: "Plan a change",
-          icon: ListChecks,
-          detail: "Sketch the implementation and checks",
-        },
-        {
-          prompt: "Investigate a bug",
-          icon: Bug,
-          detail: "Trace the failure to a likely cause",
-        },
-        {
-          prompt: "Review my changes",
-          icon: GitPullRequest,
-          detail: "Look for regressions in the diff",
-        },
-      ]
-    : [
-        {
-          prompt: "Help me think something through",
-          icon: Compass,
-          detail: "Work through a decision or idea",
-        },
-        {
-          prompt: "Research a question",
-          icon: Search,
-          detail: "Find sources and explain what matters",
-        },
-        {
-          prompt: "Plan my next steps",
-          icon: ListChecks,
-          detail: "Break a goal into manageable steps",
-        },
-      ];
+  const prompts = starterPrompts(projectName);
   return (
     <div
       className="chat-welcome"
@@ -154,7 +115,7 @@ export function Welcome({
                   <UiIcon className="welcome-card-icon" icon={icon} size="sm" />
                 )}
                 <strong>{prompt}</strong>
-                {illustrated ? <small>{detail}</small> : null}
+                <small>{detail}</small>
                 <UiIcon
                   icon={ArrowUpRight}
                   size="sm"
@@ -166,5 +127,77 @@ export function Welcome({
         </ul>
       </details>
     </div>
+  );
+}
+
+function starterPrompts(projectName?: string) {
+  return projectName
+    ? [
+        {
+          prompt: "Explain this project",
+          label: "Explore project",
+          icon: FileCode2,
+          detail: "Map its structure and important files",
+        },
+        {
+          prompt: "Plan a change",
+          label: "Plan a change",
+          icon: ListChecks,
+          detail: "Sketch the implementation and checks",
+        },
+        {
+          prompt: "Investigate a bug",
+          label: "Debug",
+          icon: Bug,
+          detail: "Trace the failure to a likely cause",
+        },
+        {
+          prompt: "Review my changes",
+          label: "Review changes",
+          icon: GitPullRequest,
+          detail: "Look for regressions in the diff",
+        },
+      ]
+    : [
+        {
+          prompt: "Help me think something through",
+          label: "Think it through",
+          icon: Compass,
+          detail: "Work through a decision or idea",
+        },
+        {
+          prompt: "Research a question",
+          label: "Research",
+          icon: Search,
+          detail: "Find sources and explain what matters",
+        },
+        {
+          prompt: "Plan my next steps",
+          label: "Make a plan",
+          icon: ListChecks,
+          detail: "Break a goal into manageable steps",
+        },
+      ];
+}
+
+// The third grid row keeps quick starts clear of the editable composer.
+export function ConversationShortcuts({
+  projectName,
+  onSelect,
+}: {
+  projectName?: string;
+  onSelect: (prompt: string) => void;
+}) {
+  return (
+    <ul className="conversation-shortcuts" aria-label="Conversation starters">
+      {starterPrompts(projectName).map(({ prompt, icon, label, detail }) => (
+        <li key={prompt}>
+          <button type="button" title={detail} onClick={() => onSelect(prompt)}>
+            <UiIcon icon={icon} size="sm" />
+            {label}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

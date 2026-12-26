@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
 } from "react";
+import brandMark from "../../../assets/icon.svg";
 import type {
   DoolittleDesktopBridge,
   SessionSummary,
@@ -206,14 +207,14 @@ export function DesktopSidebar({
           <button
             aria-current={navigationView === "dashboard" ? "page" : undefined}
             aria-label="Doolittle home"
-            className="grid size-8 place-items-center rounded-[var(--radius-md)] bg-[var(--accent)] font-semibold text-[var(--accent-ink)]"
+            className="sidebar-home grid size-8 shrink-0 place-items-center rounded-[var(--radius-md)]"
             onClick={() => onSetView("dashboard")}
             type="button"
           >
-            D
+            <img alt="" width={32} height={32} src={brandMark} />
           </button>
           {!compact ? (
-            <strong className="min-w-0 flex-1 truncate text-sm font-semibold">
+            <strong className="sidebar-wordmark min-w-0 flex-1 truncate text-sm font-semibold">
               Doolittle
             </strong>
           ) : null}

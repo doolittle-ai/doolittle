@@ -33,7 +33,7 @@ const KNOWN_CHECK =
   /^(?:build|test|check|lint|typecheck|type-check|validate|verify)(?::(?:scope|related|all|release|check|tools))?$/u;
 
 /** Mask configured secrets and credential shapes before any display bound. */
-function redactSensitiveText(value: string): string | undefined {
+export function redactSensitiveText(value: string): string | undefined {
   if (!value) return undefined;
   const secrets = Object.fromEntries(
     Object.entries(process.env).filter(

@@ -143,6 +143,7 @@ overrides:
   rimraf@3.0.2>glob: 14.0.6
   sharp: 0.35.5
   tar: 8.0.2
+  telegram>htmlparser2: 12.0.0
   toml: 5.0.1
   undici@>=6.0.0 <6.29.1: 6.29.1
   undici@>=7.0.0 <7.30.1: 7.30.1
@@ -160,13 +161,13 @@ importers:
     dependencies:
       '@elizaos/agent':
         specifier: 2.0.5
-        version: 2.0.5(f0e16573701dc4732cda0398d1a20c06)
+        version: 2.0.5(64b8536ddf06cb4bed8f021db64a2717)
       '@elizaos/core':
         specifier: 2.0.5
         version: 2.0.5(supports-color@7.2.0)
       '@elizaos/plugin-agent-orchestrator':
         specifier: 2.0.5
-        version: 2.0.5(7c7c462ddce4a4274ab180b50466b1bc)
+        version: 2.0.5(af147d414f4821aa85ae9dce2c1f3f62)
       '@elizaos/plugin-calendar':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -175,13 +176,13 @@ importers:
         version: 2.0.3-beta.7(@elizaos/core@2.0.5)(supports-color@7.2.0)(zod@4.6.7)
       '@elizaos/plugin-sql':
         specifier: 2.0.5
-        version: 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-todos':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/shared':
         specifier: 2.0.11-beta.7
-        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui':
         specifier: 2.0.11-beta.7
         version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -203,10 +204,10 @@ importers:
         version: link:packages/evals
       '@electric-sql/pglite':
         specifier: 0.4.6
-        version: 0.4.6
+        version: 0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-assistant':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -221,7 +222,7 @@ importers:
         version: 0.11.1
       '@playwright/test':
         specifier: ^1.65.1
-        version: 1.66.0
+        version: 1.66.0(devtools-protocol@0.0.1717327)
       '@solana/buffer-layout-utils':
         specifier: link:packages/solana-layouts
         version: link:packages/solana-layouts
@@ -257,7 +258,7 @@ importers:
         version: 6.17.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       jsdom:
         specifier: 31.0.1
-        version: 31.0.1(@noble/hashes@2.5.0)
+        version: 31.0.1(@napi-rs/canvas@0.1.100)(@noble/hashes@2.5.0)
       knip:
         specifier: 6.46.1
         version: 6.46.1
@@ -267,6 +268,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      rollup:
+        specifier: 4.71.1
+        version: 4.71.1
       scriptc:
         specifier: 0.4.14
         version: 0.4.14
@@ -281,7 +285,7 @@ importers:
         version: 6.0.2
       vitest:
         specifier: 5.1.1
-        version: 5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1(@napi-rs/canvas@0.1.100))(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -308,7 +312,7 @@ importers:
         version: link:../../packages/storage
       '@elizaos/agent':
         specifier: 2.0.5
-        version: 2.0.5(f0e16573701dc4732cda0398d1a20c06)
+        version: 2.0.5(64b8536ddf06cb4bed8f021db64a2717)
       '@elizaos/auth':
         specifier: 2.0.5
         version: 2.0.5(@opentelemetry/api@1.9.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -323,7 +327,7 @@ importers:
         version: 2.0.11-beta.7
       '@elizaos/plugin-agent-orchestrator':
         specifier: 2.0.5
-        version: 2.0.5(7c7c462ddce4a4274ab180b50466b1bc)
+        version: 2.0.5(af147d414f4821aa85ae9dce2c1f3f62)
       '@elizaos/plugin-agent-skills':
         specifier: 2.0.0-beta.1
         version: 2.0.0-beta.1(supports-color@7.2.0)
@@ -332,7 +336,7 @@ importers:
         version: 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)(zod@4.6.7)
       '@elizaos/plugin-assistant':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-browser':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -341,19 +345,19 @@ importers:
         version: 2.0.3-beta.7(@elizaos/core@2.0.5)(supports-color@7.2.0)(zod@4.6.7)
       '@elizaos/plugin-discord':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(devtools-protocol@0.0.1717327)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-form':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-github':
         specifier: 2.0.5
         version: 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)
       '@elizaos/plugin-mcp':
         specifier: 2.0.5
-        version: 2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(zod@4.6.7)
+        version: 2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-ollama':
         specifier: 2.0.3-beta.7
         version: 2.0.3-beta.7(@elizaos/core@2.0.5)(supports-color@7.2.0)
@@ -368,19 +372,22 @@ importers:
         version: 2.0.5(@elizaos/core@2.0.5)(@types/express@5.0.6)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(undici@8.12.4)
       '@elizaos/plugin-sql':
         specifier: 2.0.5
-        version: 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-telegram':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/shared':
         specifier: 2.0.11-beta.7
-        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/skills':
         specifier: 2.0.11-beta.7
         version: 2.0.11-beta.7(supports-color@7.2.0)
       blessed:
         specifier: ^0.1.81
         version: 0.1.81
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/blessed':
         specifier: ^0.1.27
@@ -388,6 +395,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 2.8.0
+        version: 2.8.0(zod@4.6.7)
       '@doolittle/chat-presentation':
         specifier: workspace:*
         version: link:../../packages/chat-presentation
@@ -430,7 +440,7 @@ importers:
         version: 2.0.11-beta.7
       '@elizaos/shared':
         specifier: 2.0.11-beta.7
-        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui':
         specifier: 2.0.11-beta.7
         version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -491,6 +501,9 @@ importers:
       react-dom:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@26.6.12)
       shiki:
         specifier: 4.5.0
         version: 4.5.0
@@ -514,7 +527,7 @@ importers:
         version: 8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vitest:
         specifier: 5.1.1
-        version: 5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1(@napi-rs/canvas@0.1.100))(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -553,7 +566,7 @@ importers:
         version: link:../storage
       '@elizaos/agent':
         specifier: 2.0.5
-        version: 2.0.5(f0e16573701dc4732cda0398d1a20c06)
+        version: 2.0.5(64b8536ddf06cb4bed8f021db64a2717)
       '@elizaos/auth':
         specifier: 2.0.5
         version: 2.0.5(@opentelemetry/api@1.9.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -568,7 +581,7 @@ importers:
         version: 2.0.11-beta.7
       '@elizaos/plugin-agent-orchestrator':
         specifier: 2.0.5
-        version: 2.0.5(7c7c462ddce4a4274ab180b50466b1bc)
+        version: 2.0.5(af147d414f4821aa85ae9dce2c1f3f62)
       '@elizaos/plugin-agent-skills':
         specifier: 2.0.0-beta.1
         version: 2.0.0-beta.1(supports-color@7.2.0)
@@ -577,7 +590,7 @@ importers:
         version: 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)(zod@4.6.7)
       '@elizaos/plugin-assistant':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-browser':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -586,19 +599,19 @@ importers:
         version: 2.0.3-beta.7(@elizaos/core@2.0.5)(supports-color@7.2.0)(zod@4.6.7)
       '@elizaos/plugin-discord':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(devtools-protocol@0.0.1717327)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-form':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-github':
         specifier: 2.0.5
         version: 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)
       '@elizaos/plugin-mcp':
         specifier: 2.0.5
-        version: 2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(zod@4.6.7)
+        version: 2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-ollama':
         specifier: 2.0.3-beta.7
         version: 2.0.3-beta.7(@elizaos/core@2.0.5)(supports-color@7.2.0)
@@ -613,13 +626,13 @@ importers:
         version: 2.0.5(@elizaos/core@2.0.5)(@types/express@5.0.6)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(undici@8.12.4)
       '@elizaos/plugin-sql':
         specifier: 2.0.5
-        version: 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-telegram':
         specifier: 2.0.5
         version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/shared':
         specifier: 2.0.11-beta.7
-        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/skills':
         specifier: 2.0.11-beta.7
         version: 2.0.11-beta.7(supports-color@7.2.0)
@@ -664,7 +677,7 @@ importers:
         version: link:../contracts
       '@elizaos/shared':
         specifier: 2.0.11-beta.7
-        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
 
   packages/contracts:
     dependencies:
@@ -703,7 +716,7 @@ importers:
         version: link:../storage
       '@elizaos/agent':
         specifier: 2.0.5
-        version: 2.0.5(f0e16573701dc4732cda0398d1a20c06)
+        version: 2.0.5(64b8536ddf06cb4bed8f021db64a2717)
       '@elizaos/auth':
         specifier: 2.0.5
         version: 2.0.5(@opentelemetry/api@1.9.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -715,18 +728,18 @@ importers:
         version: 2.0.5(supports-color@7.2.0)
       '@elizaos/plugin-assistant':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-form':
         specifier: 2.0.5
-        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/shared':
         specifier: 2.0.11-beta.7
-        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+        version: 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
 
   packages/plugins/plugin-claude-code:
     dependencies:
       '@doolittle/provider-transport':
-        specifier: 0.1.5
+        specifier: 0.1.6
         version: link:../provider-transport
       '@elizaos/core':
         specifier: 2.0.5
@@ -783,7 +796,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.1
-        version: 5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: 5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1(@napi-rs/canvas@0.1.100))(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 
@@ -7234,21 +7247,24 @@ packages:
   dmg-builder@26.18.0:
     resolution: {integrity: sha512-ozCGC54wi2C1RkS2v69y9lQxvoQ1Coh+iT8CmWiyY8y1ZuOKVvuNson2Hd+HEOs9+EZNNsOBbzKgQZ4SNqWd0w==}
 
-  dom-serializer@1.4.1:
-    resolution: {integrity: sha512-VHwB3KfrcOOkelEG2ZOfxqLZdfkil8PtJi4P8N2MMXucZq2yLp75ClViUlOVwyoHEDjYU433Aq+5zWP61+RGag==}
+  dom-serializer@3.2.0:
+    resolution: {integrity: sha512-qSwy2wBIDAEcElArdIvo2TIarfWJuyKrtmNFPQ43l3ADeEdvXxTcmjFKb+Xw+1ryolATMQLCsecVnypTnFeHKg==}
+    engines: {node: '>=20.19.0'}
 
-  domelementtype@2.3.0:
-    resolution: {integrity: sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==}
+  domelementtype@3.0.0:
+    resolution: {integrity: sha512-umCQid3jKbDmVjx8jGaW7uUykm4DEUeyV21hPxNMo2nV955DhUThwqyOIDtreepP31hl84X7G5U9ZfsWvIB3Pg==}
+    engines: {node: '>=20.19.0'}
 
-  domhandler@4.3.1:
-    resolution: {integrity: sha512-GrwoxYN+uWlzO8uhUXRl0P+kHE4GtVPfYzVLcUxPL7KNdHKj66vvlhiweIHqYYXWlw+T8iLMp42Lm67ghw4WMQ==}
-    engines: {node: '>= 4'}
+  domhandler@6.0.1:
+    resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
+    engines: {node: '>=20.19.0'}
 
   dompurify@3.5.0:
     resolution: {integrity: sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==}
 
-  domutils@2.8.0:
-    resolution: {integrity: sha512-w96Cjofp72M5IIhpjgobBimYEfoPjx1Vx0BSX9P30WBdZW2WIKU0T1Bd0kz2eNZ9ikjKgHbEyKx8BB6H1L3h3A==}
+  domutils@4.1.2:
+    resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
+    engines: {node: '>=20.19.0'}
 
   dotenv-expand@11.0.7:
     resolution: {integrity: sha512-zIHwmZPRshsCdpMDyVsqGmgyP0yT8GAgXUnkdAoJisxvf33k7yO6OuoKmcTGuXPWSsm8Oh88nZicRLA9Y0rUeA==}
@@ -7537,9 +7553,6 @@ packages:
     resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
     engines: {node: '>=10.13.0'}
 
-  entities@2.2.0:
-    resolution: {integrity: sha512-p92if5Nz619I0w+akJrLZH0MX0Pb5DX39XOwQTtXSdQQOaYH03S1uIQp4mhOZtAXrxq4ViO67YTiLBo2638o9A==}
-
   entities@4.5.0:
     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
     engines: {node: '>=0.12'}
@@ -7547,6 +7560,10 @@ packages:
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
+
+  entities@8.1.0:
+    resolution: {integrity: sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==}
+    engines: {node: '>=20.19.0'}
 
   entities@9.0.0:
     resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
@@ -8136,8 +8153,9 @@ packages:
   html5-qrcode@2.3.8:
     resolution: {integrity: sha512-jsr4vafJhwoLVEDW3n1KvPnCCXWaQfRng0/EEYk1vNcQGcG/htAdhJX0be8YyqMoSz7+hZvOZSTAepsabiuhiQ==}
 
-  htmlparser2@6.1.0:
-    resolution: {integrity: sha512-gyyPk6rgonLFEDGoeRgQNaEUvdJ4ktTmmUh/h2t7s+M8oPpIPxgNACWa+6ESR57kXstwqPiCut0V8NRpcwgU7A==}
+  htmlparser2@12.0.0:
+    resolution: {integrity: sha512-Tz7u1i95/g2x2jz81+x0FBVhBhY5aRTvD3tXXdFaljuNdzDLJ8UGNRrTcj2cgQvAg3iW/h77Fz15nLW0L0CrZw==}
+    engines: {node: '>=20.19.0'}
 
   http-errors@2.0.1:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
@@ -11955,58 +11973,58 @@ snapshots:
     optionalDependencies:
       '@rollup/rollup-darwin-arm64': 4.71.1
 
-  '@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17)':
+  '@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite-socket@0.2.20(@electric-sql/pglite@0.5.17)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))':
+  '@electric-sql/pglite-socket@0.2.20(@electric-sql/pglite@0.5.17)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.5.17
-      '@electric-sql/pglite-age': 0.0.18(@electric-sql/pglite@0.5.17)
-      '@electric-sql/pglite-pg_hashids': 0.0.18(@electric-sql/pglite@0.5.17)
-      '@electric-sql/pglite-pg_ivm': 0.0.18(@electric-sql/pglite@0.5.17)
-      '@electric-sql/pglite-pg_textsearch': 0.0.19(@electric-sql/pglite@0.5.17)
-      '@electric-sql/pglite-pg_uuidv7': 0.0.18(@electric-sql/pglite@0.5.17)
-      '@electric-sql/pglite-pgtap': 0.0.18(@electric-sql/pglite@0.5.17)
-      '@electric-sql/pglite-pgvector': 0.0.18(@electric-sql/pglite@0.5.17)
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-age': 0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-pg_hashids': 0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-pg_ivm': 0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-pg_textsearch': 0.0.19(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-pg_uuidv7': 0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-pgtap': 0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-pgvector': 0.0.18(@electric-sql/pglite@0.5.17)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
 
-  '@electric-sql/pglite@0.4.6':
+  '@electric-sql/pglite@0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     optionalDependencies:
       ws: 8.23.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
 
-  '@electric-sql/pglite@0.5.17':
+  '@electric-sql/pglite@0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)':
     optionalDependencies:
       ws: 8.23.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optional: true
@@ -12076,32 +12094,32 @@ snapshots:
       debug: 4.4.3(supports-color@7.2.0)
       plist: 3.1.0
 
-  '@elizaos/agent@2.0.5(f0e16573701dc4732cda0398d1a20c06)':
+  '@elizaos/agent@2.0.5(64b8536ddf06cb4bed8f021db64a2717)':
     dependencies:
       '@ai-sdk/anthropic': 3.0.148(zod@4.6.7)
       '@ai-sdk/google': 3.0.155(zod@4.6.7)
       '@ai-sdk/openai': 3.0.150(zod@4.6.7)
       '@clack/prompts': 1.9.0
-      '@electric-sql/pglite': 0.4.6
+      '@electric-sql/pglite': 0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@elizaos/auth': 2.0.5(@opentelemetry/api@1.9.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/capacitor-system': 2.0.5(@capacitor/core@8.4.0)(bufferutil@4.2.0)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/cloud-routing': 2.0.5
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-agent-orchestrator': 2.0.5(7c7c462ddce4a4274ab180b50466b1bc)
+      '@elizaos/plugin-agent-orchestrator': 2.0.5(af147d414f4821aa85ae9dce2c1f3f62)
       '@elizaos/plugin-anthropic': 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)(zod@4.6.7)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-browser': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-calendar': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@elizaos/plugin-computeruse': 2.0.3-beta.7(@cfworker/json-schema@4.1.8)(@elizaos/core@2.0.5)(bufferutil@4.2.0)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
-      '@elizaos/plugin-discord': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
+      '@elizaos/plugin-discord': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(devtools-protocol@0.0.1717327)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-embeddings': 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)
       '@elizaos/plugin-imessage': 2.0.3-beta.7(supports-color@7.2.0)
       '@elizaos/plugin-local-inference': 2.0.3-beta.7(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/shared@2.0.11-beta.7)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-maps': 2.0.5(@capacitor/core@8.4.0)(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
-      '@elizaos/plugin-mcp': 2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(zod@4.6.7)
+      '@elizaos/plugin-mcp': 2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-native-contacts': 2.0.5(@capacitor/core@8.4.0)(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-native-filesystem': 2.0.5(@capacitor/core@8.4.0)(@elizaos/core@2.0.5)(supports-color@7.2.0)
       '@elizaos/plugin-native-inference': 2.0.5(@capacitor/core@8.4.0)(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/agent@2.0.5(@elizaos/plugin-calendar@2.0.5(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@elizaos/plugin-todos@2.0.5(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(react@19.3.1)(react-dom@19.3.1(react@19.3.1))))(@elizaos/core@2.0.5)(@elizaos/plugin-local-inference@2.0.3-beta.7(@elizaos/core@2.0.5)(@elizaos/shared@2.0.11-beta.7))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
@@ -12112,7 +12130,7 @@ snapshots:
       '@elizaos/plugin-pty': 2.0.5(supports-color@7.2.0)
       '@elizaos/plugin-relationships': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@elizaos/plugin-scheduling': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
-      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-sqlite': 2.0.5(supports-color@7.2.0)
       '@elizaos/plugin-todos': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-video': 2.0.5(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -12122,7 +12140,7 @@ snapshots:
       '@elizaos/plugin-workflow': 2.0.3-beta.7(75c63e3092bcdf845efc0387dc5dcd7a)
       '@noble/curves': 2.2.0
       '@noble/hashes': 2.2.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       es-module-lexer: 2.3.2
       esbuild: 0.28.2
       ethers: 6.17.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
@@ -12197,7 +12215,7 @@ snapshots:
     dependencies:
       '@aws-sdk/client-kms': 3.1192.0
       '@cloudflare/containers': 0.3.7
-      '@electric-sql/pglite': 0.4.6
+      '@electric-sql/pglite': 0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
@@ -12213,7 +12231,7 @@ snapshots:
       '@solana/web3.js': 1.99.0(bufferutil@4.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@upstash/redis': 1.41.1
       bs58: 6.0.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       graphene-pk11: 2.3.6
       hono: 4.13.27
       ioredis: 5.11.1(supports-color@7.2.0)
@@ -12300,27 +12318,27 @@ snapshots:
       adze: 2.3.0
       fast-redact: 3.5.0
 
-  '@elizaos/plugin-agent-orchestrator@2.0.5(7c7c462ddce4a4274ab180b50466b1bc)':
+  '@elizaos/plugin-agent-orchestrator@2.0.5(af147d414f4821aa85ae9dce2c1f3f62)':
     dependencies:
       '@elizaos/auth': 2.0.5(@opentelemetry/api@1.9.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@octokit/rest': 22.0.1
       '@xterm/addon-fit': 0.10.0(@xterm/xterm@5.5.0)
       '@xterm/xterm': 5.5.0
       coding-agent-adapters: 0.17.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       git-workspace-service: 0.4.5(@octokit/auth-app@6.1.4)(@octokit/rest@22.0.1)
       lucide-react: 1.76.0(@types/react@19.3.0)(react@19.3.1)
       marked: 18.4.2
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       smol-toml: 1.9.1
-      smthrs: 0.35.0(3c3eb6c682c5072213c60be4c4330329)
+      smthrs: 0.35.0(75b1979d231d1ef90d1f59d505d750a3)
     transitivePeerDependencies:
       - '@aws-sdk/client-cloudwatch-logs'
       - '@aws-sdk/client-codebuild'
@@ -12381,10 +12399,10 @@ snapshots:
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
       ai: 6.0.349(zod@4.6.7)
 
-  '@elizaos/plugin-aosp-local-inference@2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)':
+  '@elizaos/plugin-aosp-local-inference@2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
-      '@elizaos/shared': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/shared': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
       - '@cloudflare/workers-types'
@@ -12410,7 +12428,7 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@elizaos/plugin-assistant@2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)':
+  '@elizaos/plugin-assistant@2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@ai-sdk/anthropic': 3.0.148(zod@4.6.7)
       '@ai-sdk/google': 3.0.155(zod@4.6.7)
@@ -12418,11 +12436,11 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@openrouter/ai-sdk-provider': 2.10.0(ai@6.0.349(zod@4.6.7))(zod@4.6.7)
       ai: 6.0.349(zod@4.6.7)
       dedent: 1.7.2
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       handlebars: 4.7.10
       mammoth: 1.13.1
       unpdf: 1.9.1(@napi-rs/canvas@0.1.100)
@@ -12463,9 +12481,9 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       linkify-it: 5.0.2
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -12506,12 +12524,12 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
-      '@elizaos/plugin-google-workspace': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
+      '@elizaos/plugin-google-workspace': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-scheduling': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
-      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       lucide-react: 1.76.0(@types/react@19.3.0)(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -12569,7 +12587,7 @@ snapshots:
       - proxy-agent
       - yauzl
 
-  '@elizaos/plugin-discord@2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)':
+  '@elizaos/plugin-discord@2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(devtools-protocol@0.0.1717327)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(ffmpeg-static@5.3.0)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)':
     dependencies:
       '@discordjs/builders': 1.15.0
       '@discordjs/collection': 2.1.1
@@ -12580,13 +12598,13 @@ snapshots:
       '@discordjs/ws': 1.2.3(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-browser': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(ethers@6.17.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
-      '@elizaos/plugin-meetings': 2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)
+      '@elizaos/plugin-meetings': 2.0.5(@elizaos/core@2.0.5)(devtools-protocol@0.0.1717327)(supports-color@7.2.0)
       '@sapphire/snowflake': 3.5.5
       discord-api-types: 0.38.64
       discord.js: 14.28.1(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       fast-deep-equal: 3.1.3
       fast-levenshtein: 3.0.0
       fluent-ffmpeg: 2.1.3
@@ -12642,7 +12660,7 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@noble/curves': 2.2.0
       '@noble/hashes': 1.8.0
       '@opentelemetry/api': 1.9.1
@@ -12650,7 +12668,7 @@ snapshots:
       '@scure/bip39': 1.6.0
       abitype: 1.2.4(typescript@7.0.2)(zod@4.6.7)
       ai: 6.0.349(zod@4.6.7)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       isows: 1.0.7(ws@8.23.0(bufferutil@4.2.0)(utf-8-validate@6.1.0))
       jose: 6.3.1
       js-tiktoken: 1.0.21
@@ -12697,11 +12715,11 @@ snapshots:
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
 
-  '@elizaos/plugin-form@2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)':
+  '@elizaos/plugin-form@2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       uuid: 14.0.3
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -12737,11 +12755,11 @@ snapshots:
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
       '@octokit/rest': 22.0.1
 
-  '@elizaos/plugin-google-workspace@2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)':
+  '@elizaos/plugin-google-workspace@2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       google-auth-library: 11.4.1(supports-color@7.2.0)
       googleapis: 169.0.0(supports-color@7.2.0)
       zod: 4.6.7
@@ -12781,10 +12799,10 @@ snapshots:
   '@elizaos/plugin-local-inference@2.0.3-beta.7(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/shared@2.0.11-beta.7)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-aosp-local-inference': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-aosp-local-inference': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-capacitor-bridge': 2.0.3-beta.7(@elizaos/core@2.0.5)(bufferutil@4.2.0)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-computeruse': 2.0.3-beta.7(@cfworker/json-schema@4.1.8)(@elizaos/core@2.0.5)(bufferutil@4.2.0)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
-      '@elizaos/shared': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/shared': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       phonemizer: 1.2.1
       ws: 8.23.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     transitivePeerDependencies:
@@ -12853,11 +12871,11 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@elizaos/plugin-mcp@2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(zod@4.6.7)':
+  '@elizaos/plugin-mcp@2.0.5(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.8)(supports-color@7.2.0)(zod@4.6.7)
       ajv: 8.20.0
       json5: 2.2.3
@@ -12889,11 +12907,11 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@elizaos/plugin-meetings@2.0.5(@elizaos/core@2.0.5)(supports-color@7.2.0)':
+  '@elizaos/plugin-meetings@2.0.5(@elizaos/core@2.0.5)(devtools-protocol@0.0.1717327)(supports-color@7.2.0)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      playwright-core: 1.66.0
+      playwright-core: 1.66.0(devtools-protocol@0.0.1717327)
 
   '@elizaos/plugin-native-contacts@2.0.5(@capacitor/core@8.4.0)(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)':
     dependencies:
@@ -12952,7 +12970,7 @@ snapshots:
       yaml: 2.9.1
       zod: 4.6.7
     optionalDependencies:
-      '@elizaos/agent': 2.0.5(f0e16573701dc4732cda0398d1a20c06)
+      '@elizaos/agent': 2.0.5(64b8536ddf06cb4bed8f021db64a2717)
       '@elizaos/plugin-local-inference': 2.0.3-beta.7(@cfworker/json-schema@4.1.8)(@electric-sql/pglite@0.4.6)(@elizaos/core@2.0.5)(@elizaos/shared@2.0.11-beta.7)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -13075,7 +13093,7 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       lucide-react: 1.76.0(@types/react@19.3.0)(react@19.3.1)
       react: 19.3.1
@@ -13147,9 +13165,9 @@ snapshots:
     dependencies:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       zod: 4.6.7
@@ -13188,9 +13206,9 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       zod: 4.6.7
@@ -13226,13 +13244,13 @@ snapshots:
       '@slack/bolt': 5.2.1(@types/express@5.0.6)(supports-color@7.2.0)(undici@8.12.4)
       '@slack/web-api': 7.19.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
 
-  '@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)':
+  '@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)':
     dependencies:
-      '@electric-sql/pglite': 0.4.6
+      '@electric-sql/pglite': 0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@noble/hashes': 2.2.0
       dotenv: 17.4.2
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       pg: 8.23.1
       uuid: 14.0.3
     transitivePeerDependencies:
@@ -13273,7 +13291,7 @@ snapshots:
       '@elizaos/auth': 2.0.5(@opentelemetry/api@1.9.1)(bufferutil@4.2.0)(ethers@6.17.0)(pg@8.23.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@telegraf/types': 7.1.0
       '@types/node': 24.19.5
       strip-literal: 3.1.0
@@ -13315,9 +13333,9 @@ snapshots:
   '@elizaos/plugin-todos@2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-sql': 2.0.5(@elizaos/core@2.0.5)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       lucide-react: 1.76.0(@types/react@19.3.0)(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -13370,7 +13388,7 @@ snapshots:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/host': 2.0.5(supports-color@7.2.0)
-      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/plugin-assistant': 2.0.5(@electric-sql/pglite@0.4.6)(@napi-rs/canvas@0.1.100)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/plugin-elizacloud': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@napi-rs/canvas@0.1.100)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
       '@elizaos/plugin-scheduling': 2.0.5(@electric-sql/pglite@0.4.6)(@elizaos/plugin-sql@2.0.5(@elizaos/core@2.0.5))(@elizaos/ui@2.0.11-beta.7(react@19.3.1)(react-dom@19.3.1(react@19.3.1)))(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)
       '@elizaos/ui': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@upstash/redis@1.41.1)(bufferutil@4.2.0)(fastestsmallesttextencoderdecoder@1.0.22)(immer@11.2.15)(pg@8.23.1)(postgres@4.3.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(sql.js@1.14.2)(supports-color@7.2.0)(typescript@7.0.2)(utf-8-validate@6.1.0)(zod@4.6.7)
@@ -13436,7 +13454,7 @@ snapshots:
   '@elizaos/plugin-workflow@2.0.3-beta.7(75c63e3092bcdf845efc0387dc5dcd7a)':
     dependencies:
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       quickjs-emscripten: 0.32.0
       smithers-orchestrator: 0.22.0(89b5419d8714872e177fa4034de68b6b)
@@ -13467,12 +13485,12 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@elizaos/shared@2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)':
+  '@elizaos/shared@2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)':
     dependencies:
       '@elizaos/contracts': 2.0.5(supports-color@7.2.0)
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       chalk: 5.6.2
-      drizzle-orm: 0.45.2(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.2(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       phonemizer: 1.2.1
       react: 19.3.1
       yaml: 2.9.1
@@ -13523,7 +13541,7 @@ snapshots:
       '@elizaos/cloud-sdk': 2.0.5
       '@elizaos/core': 2.0.5(supports-color@7.2.0)
       '@elizaos/logger': 2.0.11-beta.7
-      '@elizaos/shared': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)
+      '@elizaos/shared': 2.0.11-beta.7(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@elizaos/tui': 2.0.11-beta.7
       '@fontsource/poppins': 5.3.1
       '@json-render/core': 0.19.0(zod@4.6.7)
@@ -15900,9 +15918,9 @@ snapshots:
 
   '@pixiv/types-vrmc-vrm-1.0@3.6.1': {}
 
-  '@playwright/test@1.66.0':
+  '@playwright/test@1.66.0(devtools-protocol@0.0.1717327)':
     dependencies:
-      playwright: 1.66.0
+      playwright: 1.66.0(devtools-protocol@0.0.1717327)
 
   '@protobuf-ts/grpcweb-transport@2.11.1':
     dependencies:
@@ -17146,11 +17164,11 @@ snapshots:
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       '@smithers-orchestrator/openapi': 0.22.0(91256cd817c0a339ef737a8fa6025883)
       '@smithers-orchestrator/protocol': 0.22.0
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/server': 0.22.0(7641d49440cff3e24e3ca9760729f612)
       '@smithers-orchestrator/time-travel': 0.22.0(a02fffa886ab036d450cc343eca13934)
       cron-parser: 5.10.7
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       incur: 0.4.26
       picocolors: 1.1.1
@@ -17190,11 +17208,11 @@ snapshots:
       '@smithers-orchestrator/db': 0.22.0(06b261d2b3f4886a0dfcf6be36251b0f)
       '@smithers-orchestrator/driver': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/memory': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       '@smithers-orchestrator/react-reconciler': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       bippy: 0.5.43(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -17235,11 +17253,11 @@ snapshots:
       '@effect/experimental': 0.60.0(@effect/platform@0.97.2(effect@3.22.6))(effect@3.22.6)(ioredis@5.11.1)(supports-color@7.2.0)
       '@effect/sql': 0.51.1(@effect/experimental@0.60.0(@effect/platform@0.97.2(effect@3.22.6))(effect@3.22.6)(ioredis@5.11.1))(@effect/platform@0.97.2(effect@3.22.6))(effect@3.22.6)(supports-color@7.2.0)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-zod: 0.8.3(drizzle-orm@0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(zod@4.6.7)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-zod: 0.8.3(bufferutil@4.2.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(utf-8-validate@6.1.0)(zod@4.6.7)
       effect: 3.22.6
       zod: 4.6.7
     transitivePeerDependencies:
@@ -17275,9 +17293,9 @@ snapshots:
     dependencies:
       '@smithers-orchestrator/db': 0.22.0(06b261d2b3f4886a0dfcf6be36251b0f)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       zod: 4.6.7
     transitivePeerDependencies:
@@ -17321,16 +17339,16 @@ snapshots:
       '@smithers-orchestrator/db': 0.22.0(06b261d2b3f4886a0dfcf6be36251b0f)
       '@smithers-orchestrator/driver': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       '@smithers-orchestrator/react-reconciler': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/sandbox': 0.22.0(e766a8306f2d0d44c10849109a1562cd)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/scorers': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/time-travel': 0.22.0(a02fffa886ab036d450cc343eca13934)
       '@smithers-orchestrator/vcs': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       diff: 9.0.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -17379,10 +17397,10 @@ snapshots:
 
   '@smithers-orchestrator/gateway@0.22.0': {}
 
-  '@smithers-orchestrator/graph@0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)':
+  '@smithers-orchestrator/graph@0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)':
     dependencies:
       '@smithers-orchestrator/errors': 0.22.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       zod: 4.6.7
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -17414,10 +17432,10 @@ snapshots:
     dependencies:
       '@smithers-orchestrator/db': 0.22.0(06b261d2b3f4886a0dfcf6be36251b0f)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       zod: 4.6.7
     transitivePeerDependencies:
@@ -17485,7 +17503,7 @@ snapshots:
     dependencies:
       '@smithers-orchestrator/errors': 0.22.0
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       ai: 6.0.349(zod@4.6.7)
       effect: 3.22.6
       yaml: 2.9.1
@@ -17524,7 +17542,7 @@ snapshots:
       '@smithers-orchestrator/devtools': 0.22.0
       '@smithers-orchestrator/driver': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       bippy: 0.5.43(react@19.3.1)
       react: 19.3.1
       react-reconciler: 0.33.0(react@19.3.1)
@@ -17563,7 +17581,7 @@ snapshots:
       '@smithers-orchestrator/driver': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/errors': 0.22.0
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -17592,10 +17610,10 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@smithers-orchestrator/scheduler@0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)':
+  '@smithers-orchestrator/scheduler@0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)':
     dependencies:
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -17628,10 +17646,10 @@ snapshots:
       '@smithers-orchestrator/agents': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/db': 0.22.0(06b261d2b3f4886a0dfcf6be36251b0f)
       '@smithers-orchestrator/errors': 0.22.0
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       zod: 4.6.7
     transitivePeerDependencies:
@@ -17673,10 +17691,10 @@ snapshots:
       '@smithers-orchestrator/gateway': 0.22.0
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       '@smithers-orchestrator/protocol': 0.22.0
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/time-travel': 0.22.0(a02fffa886ab036d450cc343eca13934)
       cron-parser: 5.10.7
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       hono: 4.13.27
       ws: 8.23.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
@@ -17714,9 +17732,9 @@ snapshots:
       '@smithers-orchestrator/db': 0.22.0(06b261d2b3f4886a0dfcf6be36251b0f)
       '@smithers-orchestrator/errors': 0.22.0
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/vcs': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       picocolors: 1.1.1
     transitivePeerDependencies:
@@ -17885,7 +17903,7 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@smthrs/cli@0.35.0(323f53145362d867ee97171e218c6fab)':
+  '@smthrs/cli@0.35.0(ed28289ed0d16e2fffd924934c1dcc28)':
     dependencies:
       '@clack/core': 1.6.0
       '@clack/prompts': 1.9.0
@@ -17901,16 +17919,16 @@ snapshots:
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/engine': 0.35.0(901211e068c051014614cdcce16c0cee)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/herdr': 0.35.0
       '@smthrs/integrations': 0.35.0(82b4560c14b10c676550965547d001f8)
       '@smthrs/memory': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/openapi': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/protocol': 0.35.0
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/scorers': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/server': 0.35.0(bacd9e514365f817e4c9adc659d42f06)
+      '@smthrs/server': 0.35.0(282f0ce836c536c50a78e7f5fea47f78)
       '@smthrs/time-travel': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/usage': 0.35.0
       '@smthrs/vcs': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
@@ -17918,13 +17936,13 @@ snapshots:
       '@xterm/addon-fit': 0.11.0
       '@xterm/xterm': 6.0.0
       cron-parser: 5.10.7
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       esbuild: 0.28.2
       incur: 0.4.26
       picocolors: 1.1.1
       react: 19.3.1
-      smthrs: 0.35.0(3c3eb6c682c5072213c60be4c4330329)
+      smthrs: 0.35.0(75b1979d231d1ef90d1f59d505d750a3)
       yaml: 2.9.1
       zod: 4.6.7
     transitivePeerDependencies:
@@ -18001,11 +18019,11 @@ snapshots:
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/memory': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/react-reconciler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       bippy: 0.5.43(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -18073,11 +18091,11 @@ snapshots:
   '@smthrs/db@0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)':
     dependencies:
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-zod: 0.8.3(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(zod@4.6.7)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-zod: 0.8.3(bufferutil@4.2.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(utf-8-validate@6.1.0)(zod@4.6.7)
       effect: 4.0.0-beta.105
       zod: 4.6.7
     transitivePeerDependencies:
@@ -18112,9 +18130,9 @@ snapshots:
     dependencies:
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       zod: 4.6.7
     transitivePeerDependencies:
@@ -18157,25 +18175,25 @@ snapshots:
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/react-reconciler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/sandbox': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/scorers': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@smthrs/time-travel': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/tool-context': 0.35.0
       '@smthrs/vcs': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       ai: 7.1.10(zod@4.6.7)
       diff: 9.0.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       zod: 4.6.7
     optionalDependencies:
-      '@electric-sql/pglite': 0.5.17
-      '@electric-sql/pglite-socket': 0.2.20(@electric-sql/pglite@0.5.17)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-socket': 0.2.20(@electric-sql/pglite@0.5.17)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       pg: 8.23.1
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -18273,10 +18291,10 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@smthrs/graph@0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)':
+  '@smthrs/graph@0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)':
     dependencies:
       '@smthrs/errors': 0.35.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       zod: 4.6.7
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -18314,7 +18332,7 @@ snapshots:
       '@smthrs/errors': 0.35.0
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/react-reconciler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       react: 19.3.1
       zod: 4.6.7
@@ -18364,11 +18382,11 @@ snapshots:
     dependencies:
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@vectorize-io/hindsight-client': 0.8.4
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       zod: 4.6.7
     transitivePeerDependencies:
@@ -18438,7 +18456,7 @@ snapshots:
     dependencies:
       '@smthrs/errors': 0.35.0
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       ai: 7.1.10(zod@4.6.7)
       effect: 4.0.0-beta.105
       yaml: 2.9.1
@@ -18476,7 +18494,7 @@ snapshots:
       '@smthrs/devtools': 0.35.0
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       bippy: 0.5.43(react@19.3.1)
       react: 19.3.1
       react-reconciler: 0.33.0(react@19.3.1)
@@ -18512,7 +18530,7 @@ snapshots:
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -18540,10 +18558,10 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@smthrs/scheduler@0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)':
+  '@smthrs/scheduler@0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)':
     dependencies:
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
@@ -18576,10 +18594,10 @@ snapshots:
       '@smthrs/agents': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       typescript: 6.0.3
       zod: 4.6.7
@@ -18609,7 +18627,7 @@ snapshots:
       - prisma
       - sqlite3
 
-  '@smthrs/server@0.35.0(bacd9e514365f817e4c9adc659d42f06)':
+  '@smthrs/server@0.35.0(282f0ce836c536c50a78e7f5fea47f78)':
     dependencies:
       '@smthrs/accounts': 0.35.0
       '@smthrs/components': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
@@ -18619,23 +18637,23 @@ snapshots:
       '@smthrs/engine': 0.35.0(901211e068c051014614cdcce16c0cee)
       '@smthrs/errors': 0.35.0
       '@smthrs/gateway': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/integrations': 0.35.0(82b4560c14b10c676550965547d001f8)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/protocol': 0.35.0
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/time-travel': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/ui-styleguide': 0.35.0
       '@smthrs/usage': 0.35.0
       cron-parser: 5.10.7
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       hono: 4.13.27
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       ws: 8.23.0(bufferutil@4.2.0)(utf-8-validate@6.1.0)
     optionalDependencies:
-      playwright: 1.66.0
+      playwright: 1.66.0(devtools-protocol@0.0.1717327)
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
       - '@cloudflare/workers-types'
@@ -18671,14 +18689,14 @@ snapshots:
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/engine': 0.35.0(901211e068c051014614cdcce16c0cee)
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/herdr': 0.35.0
       '@smthrs/react-reconciler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       zod: 4.6.7
     optionalDependencies:
-      smthrs: 0.35.0(3c3eb6c682c5072213c60be4c4330329)
+      smthrs: 0.35.0(75b1979d231d1ef90d1f59d505d750a3)
     transitivePeerDependencies:
       - '@aws-sdk/client-rds-data'
       - '@cloudflare/workers-types'
@@ -18713,12 +18731,12 @@ snapshots:
       '@smthrs/db': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/driver': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/errors': 0.35.0
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/react-reconciler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/vcs': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       picocolors: 1.1.1
     transitivePeerDependencies:
@@ -20601,27 +20619,27 @@ snapshots:
     transitivePeerDependencies:
       - electron-builder-squirrel-windows
 
-  dom-serializer@1.4.1:
+  dom-serializer@3.2.0:
     dependencies:
-      domelementtype: 2.3.0
-      domhandler: 4.3.1
-      entities: 2.2.0
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
+      entities: 9.0.0
 
-  domelementtype@2.3.0: {}
+  domelementtype@3.0.0: {}
 
-  domhandler@4.3.1:
+  domhandler@6.0.1:
     dependencies:
-      domelementtype: 2.3.0
+      domelementtype: 3.0.0
 
   dompurify@3.5.0:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
-  domutils@2.8.0:
+  domutils@4.1.2:
     dependencies:
-      dom-serializer: 1.4.1
-      domelementtype: 2.3.0
-      domhandler: 4.3.1
+      dom-serializer: 3.2.0
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
 
   dotenv-expand@11.0.7:
     dependencies:
@@ -20635,9 +20653,9 @@ snapshots:
 
   dotenv@18.0.10: {}
 
-  drizzle-orm@0.45.2(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2):
+  drizzle-orm@0.45.2(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0):
     optionalDependencies:
-      '@electric-sql/pglite': 0.4.6
+      '@electric-sql/pglite': 0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@opentelemetry/api': 1.9.1
       '@upstash/redis': 1.41.1
       pg: 8.23.1
@@ -20645,9 +20663,9 @@ snapshots:
       react: 19.3.1
       sql.js: 1.14.2
 
-  drizzle-orm@0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2):
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0):
     optionalDependencies:
-      '@electric-sql/pglite': 0.4.6
+      '@electric-sql/pglite': 0.4.6(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@opentelemetry/api': 1.9.1
       '@upstash/redis': 1.41.1
       pg: 8.23.1
@@ -20655,9 +20673,9 @@ snapshots:
       react: 19.3.1
       sql.js: 1.14.2
 
-  drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2):
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0):
     optionalDependencies:
-      '@electric-sql/pglite': 0.5.17
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@opentelemetry/api': 1.9.1
       '@upstash/redis': 1.41.1
       pg: 8.23.1
@@ -20665,14 +20683,14 @@ snapshots:
       react: 19.3.1
       sql.js: 1.14.2
 
-  drizzle-zod@0.8.3(drizzle-orm@0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(zod@4.6.7):
+  drizzle-zod@0.8.3(bufferutil@4.2.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(utf-8-validate@6.1.0)(zod@4.6.7):
     dependencies:
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       zod: 4.6.7
 
-  drizzle-zod@0.8.3(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(zod@4.6.7):
+  drizzle-zod@0.8.3(bufferutil@4.2.0)(drizzle-orm@0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2))(utf-8-validate@6.1.0)(zod@4.6.7):
     dependencies:
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       zod: 4.6.7
 
   duck@0.1.12:
@@ -20783,11 +20801,11 @@ snapshots:
       graceful-fs: 4.2.12
       tapable: 2.3.6
 
-  entities@2.2.0: {}
-
   entities@4.5.0: {}
 
   entities@7.0.1: {}
+
+  entities@8.1.0: {}
 
   entities@9.0.0: {}
 
@@ -21600,12 +21618,12 @@ snapshots:
 
   html5-qrcode@2.3.8: {}
 
-  htmlparser2@6.1.0:
+  htmlparser2@12.0.0:
     dependencies:
-      domelementtype: 2.3.0
-      domhandler: 4.3.1
-      domutils: 2.8.0
-      entities: 2.2.0
+      domelementtype: 3.0.0
+      domhandler: 6.0.1
+      domutils: 4.1.2
+      entities: 8.1.0
 
   http-errors@2.0.1:
     dependencies:
@@ -21883,7 +21901,7 @@ snapshots:
 
   jsbi@3.2.5: {}
 
-  jsdom@31.0.1(@noble/hashes@2.5.0):
+  jsdom@31.0.1(@napi-rs/canvas@0.1.100)(@noble/hashes@2.5.0):
     dependencies:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.5.0)
       bcp-47: 2.1.2
@@ -21903,6 +21921,8 @@ snapshots:
       whatwg-mimetype: 5.0.0
       whatwg-url: 17.3.2(@noble/hashes@2.5.0)
       xml-name-validator: 5.0.0
+    optionalDependencies:
+      '@napi-rs/canvas': 0.1.100
 
   json-bigint@1.0.0:
     dependencies:
@@ -22183,7 +22203,7 @@ snapshots:
       micromark-util-types: 2.0.3
       unist-util-stringify-position: 4.0.0
 
-  mdast-util-gfm-autolink-literal@2.1.2:
+  mdast-util-gfm-autolink-literal@2.1.2(supports-color@7.2.0):
     dependencies:
       '@types/mdast': 4.0.4
       ccount: 2.0.1
@@ -22228,7 +22248,7 @@ snapshots:
   mdast-util-gfm@3.1.0(supports-color@7.2.0):
     dependencies:
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
-      mdast-util-gfm-autolink-literal: 2.1.2
+      mdast-util-gfm-autolink-literal: 2.1.2(supports-color@7.2.0)
       mdast-util-gfm-footnote: 2.1.0(supports-color@7.2.0)
       mdast-util-gfm-strikethrough: 2.0.1(supports-color@7.2.0)
       mdast-util-gfm-table: 2.0.1(supports-color@7.2.0)
@@ -23127,14 +23147,14 @@ snapshots:
       pvutils: 1.2.0
       tslib: 2.9.1
 
-  playwright-core@1.66.0:
+  playwright-core@1.66.0(devtools-protocol@0.0.1717327):
     optionalDependencies:
       chromium-bidi: 15.0.0(devtools-protocol@0.0.1717327)
       zod: 4.6.7
 
-  playwright@1.66.0:
+  playwright@1.66.0(devtools-protocol@0.0.1717327):
     dependencies:
-      playwright-core: 1.66.0
+      playwright-core: 1.66.0(devtools-protocol@0.0.1717327)
 
   plist@3.1.0:
     dependencies:
@@ -24065,20 +24085,20 @@ snapshots:
       '@smithers-orchestrator/errors': 0.22.0
       '@smithers-orchestrator/gateway-client': 0.22.0
       '@smithers-orchestrator/gateway-react': 0.22.0(react@19.3.1)(react-dom@19.3.1(react@19.3.1))
-      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/graph': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/memory': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/observability': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       '@smithers-orchestrator/openapi': 0.22.0(91256cd817c0a339ef737a8fa6025883)
       '@smithers-orchestrator/react-reconciler': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/sandbox': 0.22.0(e766a8306f2d0d44c10849109a1562cd)
-      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smithers-orchestrator/scheduler': 0.22.0(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smithers-orchestrator/scorers': 0.22.0(770bbb5d09aabb7b4d9e834c196f9022)
       '@smithers-orchestrator/server': 0.22.0(7641d49440cff3e24e3ca9760729f612)
       '@smithers-orchestrator/time-travel': 0.22.0(a02fffa886ab036d450cc343eca13934)
       '@smithers-orchestrator/vcs': 0.22.0(081c52ec637c3178dab6c23289ac66ef)
       ai: 6.0.349(zod@4.6.7)
       diff: 9.0.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.4.6)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 3.22.6
       incur: 0.4.26
       react: 19.3.1
@@ -24112,13 +24132,13 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  smthrs@0.35.0(3c3eb6c682c5072213c60be4c4330329):
+  smthrs@0.35.0(75b1979d231d1ef90d1f59d505d750a3):
     dependencies:
       '@effect/platform-node-shared': 4.0.0-beta.105(bufferutil@4.2.0)(effect@4.0.0-beta.105)(utf-8-validate@6.1.0)
       '@mdx-js/esbuild': 3.1.1(esbuild@0.28.2)(supports-color@7.2.0)
       '@smthrs/agents': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@smthrs/aws': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/cli': 0.35.0(323f53145362d867ee97171e218c6fab)
+      '@smthrs/cli': 0.35.0(ed28289ed0d16e2fffd924934c1dcc28)
       '@smthrs/cloudflare': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/components': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
       '@smthrs/control-plane': 0.35.0
@@ -24131,16 +24151,16 @@ snapshots:
       '@smthrs/gateway-react': 0.35.0(@tanstack/query-core@5.108.0)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(supports-color@7.2.0)(typescript@7.0.2)
       '@smthrs/gateway-ui': 0.35.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@shikijs/themes@4.5.0)(@tanstack/query-core@5.108.0)(@types/react@19.3.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(immer@11.2.15)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(redux@5.0.1)(supports-color@7.2.0)(typescript@7.0.2)
       '@smthrs/gcp': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/graph': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/memory': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/microsandbox': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/observability': 0.35.0(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       '@smthrs/openapi': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/react-reconciler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/sandbox': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
-      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      '@smthrs/scheduler': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       '@smthrs/scorers': 0.35.0(@electric-sql/pglite@0.5.17)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.8)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(supports-color@7.2.0)(utf-8-validate@6.1.0)
-      '@smthrs/server': 0.35.0(bacd9e514365f817e4c9adc659d42f06)
+      '@smthrs/server': 0.35.0(282f0ce836c536c50a78e7f5fea47f78)
       '@smthrs/telegram': 0.35.0
       '@smthrs/testing': 0.35.0(dcd44adbb10dd7fc74fbf9af7c1dc390)
       '@smthrs/time-travel': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
@@ -24151,14 +24171,14 @@ snapshots:
       '@smthrs/xstate': 0.35.0(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@opentelemetry/api-logs@0.223.3)(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-node@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-web@2.12.0(@opentelemetry/api@1.9.1))(@opentelemetry/semantic-conventions@1.45.0)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       ai: 7.1.10(zod@4.6.7)
       diff: 9.0.0
-      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)
+      drizzle-orm: 0.45.4(@electric-sql/pglite@0.5.17)(@opentelemetry/api@1.9.1)(@upstash/redis@1.41.1)(bufferutil@4.2.0)(pg@8.23.1)(postgres@4.3.0)(sql.js@1.14.2)(utf-8-validate@6.1.0)
       effect: 4.0.0-beta.105
       incur: 0.4.26
       react: 19.3.1
       zod: 4.6.7
     optionalDependencies:
-      '@electric-sql/pglite': 0.5.17
-      '@electric-sql/pglite-socket': 0.2.20(@electric-sql/pglite@0.5.17)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))
+      '@electric-sql/pglite': 0.5.17(bufferutil@4.2.0)(utf-8-validate@6.1.0)
+      '@electric-sql/pglite-socket': 0.2.20(@electric-sql/pglite@0.5.17)(@electric-sql/pglite-age@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_hashids@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_ivm@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_textsearch@0.0.19(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pg_uuidv7@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgtap@0.0.18(@electric-sql/pglite@0.5.17))(@electric-sql/pglite-pgvector@0.0.18(@electric-sql/pglite@0.5.17))(bufferutil@4.2.0)(utf-8-validate@6.1.0)
       pg: 8.23.1
     transitivePeerDependencies:
       - '@aws-sdk/client-cloudwatch-logs'
@@ -24383,7 +24403,7 @@ snapshots:
       async-mutex: 0.3.2
       big-integer: 1.6.52
       buffer: 6.0.3
-      htmlparser2: 6.1.0
+      htmlparser2: 12.0.0
       mime: 3.0.0
       node-localstorage: 2.2.1
       pako: 2.2.0
@@ -24803,7 +24823,7 @@ snapshots:
       jiti: 2.7.0
       yaml: 2.9.1
 
-  vitest@5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  vitest@5.1.1(@noble/hashes@2.5.0)(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(jsdom@31.0.1(@napi-rs/canvas@0.1.100))(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/mocker': 5.1.1(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -24822,7 +24842,7 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.1
       '@types/node': 26.6.12
-      jsdom: 31.0.1(@noble/hashes@2.5.0)
+      jsdom: 31.0.1(@napi-rs/canvas@0.1.100)(@noble/hashes@2.5.0)
     transitivePeerDependencies:
       - msw
 

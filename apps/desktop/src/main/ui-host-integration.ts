@@ -846,7 +846,7 @@ export class NativeUiBackend implements UiHostBackend {
     const key = sourceKey(target, runId);
     const response = await this.fetch(
       `${ready.url}/chat/runs/${encodeURIComponent(runId)}/events?after=${host.canonicalCursor(key).cursor}`,
-      { signal },
+      { signal, headers: { "x-doolittle-text-ranges": "1" } },
     );
     if (!response.ok || !response.body)
       throw new Error("Run event feed is unavailable.");
@@ -880,7 +880,24 @@ export class NativeUiBackend implements UiHostBackend {
         let eventId = Number(frame.data.event_id);
         const prior = host.canonicalCursor(key);
         if (eventId <= prior.cursor) continue;
-        replayGap ||= eventId > prior.cursor + 1;
+        // A range is acknowledged atomically. Never append a partial overlap.
+        if (frame.event === "response.output_text.range") {
+          const first = frame.data.first_event_id;
+          if (
+            typeof first !== "number" ||
+            !Number.isSafeInteger(first) ||
+            first <= prior.cursor ||
+            first >= eventId ||
+            typeof frame.data.delta !== "string" ||
+            !frame.data.delta ||
+            frame.data.delta.length > 16_384 ||
+            typeof frame.data.id !== "string" ||
+            frame.data.id.length > 128
+          )
+            throw new Error("Invalid native text range.");
+          replayGap ||= first > prior.cursor + 1;
+          frame.event = "response.output_text.delta";
+        } else replayGap ||= eventId > prior.cursor + 1;
         if (prior.replayGap && frame.event === "response.output_text.delta")
           continue;
         const projected = projectNativeUiEvent(
@@ -967,14 +984,26 @@ export function projectNativeUiEvent(
       throw new Error("Invalid native text delta.");
     if (replayGap) return [];
     const deltas: UiHostEventInput[] = [];
-    for (let index = 0; index < data.delta.length; index += 2_048)
+    for (let index = 0; index < data.delta.length; ) {
+      let end = Math.min(index + 2_048, data.delta.length);
+      // Keep supplementary characters intact at UI event boundaries.
+      if (
+        end < data.delta.length &&
+        data.delta.charCodeAt(end - 1) >= 0xd800 &&
+        data.delta.charCodeAt(end - 1) <= 0xdbff &&
+        data.delta.charCodeAt(end) >= 0xdc00 &&
+        data.delta.charCodeAt(end) <= 0xdfff
+      )
+        end--;
       deltas.push({
         type: "message.delta",
         ...base,
         messageId,
-        text: data.delta.slice(index, index + 2_048),
+        text: data.delta.slice(index, end),
         sourceBotId: target.botId,
       });
+      index = end;
+    }
     return deltas;
   }
   if (event === "response.created")

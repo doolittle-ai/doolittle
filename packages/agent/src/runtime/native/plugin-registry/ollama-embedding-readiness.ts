@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type IAgentRuntime,
   ModelType,
@@ -5,6 +6,7 @@ import {
   type Plugin,
 } from "@elizaos/core";
 import type { EnvConfig } from "../../../types/runtime/index";
+import { localInference } from "./local-inference";
 import { checkOllamaReadiness } from "./ollama-readiness";
 
 function setting(runtime: IAgentRuntime, name: string, fallback: string) {
@@ -69,52 +71,97 @@ export function withOllamaEmbeddingReadiness(
     return new NoModelProviderConfiguredError(message);
   };
 
+  // Recall, context composition and the SDK queue can embed the same
+  // message interleaved with other reports. Keep a small per-runtime window
+  // keyed by endpoint, model and digest. Never retain the original input.
+  type Entry = { expires: number; value: ReturnType<typeof embedding> };
+  const cache = new WeakMap<IAgentRuntime, Map<string, Entry>>();
+  const compute: typeof embedding = async (runtime, params) => {
+    const model = setting(
+      runtime,
+      "OLLAMA_EMBEDDING_MODEL",
+      config.ollamaEmbeddingModel,
+    );
+    const availability = await checkOllamaReadiness(
+      setting(runtime, "OLLAMA_API_ENDPOINT", config.ollamaApiEndpoint),
+      model,
+      runtime.fetch,
+    );
+    if (!availability.ready) throw unavailable(runtime, availability.detail);
+
+    try {
+      const vector = await localInference(
+        setting(runtime, "OLLAMA_API_ENDPOINT", config.ollamaApiEndpoint),
+        "embedding",
+        () => embedding(runtime, params),
+      );
+      // A deferred startup did not initialize the adapter's vector dimension.
+      // Use the real result and public SDK adapter API before returning a
+      // vector that a memory service could persist. Never guess dimensions.
+      if (params !== null && deferred.has(runtime)) {
+        if (!Array.isArray(vector) || vector.length === 0) {
+          throw new Error("Ollama returned an invalid embedding vector.");
+        }
+        let recovery = recovering.get(runtime);
+        if (!recovery) {
+          recovery = runtime.adapter
+            .ensureEmbeddingDimension(vector.length)
+            .finally(() => {
+              recovering.delete(runtime);
+            });
+          recovering.set(runtime, recovery);
+        }
+        await recovery;
+      }
+      deferred.delete(runtime);
+      return vector;
+    } catch (error) {
+      if (params !== null) throw error;
+      throw unavailable(
+        runtime,
+        "Ollama could not initialize its embedding model. Check `ollama list` and the server logs, then retry.",
+      );
+    }
+  };
   return {
     ...plugin,
     models: {
       ...plugin.models,
       [ModelType.TEXT_EMBEDDING]: async (runtime, params) => {
-        const model = setting(
-          runtime,
-          "OLLAMA_EMBEDDING_MODEL",
-          config.ollamaEmbeddingModel,
-        );
-        const availability = await checkOllamaReadiness(
-          setting(runtime, "OLLAMA_API_ENDPOINT", config.ollamaApiEndpoint),
-          model,
-          runtime.fetch,
-        );
-        if (!availability.ready)
-          throw unavailable(runtime, availability.detail);
-
+        const text = typeof params === "string" ? params : params?.text;
+        if (typeof text !== "string" || !text.trim())
+          return compute(runtime, params);
+        const key = createHash("sha256")
+          .update(
+            JSON.stringify([
+              setting(runtime, "OLLAMA_API_ENDPOINT", config.ollamaApiEndpoint),
+              setting(
+                runtime,
+                "OLLAMA_EMBEDDING_MODEL",
+                config.ollamaEmbeddingModel,
+              ),
+              text,
+            ]),
+          )
+          .digest("hex");
+        const now = performance.now();
+        const entries = cache.get(runtime) ?? new Map<string, Entry>();
+        cache.set(runtime, entries);
+        for (const [id, item] of entries)
+          if (item.expires <= now) entries.delete(id);
+        let entry = entries.get(key);
+        if (!entry) {
+          if (entries.size >= 8)
+            entries.delete(entries.keys().next().value as string);
+          entry = { expires: now + 2000, value: compute(runtime, params) };
+          entries.set(key, entry);
+        }
         try {
-          const vector = await embedding(runtime, params);
-          // A deferred startup did not initialize the adapter's vector dimension.
-          // Use the real result and public SDK adapter API before returning a
-          // vector that a memory service could persist. Never guess dimensions.
-          if (params !== null && deferred.has(runtime)) {
-            if (!Array.isArray(vector) || vector.length === 0) {
-              throw new Error("Ollama returned an invalid embedding vector.");
-            }
-            let recovery = recovering.get(runtime);
-            if (!recovery) {
-              recovery = runtime.adapter
-                .ensureEmbeddingDimension(vector.length)
-                .finally(() => {
-                  recovering.delete(runtime);
-                });
-              recovering.set(runtime, recovery);
-            }
-            await recovery;
-          }
-          deferred.delete(runtime);
-          return vector;
+          const vector = await entry.value;
+          return Array.isArray(vector) ? vector.slice() : vector;
         } catch (error) {
-          if (params !== null) throw error;
-          throw unavailable(
-            runtime,
-            "Ollama could not initialize its embedding model. Check `ollama list` and the server logs, then retry.",
-          );
+          if (entries.get(key) === entry) entries.delete(key);
+          throw error;
         }
       },
     },

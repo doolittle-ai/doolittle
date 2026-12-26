@@ -6,6 +6,7 @@ import {
   ContextActionTriggerSlot,
   Input,
 } from "@doolittle/ui";
+import { useVisibleInterval } from "@doolittle/ui/environment";
 import { Film, Image, Music2, RefreshCw } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -165,16 +166,16 @@ export function MediaLibraryTab({
     },
   ];
 
+  useVisibleInterval(() => library.reload(), 6000, active);
   useEffect(() => {
     if (!active) return;
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") library.reload();
     };
-    const interval = window.setInterval(refreshWhenVisible, 6_000);
+
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };

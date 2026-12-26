@@ -262,3 +262,57 @@ it("names the failed operation when the secret inventory cannot load", async () 
     vi.mocked(desktopRequest).mockReset();
   }
 });
+
+it("tests a saved Exa key without revealing it and asks before removing it", async () => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const saved = { keys: ["EXA_API_KEY"] };
+  desktopQueryClient.setQueryData(
+    [apiResourceCacheKey("/secrets", [true])],
+    saved,
+  );
+  const request = vi.mocked(desktopRequest).mockImplementation(async (path) => {
+    if (path === "/secrets/exa/test")
+      return { ok: true, message: "Exa returned 3 sources." };
+    if (path === "/secrets/exa/remove") return { removed: true };
+    return saved;
+  });
+  const click = async (label: string) => {
+    const button = [...container.querySelectorAll("button")].find(
+      (el) => el.textContent === label,
+    );
+    if (!button) throw new Error(`No button labeled ${label}`);
+    await act(async () => button.click());
+  };
+  try {
+    await act(async () => root.render(<KeysPage active />));
+    expect(request.mock.calls.every(([path]) => path === "/secrets")).toBe(
+      true,
+    );
+    await click("Test search");
+    expect(container.textContent).toContain("Exa returned 3 sources.");
+    expect(request).toHaveBeenCalledWith("/secrets/exa/test", "POST", {
+      key: "EXA_API_KEY",
+    });
+    await click("Remove saved key");
+    expect(
+      request.mock.calls.some(([path]) => path === "/secrets/exa/remove"),
+    ).toBe(false);
+    await click("Confirm removal");
+    expect(request).toHaveBeenCalledWith("/secrets/exa/remove", "POST", {
+      key: "EXA_API_KEY",
+    });
+    expect(request.mock.calls.some(([path]) => path === "/secrets/get")).toBe(
+      false,
+    );
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    desktopQueryClient.clear();
+    request.mockReset();
+  }
+});

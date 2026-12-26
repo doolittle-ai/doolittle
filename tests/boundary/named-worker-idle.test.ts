@@ -26,8 +26,13 @@ it("reports only worker idleness and protects approvals, active runs, commands a
   const runs = vi.fn<() => object[]>(() => []);
   const inputs = vi.fn<() => object[]>(() => []);
   const approvals = vi.fn<() => object[]>(() => []);
+  const hasProtocolSessions = vi.fn(() => false);
+  const getTasks = vi.fn<() => Promise<object[]>>(async () => []);
+  const listTasks = vi.fn<() => Promise<object[]>>(async () => []);
   const context = {
+    runtime: { getTasks, getService: () => ({ listTasks }) },
     services: {
+      acp: { hasProtocolSessions },
       runController: { listReceiptStatuses: runs },
       inputRequests: { list: inputs },
       executionApprovals: { list: approvals },
@@ -52,6 +57,21 @@ it("reports only worker idleness and protects approvals, active runs, commands a
     expect(await read()).toEqual({ idle: false });
     expect(inputs).toHaveBeenCalledWith("pending");
     approvals.mockReturnValueOnce([{ status: "pending" }]);
+    expect(await read()).toEqual({ idle: false });
+    hasProtocolSessions.mockReturnValueOnce(true);
+    expect(await read()).toEqual({ idle: false });
+    getTasks.mockResolvedValueOnce([{ name: "BACKGROUND_JOB" }]);
+    expect(await read()).toEqual({ idle: false });
+    getTasks.mockRejectedValueOnce(new Error("unavailable"));
+    expect(await read()).toEqual({ idle: false });
+    listTasks.mockResolvedValueOnce([{ status: "active" }]);
+    expect(await read()).toEqual({ idle: false });
+    listTasks.mockResolvedValueOnce([{ status: "done" }]);
+    expect(await read()).toEqual({ idle: true });
+    listTasks.mockImplementationOnce(async () => {
+      runs.mockReturnValueOnce([{ status: "running" }]);
+      return [];
+    });
     expect(await read()).toEqual({ idle: false });
 
     await runWithConversationWorkspace(

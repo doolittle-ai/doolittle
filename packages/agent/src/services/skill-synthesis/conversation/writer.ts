@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { serializeSkillFile } from "@elizaos/skills/index";
+import { skillTools } from "../../skills/sdk";
 
 import type { ConversationAnalysisInput } from "./types";
 
@@ -52,7 +52,7 @@ export function writeConversationSkillDocument(
     "## Usage",
     "Review the key steps above and adapt them to the current task context.",
   ].join("\n");
-  const content = serializeSkillFile(
+  const content = skillTools().serializeSkillFile(
     {
       name: skillName,
       description,

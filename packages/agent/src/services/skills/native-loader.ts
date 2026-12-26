@@ -1,13 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { relative } from "node:path";
-import {
-  buildSkillCommandSpecs,
-  loadSkillEntries,
-  type SkillCommandSpec,
-  type SkillEntry,
-} from "@elizaos/skills/index";
+import type { SkillCommandSpec, SkillEntry } from "@elizaos/skills/index";
 import type { SkillDocument } from "../../types/index";
 import { isUnderPath, stripSkillSuffix, titleFromPath } from "./paths";
+import { skillTools } from "./sdk";
 import type { NativeSkillRoots, SkillSource } from "./types";
 
 export interface LoadedNativeSkills {
@@ -21,6 +17,7 @@ export function loadNativeSkills(params: {
   workspaceDir: string;
   roots: NativeSkillRoots;
 }): LoadedNativeSkills {
+  const { buildSkillCommandSpecs, loadSkillEntries } = skillTools();
   const entries = loadSkillEntries({
     cwd: params.workspaceDir,
     skillPaths: [params.skillsDir],

@@ -6,8 +6,27 @@ ElizaOS 2.0 beta line.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-26
+
+### Added
+
+- Set up Exa in **Settings → Models & accounts → Credentials**. Run one
+  test search, then use `/web` in the lead chat or CLI without a connected
+  text model. Search by site and publication date, choose Lite mode, and
+  review sources, highlights and reported cost. Exa requires your own key
+  and may charge per search.
+- Continue work in a separate agent conversation with Hermes or OpenClaw.
+  The lead keeps the original conversation and can recall relevant handoff
+  notes when semantic memory is available.
+- Select the Wafer preset in Models for OpenAI-compatible inference.
+
 ### Changed
 
+- Idle named workers can retire while the desktop is hidden. Active turns
+  and background work keep their workers running. Reopening a chat restores
+  the same conversation.
+- Load more of the ElizaOS runtime on demand and reclaim idle renderer
+  memory earlier on macOS. Electron remains the desktop application.
 - Open local desktop history while the agent resumes scheduled work. On a new
   profile, browsing leaves the agent and its database idle until first use.
 - Share one database driver across ElizaOS SQL, auth and Drizzle. Desktop
@@ -15,6 +34,11 @@ ElizaOS 2.0 beta line.
   Standard builds retain PDF text extraction and Smithers SQLite.
 - Compact repeated tool results within each continuation request and scope
   Codex prompt cache hints to the active conversation, account and model.
+
+### Fixed
+
+- Updated Telegram's HTML parser dependency to remove the affected
+  domutils versions from the production dependency graph.
 
 ## [0.1.5] - 2026-11-30
 
@@ -645,5 +669,6 @@ defect confirmed by reproduction before fixing.
   maintainer records, corrected workspace and Eliza ownership maps, and removed
   stale migration-era wording and checkout-specific verification claims.
 
-[Unreleased]: https://github.com/SYMBaiEX/doolittle/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/doolittle-ai/doolittle/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/doolittle-ai/doolittle/releases/tag/v0.1.6
 [0.1.0]: https://github.com/SYMBaiEX/doolittle/releases/tag/v0.1.0

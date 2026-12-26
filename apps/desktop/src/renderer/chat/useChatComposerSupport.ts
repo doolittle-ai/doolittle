@@ -15,6 +15,7 @@ import type {
   SessionUsageSummary,
 } from "../../shared/contracts";
 import {
+  commandCompletionQuery,
   commandCompletions,
   commandCompletionText,
 } from "../command-completion";
@@ -44,6 +45,7 @@ export interface CommandCatalogState {
 
 export interface UseChatComposerSupportOptions {
   backendReady: boolean;
+  usageReady: boolean;
   /** Changes whenever the live runtime workspace changes. */
   workspacePath?: string;
   commandMenuDismissed: boolean;
@@ -61,7 +63,6 @@ export interface ChatComposerSupportState {
   commandCatalog: CommandCatalogState;
   commandSuggestions: CommandCatalogItem[];
   memoryMatches: ChatMemoryMatchState;
-  refreshSessionUsage: (sessionId: string) => Promise<void>;
   selectCommandSuggestion: (command: CommandCatalogItem) => void;
   selectedContext: ContextPressureSnapshot | undefined;
   selectedContextLabel: string;
@@ -73,6 +74,7 @@ export interface ChatComposerSupportState {
 
 export function useChatComposerSupport({
   backendReady,
+  usageReady,
   workspacePath = "",
   commandMenuDismissed,
   composerRef,
@@ -157,15 +159,17 @@ export function useChatComposerSupport({
   );
 
   useEffect(() => {
-    if (!backendReady) {
+    if (!backendReady || !usageReady) {
       setUsageLoading("");
       return;
     }
     void refreshSessionUsage(selectedId);
-  }, [backendReady, refreshSessionUsage, selectedId]);
+  }, [backendReady, usageReady, refreshSessionUsage, selectedId]);
 
+  // Completion is the only consumer. Ordinary drafts need no command request.
+  const wantsCommands = commandCompletionQuery(draft) !== null;
   useEffect(() => {
-    if (!backendReady) {
+    if (!backendReady || !wantsCommands) {
       setCommandCatalog({ commands: [], error: "" });
       return;
     }
@@ -197,7 +201,7 @@ export function useChatComposerSupport({
     return () => {
       cancelled = true;
     };
-  }, [backendReady, workspacePath, botId]);
+  }, [backendReady, wantsCommands, workspacePath, botId]);
 
   useEffect(() => {
     const query = draft.trim();
@@ -265,7 +269,7 @@ export function useChatComposerSupport({
     [composerRef, setCommandMenuDismissed, setDraft, setQueueAnnouncement],
   );
   const selectedContext = sessionUsage[selectedId];
-  const selectedUsageError = usageErrors[selectedId];
+  const selectedUsageError = usageReady ? usageErrors[selectedId] : undefined;
   const selectedContextPercent = selectedContext
     ? clampContextPercent(selectedContext.percent)
     : 0;
@@ -282,7 +286,6 @@ export function useChatComposerSupport({
     commandCatalog,
     commandSuggestions,
     memoryMatches,
-    refreshSessionUsage,
     selectCommandSuggestion,
     selectedContext,
     selectedContextLabel,

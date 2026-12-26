@@ -70,6 +70,12 @@ export function createWorkerHostBridge({
         };
 
         switch (request.operation) {
+          case "handoff.dispatch":
+            return await (await import("../handoff")).dispatchApproved(
+              botId,
+              request.payload,
+              signal,
+            );
           case "workspace.resolve": {
             const payload = request.payload as {
               sessionId?: unknown;

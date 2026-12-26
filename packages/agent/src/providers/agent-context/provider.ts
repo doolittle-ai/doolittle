@@ -5,8 +5,10 @@ import {
   type Memory,
   type Provider,
   type ProviderResult,
+  type ResponseHandlerFieldEvaluator,
   type State,
 } from "@elizaos/core";
+import { recallHandoffs } from "../../runtime/handoff-memory";
 import { messageUserId } from "../../runtime/message-user";
 import { getEffectiveSkills } from "../../runtime/native/service-bridge/autonomous/index";
 import { getEffectiveDelegationTasks } from "../../runtime/native/service-bridge/delegation/index";
@@ -27,6 +29,7 @@ import {
   recentMutationHistory,
   renderWorkspaceMutationExecutionContract,
 } from "../../runtime/workspace-mutation-intent";
+import { currentConversationWorkspace } from "../../runtime/workspace-scope";
 import {
   buildDelegationProjectionOverview,
   buildDelegationProjectionWorkers,
@@ -117,6 +120,43 @@ function isDesktopTurn(message: Memory): boolean {
     content.source === "desktop" || metadata?.doolittle?.source === "desktop"
   );
 }
+
+// ElizaOS limits the initial response to a fixed set of providers. Use the
+// field context for direct replies and the core provider for planning.
+const turnReports = new WeakMap<
+  Memory,
+  { scope: object; query: string; reports: Promise<string> }
+>();
+function handoffContext(runtime: IAgentRuntime, message: Memory) {
+  const scope = currentConversationWorkspace();
+  if (
+    !scope ||
+    !isDesktopTurn(message) ||
+    scope.sessionId !== sessionIdFor(message) ||
+    /^(automation|consult):/.test(scope.sessionId)
+  )
+    return "";
+  const query = getMemoryText(message);
+  const prior = turnReports.get(message);
+  if (prior?.scope === scope && prior.query === query) return prior.reports;
+  const reports = recallHandoffs(runtime, scope.projectId, query).catch(
+    () => "",
+  );
+  turnReports.set(message, { scope, query, reports });
+  return reports;
+}
+export const handoffSourcesField: ResponseHandlerFieldEvaluator = {
+  name: "handoffSources",
+  description:
+    "List the external agents whose quoted reports inform your answer. Attribute their findings in your reply. Use an empty list when none apply.",
+  schema: {
+    type: "array",
+    items: { type: "string", enum: ["hermes", "openclaw"] },
+  },
+  shouldRun: async ({ runtime, message }) =>
+    Boolean(await handoffContext(runtime, message)),
+  getContext: ({ runtime, message }) => handoffContext(runtime, message),
+};
 
 function renderAcpEditorContext(
   services: AppServices,
@@ -322,7 +362,11 @@ export function createAgentContextProviders(services: AppServices): Provider[] {
       runtime: IAgentRuntime,
       message: Memory,
       _state: State,
-    ): Promise<ProviderResult> => coreContextResult(services, runtime, message),
+    ): Promise<ProviderResult> => {
+      const core = coreContextResult(services, runtime, message);
+      const reports = await handoffContext(runtime, message);
+      return reports ? { ...core, text: `${core.text}\n\n${reports}` } : core;
+    },
   };
 
   const workspaceProvider: Provider = {

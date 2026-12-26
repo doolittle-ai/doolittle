@@ -1,6 +1,6 @@
 {
   "name": "@doolittle/cli",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "Doolittle terminal chat, fullscreen cockpit, commands and runtime process host.",
@@ -51,7 +51,8 @@
     "@elizaos/skills": "2.0.11-beta.7",
     "@elizaos/auth": "2.0.5",
     "@elizaos/plugin-assistant": "2.0.5",
-    "@elizaos/plugin-sql": "2.0.5"
+    "@elizaos/plugin-sql": "2.0.5",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/blessed": "^0.1.27"

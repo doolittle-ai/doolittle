@@ -6,8 +6,10 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import {
+  lazy,
   memo,
   type RefObject,
+  Suspense,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,7 +17,7 @@ import {
 } from "react";
 import { UiIcon } from "../components/UiIcon";
 import { useWorkspaceState } from "../session-workspace/chat-workspace-store";
-import { ChatMessage } from "./ChatMessage";
+
 import { TRANSCRIPT_PAGE_SIZE } from "./history-pagination";
 import { getMessageActions, MessageCopyButton } from "./MessageActions";
 import type {
@@ -27,6 +29,11 @@ import type {
 } from "./models";
 import { Welcome } from "./Welcome";
 import "./chat-transcript.css";
+
+// Empty chats need the welcome surface and composer, but no Markdown or tool UI.
+const ChatMessage = lazy(() =>
+  import("./ChatMessage").then(({ ChatMessage }) => ({ default: ChatMessage })),
+);
 
 export interface ChatTranscriptProps {
   sessionId: string;
@@ -509,7 +516,11 @@ export function ChatTranscript({
               ) : null}
             </div>
           ) : null}
-          {rows}
+          <Suspense
+            fallback={<StateSurface kind="loading" title="Loading messages…" />}
+          >
+            {rows}
+          </Suspense>
         </>
       ) : (
         <Welcome

@@ -105,7 +105,7 @@ function safeLimit(
 export function installSharedEngineHost(
   entryUrl: string | URL,
   options: SharedEngineHostOptions = {},
-): { stopAll: () => Promise<void> } | undefined {
+): { stopAll: () => Promise<void>; hasWorkers: () => boolean } | undefined {
   const ipc = options.ipc ?? process;
   if (
     !(
@@ -502,5 +502,5 @@ export function installSharedEngineHost(
     disconnected = true;
     void stopAll().catch(() => {});
   });
-  return { stopAll };
+  return { stopAll, hasWorkers: () => residents.size > 0 };
 }

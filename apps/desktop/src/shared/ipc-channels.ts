@@ -32,6 +32,7 @@ export const desktopIpcChannels = {
     providerAuthSubmitCode: "provider-auth:submit-code",
     providerAuthCancel: "provider-auth:cancel",
     providerAuthAcknowledge: "provider-auth:acknowledge",
+    agentBranch: "agent:branch",
     agentRequest: "agent:request",
     agentRequestCancel: "agent:request-cancel",
     terminalRunConfirmed: "terminal:run-confirmed",
@@ -58,6 +59,7 @@ export const desktopIpcChannels = {
     appCommand: "app:command",
     updateState: "update:state",
     terminalEvent: "terminal:event",
+    branchText: "agent:branch-text",
     chatEvent: "chat:event",
   },
 } as const;

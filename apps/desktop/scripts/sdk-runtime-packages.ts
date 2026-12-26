@@ -10,8 +10,17 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { nodeFileTrace, resolve as resolveDependency } from "@vercel/nft";
 import { transformSync } from "esbuild";
+import {
+  desktopBundleEntries,
+  desktopDrizzleArchive,
+  desktopMcpEntry,
+  desktopPgliteEntry,
+  desktopSqlEntries,
+  splitServiceEntries,
+} from "../../../packages/agent/src/runtime/application/eliza-services";
 import {
   bundleCodexNativeRequested,
   CODEX_ACP_PACKAGE,
@@ -78,6 +87,30 @@ export async function copySdkRuntimePackages(
   const entries = SDK_RUNTIME_PACKAGES.filter(
     (name) => name !== "@elizaos/agent",
   ).map((name) => createRequire(sdkPath(name)).resolve(name));
+  // The optional source build is loaded by canonical URL during activation.
+  // Seed NFT explicitly so it includes the late message, route and task imports.
+  for (const split of splitServiceEntries().values())
+    entries.push(fileURLToPath(split));
+  // Skill parsing loads synchronously on first catalog access.
+  entries.push(agentRequire.resolve("@elizaos/skills/index"));
+  // loadRegistry computes this path at runtime, outside the static graph.
+  entries.push(agentRequire.resolve("@elizaos/core/catalog/generated.json"));
+  for (const kind of ["core", "contracts"] as const) {
+    const bundle = desktopBundleEntries(kind);
+    if (!bundle) continue;
+    // Node resolves the original URL before the startup hook supplies its facade.
+    entries.push(fileURLToPath(bundle.manifest));
+    // Both synchronous parsers are required on first use by the core build.
+    if (kind === "core") {
+      const coreRequire = createRequire(sdkPath("@elizaos/core"));
+      entries.push(
+        coreRequire.resolve("markdown-it"),
+        coreRequire.resolve("yaml"),
+      );
+    }
+    for (const [original, target] of bundle.entries)
+      entries.push(fileURLToPath(original), fileURLToPath(target));
+  }
   const orchestratorRequire = createRequire(
     sdkPath("@elizaos/plugin-agent-orchestrator"),
   );
@@ -95,7 +128,13 @@ export async function copySdkRuntimePackages(
   entries.push(orchestratorRequire.resolve("smthrs"));
   // The SDK also invokes this published CJS package through createRequire.
   entries.push(orchestratorRequire.resolve("git-workspace-service"));
+  const engine = desktopPgliteEntry();
+  if (engine) entries.push(fileURLToPath(engine.split));
+  for (const { split } of desktopSqlEntries())
+    entries.push(fileURLToPath(split));
   // MCP validates untrusted tool schemas in a worker that loads Ajv by path.
+  const mcp = desktopMcpEntry();
+  if (mcp) entries.push(fileURLToPath(mcp.split));
   const mcpRequire = createRequire(sdkPath("@elizaos/plugin-mcp"));
   entries.push(mcpRequire.resolve("ajv"), mcpRequire.resolve("ajv/dist/2020"));
   entries.push(...bundleEntries);
@@ -167,6 +206,8 @@ export async function copySdkRuntimePackages(
         : source;
     },
   });
+  const drizzle = desktopDrizzleArchive();
+  if (drizzle) traced.fileList.add(relative(repoRoot, fileURLToPath(drizzle)));
   const addAssets = (path: string) => {
     for (const entry of readdirSync(path)) {
       if (entry === "node_modules") continue;

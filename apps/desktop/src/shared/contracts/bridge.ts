@@ -105,6 +105,12 @@ export interface DoolittleDesktopBridge {
   acknowledgeProviderAuth(
     provider: ProviderAuthProvider,
   ): Promise<ProviderAuthState>;
+  agentBranch(
+    request: import("../agent-branch").BranchRequest,
+  ): Promise<import("../agent-branch").Branch[]>;
+  onBranchText(
+    listener: (event: { requestId: string; text: string }) => void,
+  ): () => void;
   requestAgent(request: AgentTransportRequest): Promise<AgentTransportResponse>;
   cancelAgentRequest(requestId: string, botId?: string): Promise<void>;
   runCommand(request: DesktopCommandRequest): Promise<DesktopCommandResult>;

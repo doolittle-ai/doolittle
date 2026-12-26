@@ -37,6 +37,17 @@
   outline-offset: -2px;
 }
 
+[data-ui-material="flat"] .workbench-view-switch > button[aria-pressed="true"] {
+  background: var(--surface-soft);
+}
+
+[data-ui-material="flat"]
+  .workbench-view-switch
+  > button[aria-pressed="true"]
+  > svg {
+  color: var(--accent-text);
+}
+
 .workbench-view-switch > button:disabled {
   opacity: 0.55;
 }

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseFrontmatter } from "@elizaos/skills/index";
 import { getDefaultRepoRoot } from "../config/env/paths";
+import { skillTools } from "./skills/sdk";
 
 export interface OptionalSkillPackRecord {
   slug: string;
@@ -47,7 +47,7 @@ function collectSkillPackRecords(rootDir: string): OptionalSkillPackRecord[] {
         const relative = fullPath.slice(rootDir.length + 1);
         const parts = relative.split(/[\\/]/u);
         const title = parts.at(-2)?.replace(/-/gu, " ") ?? entry.name;
-        const { frontmatter, body } = parseFrontmatter(
+        const { frontmatter, body } = skillTools().parseFrontmatter(
           readFileSync(fullPath, "utf8"),
         );
         records.push({

@@ -8,7 +8,7 @@ import {
   type GatewayTraceRecord,
 } from "../read/history-view/index";
 import {
-  ensureGatewayJournalFile,
+  ensureGatewayJournalFiles,
   loadGatewayJournal,
 } from "../recording/journal";
 import type { GatewaySupervisionRecord } from "../supervision/index";
@@ -53,11 +53,12 @@ export function initializeGatewayRunnerPersistence(context: {
   const attachmentsPath = join(journalDir, "gateway-attachments.jsonl");
 
   mkdirSync(snapshotDir, { recursive: true });
-  mkdirSync(journalDir, { recursive: true });
-  ensureGatewayJournalFile(inboxPath);
-  ensureGatewayJournalFile(outboxPath);
-  ensureGatewayJournalFile(attachmentsPath);
-  ensureGatewayJournalFile(supervisionPath);
+  ensureGatewayJournalFiles([
+    inboxPath,
+    outboxPath,
+    attachmentsPath,
+    supervisionPath,
+  ]);
 
   const traceLog: GatewayTraceRecord[] = [];
   const inboxLog = loadGatewayJournal<GatewayInboxRecord>(inboxPath);

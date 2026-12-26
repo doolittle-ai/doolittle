@@ -244,6 +244,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
     dependencies.authorizeSender ??
     ((event: IpcMainInvokeEvent) =>
       isTrustedDesktopIpcSender(event, getMainWindow()));
+  let branch: { key: string; controller: AbortController } | undefined;
   const activeChats = new Map<string, ActiveChat>();
   const activeAgentRequests = new Map<string, ActiveAgentRequest>();
   const activeTerminalRuns = new Map<string, { controller: AbortController }>();
@@ -311,14 +312,96 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
       // successful agent or terminal result into a failed desktop request.
     }
   };
+  registerHandler(
+    invokeChannels.agentBranch,
+    async (event, request: import("../shared/agent-branch").BranchRequest) => {
+      if (!bots || !request || typeof request !== "object")
+        throw new Error("Conversation unavailable.");
+      targetBotId(request.botId);
+      if (request.action === "cancel") {
+        if (branch?.key === chatKey(event, request.requestId))
+          branch.controller.abort();
+        return [];
+      }
+      if (branch && request.action !== "list")
+        throw new Error("Finish the active handoff first.");
+      const controller = new AbortController();
+      const requestId = request.action === "send" ? request.requestId : "";
+      const current = { key: chatKey(event, requestId), controller };
+      if (request.action !== "list") branch = current;
+      const release = trackSenderCleanup(event.sender, () =>
+        controller.abort(),
+      );
+      try {
+        const { accessBranch } = await import("./agent-branch");
+        const { coordinate } = await import("./handoff");
+        return await accessBranch(request, {
+          coordinate: (job, dispatch) =>
+            coordinate(bots, request, controller.signal, job, dispatch),
+          bots,
+          canDelegate: () => {
+            const bot = bots.get(request.botId);
+            return (
+              !bot.archivedAt &&
+              bot.permissions.allowDelegation &&
+              authorizeSender(event)
+            );
+          },
+          dir: backend.getRuntimeDataDirectory(),
+          signal: controller.signal,
+          confirm: confirmSensitiveAction,
+          emit: (text) => {
+            if (!controller.signal.aborted && authorizeSender(event))
+              event.sender.send(eventChannels.branchText, { requestId, text });
+          },
+        });
+      } finally {
+        release();
+        if (branch === current) branch = undefined;
+      }
+    },
+  );
+  // Hiding a macOS window does not reliably suspend Chromium painting.
+  // Keep transport subscribers live, but coalesce the spinner and catalog
+  // refresh into one generation change when the operator returns.
+  let sleepingWindow: BrowserWindow | undefined;
+  let detachVisible: (() => void) | undefined;
+  const clearDeferredState = () => {
+    detachVisible?.();
+    detachVisible = undefined;
+    sleepingWindow?.off("closed", clearDeferredState);
+    sleepingWindow = undefined;
+  };
+  function resumePresentation() {
+    const window = sleepingWindow;
+    if (!window || window.isDestroyed()) return;
+    clearDeferredState();
+    if (getMainWindow() !== window) return;
+    const state = backend.getState();
+    window.webContents.send(
+      eventChannels.backendState,
+      state.phase === "ready" ? { ...state, reconnected: true } : state,
+    );
+  }
   const emitBackendState = () => {
     const mainWindow = getMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send(
-        eventChannels.backendState,
-        backend.getState(),
-      );
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const state = backend.getState();
+    if (
+      sleepingWindow &&
+      (sleepingWindow !== mainWindow ||
+        state.phase === "degraded" ||
+        state.phase === "stopped")
+    )
+      clearDeferredState();
+    if (sleepingWindow) return;
+    if (backend.hibernatingWhileHidden && state.phase === "booting") {
+      sleepingWindow = mainWindow;
+      detachVisible = backend.onWindowVisible(resumePresentation);
+      mainWindow.once("closed", clearDeferredState);
+      return;
     }
+    mainWindow.webContents.send(eventChannels.backendState, state);
   };
   const unsubscribeBackend = backend.subscribe(emitBackendState);
   const emitWorkspaceState = (state: WorkspaceState) => {
@@ -1141,7 +1224,12 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
   );
 
   return () => {
+    branch?.controller.abort();
+    void import("./branch-client").then(({ closeBranchConnection }) =>
+      closeBranchConnection(),
+    );
     disposeTerminals();
+    clearDeferredState();
     unsubscribeBackend();
     unsubscribeWorkspace();
     disposeDesktopControls?.();
