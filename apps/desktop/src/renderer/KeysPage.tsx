@@ -224,7 +224,7 @@ export function KeysPage({ active }: { active: boolean }) {
         message: exa
           ? exaEnv
             ? "Saved. The environment key still takes priority."
-            : "Exa key saved. Test a search or try /web in the lead chat."
+            : "Exa key saved. Ask a question in the lead chat to search automatically."
           : `Stored ${key}.`,
         tone: "good",
       });
@@ -352,7 +352,7 @@ export function KeysPage({ active }: { active: boolean }) {
                 <>
                   {exaEnv
                     ? "The launch environment supplies the active key and overrides the secret store."
-                    : "The lead agent sends public search terms and filters to Exa. Searches can use paid credits."}{" "}
+                    : "The lead agent uses Exa automatically for web searches. Public search terms and filters can use paid credits."}{" "}
                   Test search sends one query for Exa’s API documentation.
                 </>
               ) : inventoryEmpty ? (

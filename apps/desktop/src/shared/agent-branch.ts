@@ -25,6 +25,7 @@ export interface Branch {
   agent: BranchAgent;
   text: string;
   reply: string;
+  web?: import("@doolittle/contracts/web-lookup").WebEvidence;
   memoryId?: string;
   memory?: "saved" | "skipped" | "unavailable" | "pending";
   status: "complete" | "interrupted" | "cancelled";

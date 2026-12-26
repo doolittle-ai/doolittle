@@ -149,7 +149,9 @@ and verify the installed manifests against the [SDK contract](sdk.md).
 1. Open **Settings → Models & accounts → Credentials → Set up Exa**.
 2. Paste your [Exa API key](https://dashboard.exa.ai/api-keys) into **Value** and choose **Save key**. Doolittle stores it in the local encrypted credential vault. Saving does not run a search.
 3. Choose **Test search** to run one billable search for Exa's API documentation. The result shows the number of sources and the cost if Exa reports one. It uses no chat history or text model.
-4. In the desktop lead chat or CLI, try one of the following searches.
+4. In the desktop lead chat or CLI, ask “What is the latest stable version of Node.js?” or “Look up the official TypeScript documentation.” Doolittle uses Exa automatically for clear public lookups. For more complex questions the ElizaOS planner chooses when to search. Each search may use paid credits.
+
+Use `/web` for a specific query or filters. This returns the sources directly.
 
 | Goal                          | Example                                                                                |
 | ----------------------------- | -------------------------------------------------------------------------------------- |
@@ -169,8 +171,11 @@ priority over a saved key. To return to default ElizaOS search, choose
 **Remove saved key**, confirm, and unset any environment key before
 relaunching. Vault changes take effect without restarting the lead.
 
-Only use public queries. Exa receives search terms and filters from explicit
-`/web` and `!web` requests and agent-selected web searches. The agent does
+Only use public queries. Exa receives search terms and filters from automatic
+lookups, explicit `/web` and `!web` requests and agent-selected web searches.
+For a public lookup in a lead chat handoff to Hermes or OpenClaw, the
+confirmation shows the proposed query. On approval, Doolittle can send
+public Exa results to that agent. The key stays with the lead. The agent does
 not send the whole turn if the planner omits the query. Isolated workers
 do not inherit the lead's key. The SDK's web search controls still apply.
 With an Exa key, explicit searches work without a connected text model.

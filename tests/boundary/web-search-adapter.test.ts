@@ -304,3 +304,81 @@ it("stops reading oversized search responses and does not retry failed requests"
   expect((await search()).userFacingText).toContain("budget");
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+it("gates the desktop handoff search and projects sources without provider credentials", async () => {
+  const { handoffWebEvidence } = await import(
+    "../../packages/agent/src/runtime/web-lookup"
+  );
+  const { approvedWebEvidence } = await import(
+    "../../packages/contracts/src/web-lookup"
+  );
+  const query = "latest stable version of ExampleJS";
+  vi.stubEnv("EXA_API_KEY", "fixture-exa-secret");
+  vi.stubEnv("ELIZA_INLINE_WEB_SEARCH", "true");
+  vi.stubEnv("ELIZA_WEB_SEARCH", "true");
+  const fetch = vi.fn(async () =>
+    Response.json({
+      results: [
+        {
+          title: "ExampleJS",
+          url: "https://example.org/release",
+          highlights: ["Version 42"],
+          raw: "not for the agent",
+        },
+      ],
+      costDollars: { total: 0.007 },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const runtime = {
+    actions: [createShortcutCompatibleWebSearchAction()],
+    getRoom: async () => null,
+    getSetting: () => undefined,
+  } as unknown as IAgentRuntime;
+  const search = () =>
+    handoffWebEvidence(runtime, "job", query, new AbortController().signal);
+  const evidence = await search();
+  expect(evidence).toMatchObject({
+    query,
+    sources: [{ title: "ExampleJS", excerpt: "Version 42" }],
+    costUsd: 0.007,
+  });
+  expect(JSON.stringify(evidence)).not.toMatch(
+    /fixture-exa-secret|not for the agent/,
+  );
+  expect(() => approvedWebEvidence(evidence, "different")).toThrow();
+  expect(() => approvedWebEvidence(evidence)).toThrow();
+  expect(() =>
+    approvedWebEvidence(
+      { ...evidence, sources: [{ url: "file:///private", title: "invalid" }] },
+      query,
+    ),
+  ).toThrow();
+  expect(
+    approvedWebEvidence({ ...evidence, prompt: "unexpected" }, query),
+  ).toEqual(evidence);
+  vi.stubEnv("ELIZA_WEB_SEARCH", "false");
+  expect(await search()).toBeUndefined();
+  vi.stubEnv("ELIZA_WEB_SEARCH", "true");
+  vi.stubEnv("DOOLITTLE_BOT_RUNTIME", "worker");
+  expect(await search()).toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("honors an explicit web opt-out even if the planner proposes a query", async () => {
+  vi.stubEnv("EXA_API_KEY", "fixture");
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const result = await createShortcutCompatibleWebSearchAction().handler(
+    {} as IAgentRuntime,
+    {
+      content: {
+        text: "What is the latest Node.js version? Don't search the web.",
+      },
+    } as Memory,
+    undefined,
+    { parameters: { query: "Node.js version" } },
+  );
+  expect(result?.success).toBe(false);
+  expect(fetch).not.toHaveBeenCalled();
+});

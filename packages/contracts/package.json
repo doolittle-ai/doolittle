@@ -15,6 +15,7 @@
     "./model-route": "./src/model-route.ts",
     "./repository": "./src/repository.ts",
     "./wallet-activity": "./src/wallet-activity.ts",
+    "./web-lookup": "./src/web-lookup.ts",
     "./worker-host": "./src/worker-host.ts",
     "./run": "./src/run.ts",
     "./execution": "./src/execution.ts",

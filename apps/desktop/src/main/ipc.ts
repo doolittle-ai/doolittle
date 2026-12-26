@@ -339,6 +339,7 @@ export function registerIpc(dependencies: RegisterIpcDependencies): () => void {
           coordinate: (job, dispatch) =>
             coordinate(bots, request, controller.signal, job, dispatch),
           bots,
+          isLead: bots.get(request.botId).isDefault,
           canDelegate: () => {
             const bot = bots.get(request.botId);
             return (

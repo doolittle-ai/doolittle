@@ -247,6 +247,24 @@ export function AgentBranches({
                 <p className="whitespace-pre-wrap break-words">{row.text}</p>
               </details>
               <p className="whitespace-pre-wrap break-words">{row.reply}</p>
+              {row.web && (
+                <details>
+                  <summary>
+                    Exa · {row.web.sources.length} sources
+                    {row.web.costUsd !== undefined
+                      ? ` · $${row.web.costUsd}`
+                      : ""}
+                  </summary>
+                  <p className="break-words">{row.web.query}</p>
+                  <ol>
+                    {row.web.sources.map((source) => (
+                      <li key={source.url} className="break-words">
+                        {source.title} · {source.url}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
               {row.memory && (
                 <small>
                   ElizaOS memory ·{" "}

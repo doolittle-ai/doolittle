@@ -23,6 +23,8 @@ async function runShortcut(options: {
   result?: { success: boolean };
   denied?: boolean;
   web?: Action;
+  prompt?: string;
+  model?: () => Promise<string>;
 }) {
   const handleMessage = vi.fn();
   const runActionsByMode = vi.fn<IAgentRuntime["runActionsByMode"]>(
@@ -43,6 +45,7 @@ async function runShortcut(options: {
     actions: options.web ? [options.web, shell] : [shell],
     getSetting: () => undefined,
     messageService: { handleMessage },
+    useModel: options.model,
     runActionsByMode,
   } as unknown as IAgentRuntime;
   const streamState = createProviderStreamState({
@@ -57,7 +60,9 @@ async function runShortcut(options: {
         context: { runtime, config: {}, services: {} } as AgentExecutionContext,
         memory: {
           content: {
-            text: options.web ? "/web site:example.org guide" : command,
+            text:
+              options.prompt ??
+              (options.web ? "/web site:example.org guide" : command),
           },
           roomId: "chat",
         } as Memory,
@@ -68,7 +73,7 @@ async function runShortcut(options: {
         messagePolicy: { maxIterations: 1 },
         settingsDuring: {
           model: {
-            provider: "offline",
+            provider: options.model ? "ollama" : "offline",
             model: "offline",
             baseUrl: "",
             temperature: 0,
@@ -158,4 +163,99 @@ it("rejects a reply without SDK action authorization and preserves a settled she
   await expect(
     runShortcut({ replies, result: { success: false } }),
   ).resolves.toMatchObject({ response: text, runFailureMessage: text });
+});
+
+it("answers a current public question with one SDK search and preserves sources on model failure", async () => {
+  vi.stubEnv("EXA_API_KEY", "fixture");
+  vi.stubEnv("ELIZA_WEB_SEARCH", "true");
+  vi.stubEnv("ELIZA_INLINE_WEB_SEARCH", "true");
+  const search = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({
+      results: [
+        {
+          url: "https://example.org/news",
+          title: "Release",
+          highlights: ["The latest version is 42."],
+        },
+      ],
+      costDollars: { total: 0.007 },
+    }),
+  );
+  vi.stubGlobal("fetch", search);
+  const model = vi.fn(async () => "Version 42 [1].");
+  const web = createShortcutCompatibleWebSearchAction();
+  try {
+    const result = await runShortcut({
+      replies: [],
+      web,
+      model,
+      prompt: "What is the latest stable version of ExampleJS?",
+    });
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(search.mock.calls[0][1].body)).query).toBe(
+      "latest stable version of ExampleJS",
+    );
+    expect(model).toHaveBeenCalledTimes(1);
+    expect(result.response).toContain("Version 42 [1].");
+    expect(result.response).toContain("[Release](https://example.org/news)");
+    expect(result.response).toContain("$0.007");
+    expect(result.actionResults).toMatchObject([
+      { success: true, data: { provider: "exa" } },
+    ]);
+    model.mockRejectedValueOnce(new Error("unavailable"));
+    const fallback = await runShortcut({
+      replies: [],
+      web,
+      model,
+      prompt: "Please search the web for ExampleJS release notes.",
+    });
+    expect(fallback.response).toContain("[Release](https://example.org/news)");
+    expect(search).toHaveBeenCalledTimes(2);
+    const runtime = { actions: [web] } as IAgentRuntime;
+    for (const prompt of [
+      "Hi",
+      "Search my files for ExampleJS",
+      "What is the latest change to our repo?",
+      "Look up my private message",
+      "Look up a@example.com",
+      "Look up site:intranet.local cost",
+      "What are the latest releases? Don't use tools.",
+      "Look up ExampleJS and then edit README",
+      "Search the web for abc\nprivate details",
+      "What is the latest API key?",
+      "Look up http://localhost:8080",
+      "Search the web for sk-XXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+      "What did we discuss today?",
+    ]) {
+      expect(
+        await resolveRegisteredClientControl(runtime, prompt, "desktop"),
+        prompt,
+      ).toBeUndefined();
+    }
+    expect(
+      await resolveRegisteredClientControl(
+        runtime,
+        "What's new in Node.js?",
+        "cli",
+      ),
+    ).toMatchObject({ name: "WEB_SEARCH", query: "new in Node.js" });
+    expect(
+      await resolveRegisteredClientControl(
+        runtime,
+        "What's new in Node.js?",
+        "gateway",
+      ),
+    ).toBeUndefined();
+    vi.stubEnv("DOOLITTLE_BOT_RUNTIME", "worker");
+    expect(
+      await resolveRegisteredClientControl(
+        runtime,
+        "What's new in Node.js?",
+        "desktop",
+      ),
+    ).toBeUndefined();
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
 });

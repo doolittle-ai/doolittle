@@ -245,7 +245,7 @@ function searchPayloadCandidates(result: ActionResult): unknown[] {
  * the durable activity receipt. The result order is search rank, never a claim
  * mapping into assistant prose.
  */
-function projectWebSearchSources(
+export function projectWebSearchSources(
   action: string,
   result: ActionResult | undefined,
 ): RunToolActivitySource[] {

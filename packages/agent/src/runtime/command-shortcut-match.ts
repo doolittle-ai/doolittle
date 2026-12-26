@@ -1,9 +1,12 @@
+import { publicWebQuery } from "@doolittle/contracts/web-lookup";
 import {
   explicitWebSearchQuery,
   hasExaKey,
 } from "@doolittle/plugins/doolittle-plugin/web-search-query";
 import type { IAgentRuntime } from "@elizaos/core";
 import { commandShortcutAliases } from "../actions/command-action";
+import { hasExplicitNoToolsIntent } from "./no-tools-intent";
+import { redactSensitiveText } from "./tool-activity";
 
 export const DOOLITTLE_COMMAND_ACTION = "DOOLITTLE_COMMAND";
 export const DOOLITTLE_SHELL_SHORTCUT_ACTION = "DOOLITTLE_SHELL_SHORTCUT";
@@ -25,15 +28,25 @@ export async function resolveRegisteredClientControl(
   runtime: IAgentRuntime,
   text: string,
   source: string,
-): Promise<string | { name: "WEB_SEARCH"; query: string } | undefined> {
+): Promise<
+  string | { name: "WEB_SEARCH"; query: string; automatic?: true } | undefined
+> {
   if (source === "desktop" || source === "cli") {
-    const query = explicitWebSearchQuery(text);
+    const explicit = explicitWebSearchQuery(text);
+    const query = explicit ?? publicWebQuery(text);
     if (
       query !== undefined &&
+      (explicit !== undefined ||
+        (!hasExplicitNoToolsIntent(text) &&
+          redactSensitiveText(query) === query)) &&
       runtime.actions.some((action) => action.name === "WEB_SEARCH") &&
       (await hasExaKey(runtime))
     )
-      return { name: "WEB_SEARCH", query };
+      return {
+        name: "WEB_SEARCH",
+        query,
+        ...(explicit === undefined ? { automatic: true as const } : {}),
+      };
   }
   if (matchesRegisteredCommandShortcut(runtime, text))
     return DOOLITTLE_COMMAND_ACTION;

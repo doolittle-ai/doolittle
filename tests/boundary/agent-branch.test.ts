@@ -30,6 +30,7 @@ function fixture() {
           ? ("saved" as const)
           : ("skipped" as const)
         : ("removed" as const),
+    isLead: true,
     canDelegate: () => true,
     signal: controller.signal,
     confirm: vi.fn(async () => true),
@@ -178,3 +179,38 @@ it("prefers a writing profile only for bounded text work", () => {
   expect(acp.prefersTextProfile(`Rewrite ${"a".repeat(2000)}`)).toBe(false);
   expect(acp.prefersTextProfile("Fix the broken editor")).toBe(false);
 });
+
+it.each(["hermes", "openclaw"] as const)(
+  "sends only approved public web evidence to %s",
+  async (agent) => {
+    const { host, request } = fixture();
+    const text = "What is the latest release of ExampleJS?";
+    const query = "latest release of ExampleJS";
+    const evidence = {
+      query,
+      sources: [{ url: "https://example.org/release", title: "ExampleJS 42" }],
+      costUsd: 0.007,
+    };
+    const coordinate = vi.fn<
+      import("../../apps/desktop/src/main/handoff").Coordinator
+    >(async (job, dispatch) => {
+      expect(job.query).toBe(query);
+      await dispatch?.(host.signal, evidence);
+      return "saved";
+    });
+    host.confirm.mockResolvedValueOnce(false);
+    const send = () =>
+      accessBranch({ ...request, agent, text }, { ...host, coordinate });
+    expect(await send()).toEqual([]);
+    expect(coordinate).not.toHaveBeenCalled();
+    expect(host.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ detail: expect.stringContaining(query) }),
+    );
+    const [row] = await send();
+    expect(row.reply).toContain(text);
+    expect(row.reply).toContain("https://example.org/release");
+    expect(row.web).toEqual(evidence);
+    expect(row.text).toBe(text);
+    expect(coordinate).toHaveBeenCalledTimes(1);
+  },
+);

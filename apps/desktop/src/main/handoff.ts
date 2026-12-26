@@ -1,13 +1,21 @@
 import { randomUUID } from "node:crypto";
+import {
+  approvedWebEvidence,
+  type WebEvidence,
+} from "@doolittle/contracts/web-lookup";
 import type { Branch, BranchScope } from "../shared/agent-branch";
 import type { BotProcessRegistry } from "./bot-process-registry";
 
-type Dispatch = (signal: AbortSignal) => Promise<string>;
+type Dispatch = (
+  signal: AbortSignal,
+  evidence?: WebEvidence,
+) => Promise<string>;
 type Job = {
   action: "send" | "delete";
   id: string;
   agent: Branch["agent"];
   projectId?: string;
+  query?: string;
 };
 export type Coordinator = (
   job: Job,
@@ -18,13 +26,16 @@ const pending = new Map<
   { botId: string; job: Job; dispatch: Dispatch }
 >();
 
-// Redeem a desktop approval once. The runtime cannot supply text, cwd or executable.
+// Redeem a desktop approval once. Only the reviewed task can receive matching, bounded evidence.
 export function dispatchApproved(
   botId: string,
   payload: unknown,
   signal: AbortSignal,
 ) {
-  const input = payload as Partial<Job> & { ticket?: string };
+  const input = payload as Partial<Job> & {
+    ticket?: string;
+    evidence?: unknown;
+  };
   const approval = input?.ticket && pending.get(input.ticket);
   if (
     !input?.ticket ||
@@ -37,7 +48,10 @@ export function dispatchApproved(
     throw new Error("No matching handoff approval.");
   pending.delete(input.ticket);
   signal.throwIfAborted();
-  return approval.dispatch(signal);
+  return approval.dispatch(
+    signal,
+    approvedWebEvidence(input.evidence, approval.job.query),
+  );
 }
 
 export async function coordinate(

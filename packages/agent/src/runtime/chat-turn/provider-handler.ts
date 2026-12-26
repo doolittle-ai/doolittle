@@ -2,7 +2,6 @@ import type { ChatRunSteerMessage } from "@doolittle/contracts/steer";
 import {
   type ActionResult,
   bindIncomingMessagePersistence,
-  executePlannedToolCall,
   type Memory,
   setTrajectoryPurpose,
 } from "@elizaos/core";
@@ -289,14 +288,14 @@ export async function executeProviderMessageTurn(
           input.connectionSource,
         );
         if (typeof shortcut === "object") {
-          // WEB_SEARCH remains a planner action. Submit the explicit query to
-          // the SDK executor so validation, permissions and tool events still
-          // apply even when no text model is connected.
-          const result = await executePlannedToolCall(
+          const { executeWebLookup, answerWebLookup } = await import(
+            "../web-lookup"
+          );
+          const result = await executeWebLookup(
             input.context.runtime,
-            { message: input.memory, activeContexts: ["web"] },
-            { name: shortcut.name, params: { query: shortcut.query } },
-            { abortSignal: input.abortSignal },
+            input.memory,
+            shortcut.query,
+            input.abortSignal,
           );
           throwIfTurnAborted(input.abortSignal);
           handledMessage = true;
@@ -310,6 +309,22 @@ export async function executeProviderMessageTurn(
                 : "Enter a search query after /web.";
           if (!result.success || !result.verifiedUserFacing)
             runFailureMessage = response;
+          else if (
+            shortcut.automatic &&
+            !input.context.config.offlineBootstrapMode
+          ) {
+            // A failed summary must never re-run the paid search.
+            const answer = await answerWebLookup(
+              input.context.runtime,
+              input.settingsDuring.model,
+              input.memory,
+              shortcut.query,
+              result,
+              input.abortSignal,
+            ).catch(() => undefined);
+            throwIfTurnAborted(input.abortSignal);
+            if (answer) response = answer;
+          }
           input.streamState.setResponse(response);
           return;
         }

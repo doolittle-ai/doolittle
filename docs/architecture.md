@@ -284,6 +284,13 @@ approval for the selected bot, project, external agent and request. The runtime
 redeems it over worker-host RPC. Only the desktop can launch the reviewed
 command. A runtime failure never triggers a direct retry.
 
+For a short public lookup from the lead, the confirmation shows the Exa query
+and the possible charge. After approval, ElizaOS runs its gated WEB_SEARCH
+action if Exa is configured. The host accepts only bounded source fields for
+that approved query, quotes the evidence as untrusted data in the ACP task,
+and keeps the source list and reported cost with the local branch. The
+external process receives no API key or reusable search capability.
+
 After successful completion, the runtime scans the reply for credential patterns
 and prompt injection. It extracts up to three short statements (600 characters
 total). ElizaOS stores each report as semantic long-term memory keyed by a

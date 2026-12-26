@@ -24,9 +24,24 @@ export async function handleHandoff(runtime: IAgentRuntime, request: Request) {
     !isUuid(ticket)
   )
     return json({ error: "Invalid handoff" }, 400);
+  const { query } = parsed.value;
+  if (
+    query !== undefined &&
+    (typeof query !== "string" || !query.trim() || query.length > 180)
+  )
+    return json({ error: "Invalid handoff query" }, 400);
+  const evidence = query
+    ? await (await import("../../../runtime/web-lookup")).handoffWebEvidence(
+        runtime,
+        id,
+        query,
+        request.signal,
+      )
+    : undefined;
+  request.signal.throwIfAborted();
   const reply = await requestWorkerHost(
     "handoff.dispatch",
-    { ticket, agent, id, projectId },
+    { ticket, agent, id, projectId, ...(evidence ? { evidence } : {}) },
     { signal: request.signal, timeoutMs: 130000 },
   );
   if (
