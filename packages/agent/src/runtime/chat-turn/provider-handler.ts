@@ -309,10 +309,9 @@ export async function executeProviderMessageTurn(
                 : "Enter a search query after /web.";
           if (!result.success || !result.verifiedUserFacing)
             runFailureMessage = response;
-          else if (
-            shortcut.automatic &&
-            !input.context.config.offlineBootstrapMode
-          ) {
+          else if (shortcut.automatic) {
+            // The desktop can boot without a provider and connect one later.
+            // The selected model, not the startup option, determines availability.
             // A failed summary must never re-run the paid search.
             const answer = await answerWebLookup(
               input.context.runtime,

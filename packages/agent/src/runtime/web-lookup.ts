@@ -3,18 +3,20 @@ import { hasExaKey } from "@doolittle/plugins/doolittle-plugin/web-search-query"
 import { isWebSearchEnabled } from "@elizaos/agent/runtime/actions/web-search";
 import {
   type ActionResult,
+  ChannelType,
   executePlannedToolCall,
   type IAgentRuntime,
   type Memory,
   ModelType,
-  stringToUuid,
 } from "@elizaos/core";
 import { injectionScanner } from "../services/prompt-injection-scanner";
+import { DEFAULT_LOCAL_USER_ID } from "./message-user";
 import {
   buildCacheablePrompt,
   hashParts,
   promptCacheMetrics,
 } from "./prompt-cache/index";
+import { stableRuntimeUuid } from "./stable-runtime-uuid";
 import { projectWebSearchSources, redactSensitiveText } from "./tool-activity";
 
 export function executeWebLookup(
@@ -55,7 +57,7 @@ function publicEvidence(
 // access or a general-purpose search proxy. No session history is needed.
 export async function handoffWebEvidence(
   runtime: IAgentRuntime,
-  id: string,
+  sessionId: string,
   query: string,
   signal: AbortSignal,
 ) {
@@ -69,9 +71,11 @@ export async function handoffWebEvidence(
   const result = await executeWebLookup(
     runtime,
     {
-      entityId: stringToUuid("doolittle-desktop-handoff"),
-      roomId: stringToUuid(`doolittle-handoff-${id}`),
-      content: { source: "desktop", text: query },
+      // Resolve permission against the same local principal and existing room
+      // as a desktop turn. Do not grant roles or create rooms for a handoff.
+      entityId: stableRuntimeUuid(DEFAULT_LOCAL_USER_ID),
+      roomId: stableRuntimeUuid(sessionId),
+      content: { source: "desktop", channelType: ChannelType.DM, text: query },
     },
     query,
     signal,

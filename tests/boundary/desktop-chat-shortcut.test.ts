@@ -57,7 +57,11 @@ async function runShortcut(options: {
     { settings: new Map(), settledActionResults: [] },
     () =>
       executeProviderMessageTurn({
-        context: { runtime, config: {}, services: {} } as AgentExecutionContext,
+        context: {
+          runtime,
+          config: { offlineBootstrapMode: true },
+          services: {},
+        } as AgentExecutionContext,
         memory: {
           content: {
             text:

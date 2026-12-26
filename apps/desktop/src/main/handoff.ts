@@ -69,7 +69,10 @@ export async function coordinate(
     const backend = await bots.backendFor(botId);
     signal.throwIfAborted();
     if (dispatch) pending.set(ticket, { botId, job, dispatch });
-    return await backend.handoff({ ...job, ticket }, signal);
+    return await backend.handoff(
+      { ...job, ticket, ...(job.query ? { sessionId: scope.sessionId } : {}) },
+      signal,
+    );
   } finally {
     pending.delete(ticket);
     release?.();

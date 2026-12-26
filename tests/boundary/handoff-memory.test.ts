@@ -119,6 +119,7 @@ it("redeems only the current bot's approved request once", async () => {
   const job = {
     action: "send" as const,
     id: "branch",
+    query: "latest ExampleJS",
     agent: "hermes" as const,
     projectId: "p",
   };
@@ -127,6 +128,7 @@ it("redeems only the current bot's approved request once", async () => {
     get: () => ({ isDefault: true }),
     backendFor: async () => ({
       handoff: async (payload: object) => {
+        expect(payload).toMatchObject({ sessionId: "s", query: job.query });
         expect(() => dispatchApproved("other", payload, signal)).toThrow();
         expect(() =>
           dispatchApproved(

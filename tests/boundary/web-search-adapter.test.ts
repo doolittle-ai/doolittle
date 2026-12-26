@@ -330,13 +330,30 @@ it("gates the desktop handoff search and projects sources without provider crede
     }),
   );
   vi.stubGlobal("fetch", fetch);
+  const { stableRuntimeUuid } = await import(
+    "../../packages/agent/src/runtime/stable-runtime-uuid"
+  );
   const runtime = {
-    actions: [createShortcutCompatibleWebSearchAction()],
-    getRoom: async () => null,
+    agentId: stableRuntimeUuid("agent"),
+    actions: [
+      {
+        ...createShortcutCompatibleWebSearchAction(),
+        roleGate: { minRole: "OWNER" },
+      },
+    ],
+    getRoom: async (roomId: string) =>
+      roomId === stableRuntimeUuid("session")
+        ? { worldId: stableRuntimeUuid("world") }
+        : null,
+    getWorld: async () => ({
+      metadata: { ownership: { ownerId: stableRuntimeUuid("desktop-user") } },
+    }),
     getSetting: () => undefined,
   } as unknown as IAgentRuntime;
-  const search = () =>
-    handoffWebEvidence(runtime, "job", query, new AbortController().signal);
+  const search = (session = "session") =>
+    handoffWebEvidence(runtime, session, query, new AbortController().signal);
+  expect(await search("unrelated")).toBeUndefined();
+  expect(fetch).not.toHaveBeenCalled();
   const evidence = await search();
   expect(evidence).toMatchObject({
     query,

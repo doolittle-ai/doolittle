@@ -24,20 +24,27 @@ export async function handleHandoff(runtime: IAgentRuntime, request: Request) {
     !isUuid(ticket)
   )
     return json({ error: "Invalid handoff" }, 400);
-  const { query } = parsed.value;
-  if (
-    query !== undefined &&
-    (typeof query !== "string" || !query.trim() || query.length > 180)
-  )
-    return json({ error: "Invalid handoff query" }, 400);
-  const evidence = query
-    ? await (await import("../../../runtime/web-lookup")).handoffWebEvidence(
-        runtime,
-        id,
-        query,
-        request.signal,
-      )
-    : undefined;
+  const { query, sessionId } = parsed.value;
+  let evidence:
+    | import("@doolittle/contracts/web-lookup").WebEvidence
+    | undefined;
+  if (query !== undefined) {
+    if (
+      typeof query !== "string" ||
+      !query.trim() ||
+      query.length > 180 ||
+      typeof sessionId !== "string" ||
+      !sessionId.trim()
+    )
+      return json({ error: "Invalid handoff query" }, 400);
+    const { handoffWebEvidence } = await import("../../../runtime/web-lookup");
+    evidence = await handoffWebEvidence(
+      runtime,
+      sessionId,
+      query,
+      request.signal,
+    );
+  }
   request.signal.throwIfAborted();
   const reply = await requestWorkerHost(
     "handoff.dispatch",
