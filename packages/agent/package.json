@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Shared ElizaOS runtime, API, gateway and product services for Doolittle applications.",
   "dependencies": {
+    "drizzle-orm": "0.45.4",
     "@agentclientprotocol/codex-acp": "2.9.0",
     "@doolittle/acp": "workspace:*",
     "@doolittle/contracts": "workspace:*",

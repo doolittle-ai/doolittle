@@ -40,8 +40,18 @@
       "project": ["doolittle-plugin/**/*.ts"]
     },
     ".": {
-      "entry": ["scripts/**/*.ts", "tests/**/*.ts", "*.config.ts"],
-      "project": ["scripts/**/*.ts", "tests/**/*.ts", "*.config.ts"],
+      "entry": [
+        "scripts/**/*.ts",
+        "tests/**/*.ts",
+        "tests/integration/*.mjs",
+        "*.config.ts"
+      ],
+      "project": [
+        "scripts/**/*.ts",
+        "tests/**/*.ts",
+        "tests/integration/*.mjs",
+        "*.config.ts"
+      ],
       "ignoreDependencies": [
         "scriptc",
         "@elizaos/plugin-sql",
@@ -80,7 +90,8 @@
         "@elizaos/plugin-slack",
         "@elizaos/plugin-telegram",
         "@elizaos/shared",
-        "@elizaos/skills"
+        "@elizaos/skills",
+        "zod"
       ]
     }
   }

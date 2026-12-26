@@ -11,8 +11,6 @@ import {
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { nodeFileTrace, resolve as resolveDependency } from "@vercel/nft";
-import { transformSync } from "esbuild";
 import {
   desktopBundleEntries,
   desktopDrizzleArchive,
@@ -20,7 +18,9 @@ import {
   desktopPgliteEntry,
   desktopSqlEntries,
   splitServiceEntries,
-} from "../../../packages/agent/src/runtime/application/eliza-services";
+} from "@doolittle/agent/runtime/application/eliza-services";
+import { nodeFileTrace, resolve as resolveDependency } from "@vercel/nft";
+import { transformSync } from "esbuild";
 import {
   bundleCodexNativeRequested,
   CODEX_ACP_PACKAGE,
