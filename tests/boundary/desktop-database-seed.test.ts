@@ -58,6 +58,23 @@ it("recovers an abandoned seed and retains a saved agent on reopen", async () =>
     await writeFile(config, custom);
     expect(tuneDesktopPglite(directory, database)).toBe(false);
     expect(await readFile(config, "utf8")).toBe(custom);
+    for (const zone of ["Etc/GMT0", "Etc/GMT+6", "Etc/GMT-5"]) {
+      const stock = original.replace(
+        /^(log_timezone|timezone) = '[^']+'$/gm,
+        `$1 = '${zone}'`,
+      );
+      await writeFile(config, stock);
+      expect(tuneDesktopPglite(directory, database)).toBe(true);
+      expect(await readFile(config, "utf8")).toBe(
+        stock.replace("shared_buffers = 128MB", "shared_buffers = 16MB"),
+      );
+    }
+    const mismatched = original
+      .replace(/^timezone = '[^']+'$/m, "timezone = 'Etc/GMT-5'")
+      .replace(/^log_timezone = '[^']+'$/m, "log_timezone = 'Etc/GMT0'");
+    await writeFile(config, mismatched);
+    expect(tuneDesktopPglite(directory, database)).toBe(false);
+    expect(await readFile(config, "utf8")).toBe(mismatched);
     await writeFile(config, original);
     expect(tuneDesktopPglite(directory, database)).toBe(true);
     expect(tuneDesktopPglite(directory, database)).toBe(false);
