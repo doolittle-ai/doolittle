@@ -18,6 +18,7 @@ import {
 import {
   runtimeComponents,
   verifyRuntimeComponents,
+  verifyRuntimeImports,
   verifySharedSdkDatabase,
 } from "./runtime-components";
 import {
@@ -44,7 +45,6 @@ const outputDir = resolve(desktopRoot, "build", "runtime");
 const runtimeManifestPath = resolve(outputDir, "runtime-manifest.json");
 const outputPath = resolve(outputDir, "doolittle-runtime.mjs");
 const acpOutputPath = resolve(outputDir, "doolittle-acp.mjs");
-const runtimeNodeModulesDir = resolve(outputDir, "node_modules");
 // Keep native modules and executable packages at their real filesystem paths.
 const nativeExternalPackages = [
   CODEX_ACP_PACKAGE,
@@ -262,18 +262,10 @@ const bundles = bundlePaths.map((path) => {
 });
 const bundledSource = bundles.map(({ source }) => source).join("\n");
 
-for (const packageName of discoverDynamicCommonJsPackages(bundledSource)) {
-  const manifestPath = resolve(
-    runtimeNodeModulesDir,
-    packageName,
-    "package.json",
-  );
-  if (!existsSync(manifestPath)) {
-    throw new Error(
-      `Packaged runtime is missing dynamic CommonJS dependency: ${packageName}`,
-    );
-  }
-}
+verifyRuntimeImports(
+  runtimeManifestPath,
+  discoverDynamicCommonJsPackages(bundledSource),
+);
 
 const referencedRuntimeAssets = discoverRuntimeAssetReferences(bundledSource);
 const missingRuntimeAssets = referencedRuntimeAssets.filter(

@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
-import { findPackageJSON } from "node:module";
-import { dirname, resolve } from "node:path";
+import { createRequire, findPackageJSON } from "node:module";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { RuntimeDependencyInventoryEntry } from "./runtime-requirements";
 
@@ -90,5 +90,34 @@ export function verifySharedSdkDatabase(manifestPath: string) {
         `Unexpected private PGlite copy for ${consumer}. Reinstall from the frozen lock in a clean checkout.`,
       );
     }
+  }
+}
+
+/** Check the actual export, including subpaths, without falling back to
+ * dependencies available only in the surrounding source checkout. */
+export function verifyRuntimeImports(
+  manifestPath: string,
+  imports: readonly string[],
+) {
+  const runtimeRequire = createRequire(manifestPath);
+  const root = realpathSync(dirname(manifestPath));
+  function staged(file: string) {
+    const path = relative(root, realpathSync(file));
+    return !isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`);
+  }
+  for (const id of imports) {
+    try {
+      const owner = findPackageJSON(id, pathToFileURL(manifestPath));
+      if (owner && staged(owner) && staged(runtimeRequire.resolve(id)))
+        continue;
+    } catch (cause) {
+      throw new Error(
+        `Packaged runtime is missing dynamic CommonJS dependency: ${id}`,
+        { cause },
+      );
+    }
+    throw new Error(
+      `Dynamic CommonJS dependency is outside the packaged runtime: ${id}`,
+    );
   }
 }

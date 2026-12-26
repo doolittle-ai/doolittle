@@ -1,8 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import {
   runtimeComponents,
   skipOptionalImport,
   verifyRuntimeComponents,
+  verifyRuntimeImports,
 } from "../../apps/desktop/scripts/runtime-components";
 
 const sdk = { name: "@electric-sql/pglite", version: "0.4.6" };
@@ -83,4 +87,33 @@ it("installs the two optional components independently and checks the manifest",
   expect(() => verifyRuntimeComponents(sql, [sdk])).toThrow();
   expect(() => verifyRuntimeComponents(render, [sdk])).toThrow();
   expect(() => verifyRuntimeComponents(sql, smithers)).toThrow();
+});
+
+it("checks the staged SDK subpath and rejects checkout-only dependencies", () => {
+  const root = mkdtempSync(join(tmpdir(), "runtime-import-"));
+  try {
+    const output = join(root, "build");
+    const manifest = join(output, "runtime-manifest.json");
+    for (const [directory, name] of [
+      [output, "@elizaos/skills"],
+      [root, "unstaged"],
+    ]) {
+      const pkg = join(directory, "node_modules", name);
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(
+        join(pkg, "package.json"),
+        JSON.stringify({ name, exports: { "./*": "./*.js" } }),
+      );
+      writeFileSync(join(pkg, "index.js"), "");
+    }
+    verifyRuntimeImports(manifest, ["@elizaos/skills/index"]);
+    expect(() =>
+      verifyRuntimeImports(manifest, ["@elizaos/skills/missing"]),
+    ).toThrow(/missing dynamic CommonJS/);
+    expect(() => verifyRuntimeImports(manifest, ["unstaged/index"])).toThrow(
+      /outside the packaged runtime/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
