@@ -25,8 +25,12 @@ export function useChatMessageActions(): ChatMessageActionsState {
         window.clearTimeout(timeout);
       }
       copyTimeoutsRef.current.clear();
-      window.speechSynthesis?.cancel();
-      speechUtteranceRef.current = null;
+      // Accessing speechSynthesis can start the platform speech service.
+      // An idle chat has nothing to stop when it closes.
+      if (speechUtteranceRef.current) {
+        speechUtteranceRef.current = null;
+        window.speechSynthesis.cancel();
+      }
     },
     [],
   );
@@ -57,10 +61,11 @@ export function useChatMessageActions(): ChatMessageActionsState {
   }, []);
 
   const stopSpeaking = useCallback(() => {
-    if (speechSupported) window.speechSynthesis.cancel();
+    if (!speechUtteranceRef.current) return;
     speechUtteranceRef.current = null;
+    window.speechSynthesis.cancel();
     setSpeakingMessageId("");
-  }, [speechSupported]);
+  }, []);
 
   const readMessage = useCallback(
     (message: DisplayMessage) => {
@@ -77,7 +82,7 @@ export function useChatMessageActions(): ChatMessageActionsState {
       ) {
         return;
       }
-      window.speechSynthesis.cancel();
+      if (speechUtteranceRef.current) window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(readableContent);
       speechUtteranceRef.current = utterance;
       setSpeakingMessageId(message.id);

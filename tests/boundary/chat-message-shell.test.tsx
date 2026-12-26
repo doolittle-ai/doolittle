@@ -9,6 +9,7 @@ import type {
   DisplayMessage,
   RunReceipt,
 } from "../../apps/desktop/src/renderer/chat/models";
+import { useChatMessageActions } from "../../apps/desktop/src/renderer/chat/useChatMessageActions";
 import type { DesktopRunUpdate } from "../../apps/desktop/src/shared/contracts";
 
 const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -303,4 +304,39 @@ it("keeps useful failure text while the receipt-aware cleanup appears only as an
   expect(text?.textContent).toBe("Useful partial answer.");
   expect(text?.textContent).not.toContain("Something went wrong");
   expect(error?.textContent).toContain("Response could not be completed.");
+});
+
+function SpeechFixture() {
+  const { readMessage } = useChatMessageActions();
+  return (
+    <button type="button" onClick={() => readMessage(message())}>
+      Read
+    </button>
+  );
+}
+
+it("leaves speech alone on idle chat teardown and stops an active reading", () => {
+  const speech = { speak: vi.fn(), cancel: vi.fn() };
+  const getSpeech = vi.fn(() => speech);
+  const previous = Object.getOwnPropertyDescriptor(window, "speechSynthesis");
+  Object.defineProperty(window, "speechSynthesis", {
+    configurable: true,
+    get: getSpeech,
+  });
+  vi.stubGlobal("SpeechSynthesisUtterance", class {});
+  try {
+    act(() => root.render(<SpeechFixture />));
+    act(() => root.render(null));
+    expect(getSpeech).not.toHaveBeenCalled();
+    act(() => root.render(<SpeechFixture />));
+    act(() => host.querySelector("button")?.click());
+    expect(speech.speak).toHaveBeenCalledOnce();
+    expect(speech.cancel).not.toHaveBeenCalled();
+    act(() => root.render(null));
+    expect(speech.cancel).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+    if (previous) Object.defineProperty(window, "speechSynthesis", previous);
+    else Reflect.deleteProperty(window, "speechSynthesis");
+  }
 });
