@@ -65,6 +65,35 @@ export function desktopBundleEntries(kind: DesktopBundle) {
   return { manifest, entries };
 }
 
+// The SDK runs its isolated Keychain reader with process.execPath. In a
+// packaged runtime that executable is Doolittle. Give only the reader Node
+// mode, so user terminals and applications keep their own launch behavior.
+export async function prepareDesktopKeychain() {
+  const worker = import.meta.resolve("@elizaos/auth/vault/keychain-process");
+  const adapter = `data:text/javascript,${encodeURIComponent(`
+    import { spawnSync as spawn } from "node:child_process";
+    export function spawnSync(executable, args, options) {
+      if (executable !== process.execPath) return spawn(executable, args, options);
+      return spawn(executable, args, {
+        ...options,
+        env: { ...(options?.env ?? process.env), ELECTRON_RUN_AS_NODE: "1" },
+      });
+    }
+  `)}`;
+  const hook = registerHooks({
+    resolve(specifier, context, next) {
+      return context.parentURL === worker && specifier === "node:child_process"
+        ? { url: adapter, shortCircuit: true }
+        : next(specifier, context);
+    },
+  });
+  try {
+    await import(worker);
+  } finally {
+    hook.deregister();
+  }
+}
+
 // The host imports core before desktop activation. Populate Node's canonical
 // ESM cache for all public subpaths, then remove the hook before plugin code.
 export async function withDesktopCore(captureHost: () => Promise<unknown>) {

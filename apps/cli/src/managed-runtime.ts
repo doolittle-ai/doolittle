@@ -13,9 +13,10 @@ const keepAlive = setInterval(() => {}, 60_000);
 
 try {
   // Capture launch authority before evaluating runtime or configuration code.
-  const { withDesktopCore } = await import(
+  const { prepareDesktopKeychain, withDesktopCore } = await import(
     "@doolittle/agent/runtime/application/eliza-services"
   );
+  if (process.versions.electron) await prepareDesktopKeychain();
   await withDesktopCore(() => import("./entrypoint/host-execution"));
   const [{ getEntrypointLogger }, { runEntrypointRuntime }] = await Promise.all(
     [

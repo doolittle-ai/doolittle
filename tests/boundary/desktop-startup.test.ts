@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import {
   existsSync,
@@ -981,5 +982,48 @@ it("preserves a failed lead database once even if startup fails after listening"
     ).toBe("keep");
   } finally {
     await runtime.stop();
+  }
+});
+
+it("runs only the vault helper in Electron's Node mode without leaking it to user commands", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doolittle-keychain-"));
+  try {
+    const binding = join(dir, "binding.cjs");
+    writeFileSync(
+      binding,
+      `
+      exports.Entry = class {
+        getPassword() {
+          if (process.env.ELECTRON_RUN_AS_NODE !== "1") throw Error("helper launched in app mode");
+          return Buffer.alloc(32, 17).toString("base64");
+        }
+      };
+    `,
+    );
+    // A fresh process exercises Node's real module loader and the SDK's
+    // private worker pipe without touching the machine's login keychain.
+    const child = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+      import { spawnSync } from "node:child_process";
+      import { prepareDesktopKeychain } from "./packages/agent/src/runtime/application/eliza-services.ts";
+      delete process.env.ELECTRON_RUN_AS_NODE;
+      await prepareDesktopKeychain();
+      const { readKeychainKeySync } = await import("@elizaos/auth/vault/keychain-process");
+      const key = readKeychainKeySync("fixture", "test", {binding:process.argv[1]});
+      if (!key.equals(Buffer.alloc(32, 17))) process.exit(1);
+      const app = spawnSync(process.execPath, ["-e", "if (process.env.ELECTRON_RUN_AS_NODE) process.exit(1)"]);
+      if (app.status !== 0 || process.env.ELECTRON_RUN_AS_NODE) process.exit(2);
+    `,
+        binding,
+      ],
+      { encoding: "utf8", timeout: 10000 },
+    );
+    expect(child.status, child.stderr).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
