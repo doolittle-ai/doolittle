@@ -46,7 +46,7 @@
     "semver": "7.8.6",
     "@doolittle/storage": "workspace:*",
     "@elizaos/plugin-sql": "2.0.5",
-    "tar": "8.0.2"
+    "tar": "8.1.9"
   },
   "devDependencies": {
     "sharp": "0.35.5",
